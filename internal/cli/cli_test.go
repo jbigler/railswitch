@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -98,5 +99,34 @@ func TestUnknownCommand(t *testing.T) {
 	code, _, errs := run(t, "nope")
 	if code != 2 || !strings.Contains(errs, `unknown command "nope"`) {
 		t.Fatalf("code=%d stderr=%q", code, errs)
+	}
+}
+
+// TestJSONAfterCommand: the global --json works after the command too, and
+// a --json before it isn't reset by the command's flag set.
+func TestJSONAfterCommand(t *testing.T) {
+	ws, _ := lockedWS(t)
+	mustRun(t, "-C", ws, "render")
+	var outs []string
+	for _, args := range [][]string{
+		{"-C", ws, "-w", "feat", "--json", "agent", "ls"},
+		{"-C", ws, "-w", "feat", "agent", "ls", "--json"},
+		{"-C", ws, "-w", "feat", "--json", "agent", "ls", "--json"},
+	} {
+		code, out, errs := runIn(t, args...)
+		if code != 0 {
+			t.Fatalf("%q: exit %d: %s", args, code, errs)
+		}
+		var rows []map[string]any
+		if err := json.Unmarshal([]byte(out), &rows); err != nil {
+			t.Fatalf("%q: not JSON: %v: %s", args, err, out)
+		}
+		outs = append(outs, out)
+	}
+	if outs[0] != outs[1] || outs[0] != outs[2] {
+		t.Errorf("outputs differ:\n%s\n%s\n%s", outs[0], outs[1], outs[2])
+	}
+	if code, out, _ := runIn(t, "-C", ws, "-w", "feat", "agent", "ls"); code != 0 || json.Valid([]byte(out)) {
+		t.Errorf("without --json: exit %d, output %q is JSON", code, out)
 	}
 }

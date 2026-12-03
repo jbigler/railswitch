@@ -33,8 +33,8 @@ type snapshotsView struct {
 	Snapshots                        []snapshotRow
 	// The Database tab's panel only: the starting data, its POST, and
 	// Written "" when db-dumps/ holds none.
-	DumpURL, Written, DumpSize string
-	DumpFiles                  []string
+	DumpURL, ClearURL, Written, DumpSize string
+	DumpFiles                            []string
 	// Stopped: the worktree is stopped, so take, restore and Use,
 	// which need its database running, are disabled (#255).
 	Stopped bool
@@ -61,7 +61,7 @@ func (s *Server) snapshotsOf(r *http.Request, p projectRow, slug string, panel b
 		if err != nil {
 			return snapshotsView{}, err
 		}
-		v.DumpURL, v.DumpFiles, v.DumpSize = base+"dump", d.Files, megabytes(d.Bytes)
+		v.DumpURL, v.ClearURL, v.DumpFiles, v.DumpSize = base+"dump", base+"clear", d.Files, megabytes(d.Bytes)
 		if d.Modified != nil {
 			v.Written = d.Modified.Local().Format("2006-01-02 15:04")
 		}
@@ -119,13 +119,14 @@ func (s *Server) databasePanel(w http.ResponseWriter, r *http.Request) {
 }
 
 // snapshotAction runs `db snapshot [<name>]`, `db snapshot restore --yes
-// <name>` (the page asked first), `db snapshot rm <name>` or, for dump,
-// `db dump` (the starting data of new worktrees, D208) as a job. A
+// <name>` (the page asked first), `db snapshot rm <name>`, for dump
+// `db dump` (the starting data of new worktrees, D208) or for clear `db
+// dump rm` (delete it, D232) as a job. A
 // name to restore or delete must be one ls lists; a new one is checked by
 // the CLI.
 func (s *Server) snapshotAction(w http.ResponseWriter, r *http.Request) {
 	verb := r.PathValue("verb")
-	if verb != "take" && verb != "restore" && verb != "rm" && verb != "dump" {
+	if verb != "take" && verb != "restore" && verb != "rm" && verb != "dump" && verb != "clear" {
 		http.Error(w, "unknown action", http.StatusNotFound)
 		return
 	}
@@ -139,6 +140,8 @@ func (s *Server) snapshotAction(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case verb == "dump":
 		argv, label = []string{s.c.Exe, "-C", p.Workspace, "-w", wt.Slug, "db", "dump"}, "db dump"
+	case verb == "clear":
+		argv, label = []string{s.c.Exe, "-C", p.Workspace, "db", "dump", "rm"}, "clear starting data"
 	case verb == "take" && name == "":
 	case verb == "take":
 		if badName(name) {

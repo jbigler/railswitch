@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const dbUsage = "usage: railswitch db dump | railswitch [--json] db dump ls | railswitch db restore [--from <dir>] [--yes] [<database>|<service>...] | railswitch db snapshot [<name>] | railswitch [--json] db snapshot ls | railswitch db snapshot restore [--yes] <name> | railswitch db snapshot rm <name>"
+const dbUsage = "usage: railswitch db dump | railswitch [--json] db dump ls | railswitch db dump rm | railswitch db restore [--from <dir>] [--yes] [<database>|<service>...] | railswitch db snapshot [<name>] | railswitch [--json] db snapshot ls | railswitch db snapshot restore [--yes] <name> | railswitch db snapshot rm <name>"
 
 // railswitch db dump: dump the worktree's database and its seeded volumes
 // into <workspace>/db-dumps/ (C3). railswitch db restore: put the dumps
@@ -23,6 +23,9 @@ func cmdDB(ctx context.Context, e *env, args []string) int {
 	case "dump":
 		if len(args) == 2 && args[1] == "ls" {
 			return cmdDBDumpLs(ctx, e) // the workspace's, so no -w needed
+		}
+		if len(args) == 2 && args[1] == "rm" {
+			return cmdDBDumpRm(ctx, e)
 		}
 		if len(args) != 1 {
 			return e.usageErr("%s", dbUsage)
@@ -148,6 +151,20 @@ func cmdDBSnapshot(ctx context.Context, e *env, args []string) int {
 		return code
 	}
 	if _, err := l.DBSnapshot(ctx, slug, name); err != nil {
+		return e.fail(err)
+	}
+	return 0
+}
+
+// railswitch db dump rm: delete the starting data in <workspace>/db-dumps/
+// (D232), so new worktrees, and one recreated by down then up, start
+// empty. The workspace's, so no -w needed.
+func cmdDBDumpRm(ctx context.Context, e *env) int {
+	l, code := e.projectLifecycle(ctx)
+	if code != 0 {
+		return code
+	}
+	if _, err := l.ClearStartingData(); err != nil {
 		return e.fail(err)
 	}
 	return 0

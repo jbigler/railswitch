@@ -58,6 +58,32 @@ func (l *L) StartingData() (Dumps, error) {
 	return d, nil
 }
 
+// ClearStartingData deletes the starting data (D232): each file
+// StartingData lists, by its exact path in <workspace>/db-dumps/. A new
+// worktree, and one recreated by down then up, then starts with empty
+// databases and storage; running worktrees keep their data. The dir
+// itself stays, and so does anything StartingData doesn't list (a temp
+// file of a dump being written, a subdirectory). It returns the files it
+// removed.
+func (l *L) ClearStartingData() ([]string, error) {
+	d, err := l.StartingData()
+	if err != nil {
+		return nil, err
+	}
+	removed := []string{}
+	for _, f := range d.Files {
+		if err := os.Remove(filepath.Join(l.WS.Root, "db-dumps", f)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return removed, err
+		}
+		removed = append(removed, f)
+		fmt.Fprintf(l.Out, "removed db-dumps/%s\n", f)
+	}
+	if len(removed) == 0 {
+		fmt.Fprintln(l.Out, "db-dumps/ holds no dumps")
+	}
+	return removed, nil
+}
+
 // snapshotName is a snapshot's name: a bare file name, no leading dot or
 // dash. ls, restore and rm are the subcommands' words.
 var snapshotName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)

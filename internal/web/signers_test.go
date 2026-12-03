@@ -40,7 +40,7 @@ func TestSignersSection(t *testing.T) {
 		`action="/machine/signers/rm"`, `data-confirm="Distrust `, `action="/machine/signers/add"`,
 		`action="/machine/signers/revoke"`, `data-job="signer-revoke"`, `>Revoke</button>`,
 		`data-confirm="Revoke `+fpA+` for github.com/acme/lib? It is never trusted again for this library. This can't be undone from the CLI."`,
-		`<textarea name="key"`,
+		`<textarea name="key"`, "<h2>Library signers</h2>", "<h2>Trust a signer's key</h2>", "A <strong>package library</strong> is",
 	)
 	if strings.Contains(body, "AAAAC3NzaC1lZDI1NTE5AAAAIExample") {
 		t.Error("key material shown")

@@ -7,10 +7,11 @@ redraws. Every button is a job; restore, delete and Use ask first. */}}
 {{template "snapshots-take" .}}{{template "snapshots-table" .}}
 </section>
 <section class="dcard"><h2 class="lbl">Starting data</h2>
-<p class="muted">A new worktree starts from the workspace's <code>db-dumps/</code>.</p>
+<p class="muted">A new worktree, and one brought back by down and then up, starts from the workspace's <code>db-dumps/</code>; with none, its databases start empty.</p>
 {{if .Written}}<p>{{len .DumpFiles}} file{{if ne (len .DumpFiles) 1}}s{{end}}, {{.DumpSize}}, last written <span class="mono">{{.Written}}</span>: {{range $i, $f := .DumpFiles}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}</p>
 {{else}}<p>There is none: <code>db-dumps/</code> holds no dumps.</p>
 {{end}}<form method="post" action="{{.DumpURL}}" data-post data-confirm="Use {{.Slug}}'s data as the starting data of new worktrees? It replaces the dumps in db-dumps/; the database must be running."><div class="btns start"><button class="ln"{{if .Stopped}} disabled title="Start the worktree first: its database must be running"{{end}}>Use this worktree's data</button></div></form>
+{{if .Written}}<form method="post" action="{{.ClearURL}}" data-post data-confirm="Clear the starting data? The files in db-dumps/ are deleted: a new worktree, and this one after down and then up, starts with empty databases and storage. Running worktrees keep their data. Take a snapshot first to keep a copy."><div class="btns start"><button class="ln danger">Clear starting data</button></div></form>{{end}}
 </section>
 </div>{{end}}
 

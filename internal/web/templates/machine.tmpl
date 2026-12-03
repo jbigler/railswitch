@@ -8,8 +8,9 @@
 <h1>Machine</h1>
 {{template "checks-box"}}
 <section class="card">
-<h2>Signers</h2>
-<p class="note">The SSH keys trusted to sign each package library. A library's index is trusted only when a key listed here signed it. Distrust removes a key, which you can trust again. Revoke means it is never trusted again for that library.</p>
+<h2>Library signers</h2>
+<p class="note">A <strong>package library</strong> is a git repository of packs, options and agents that someone else publishes, which your projects can use (the Library page's Libraries tab). Its publisher signs it with an SSH key, and railswitch installs nothing from it until you trust that key here. You need this only if you use someone else's library; the built-in packages need no signers.</p>
+<p class="note">Each library below lists the keys you trust for it, and a key trusted for one library never signs another. <strong>Distrust</strong> removes a key; you can trust it again. <strong>Revoke</strong> is for a key that is lost or compromised: it is never trusted again for that library.</p>
 {{if .Error}}<p class="red set-error">{{.Error}}</p>
 {{end}}{{range .Libraries}}{{$lib := .ID}}<h3 class="mono">{{.ID}}</h3>
 <table class="set-table">
@@ -23,13 +24,14 @@
 {{end}}{{else}}{{if not .Error}}<p class="muted">No libraries have trusted keys.</p>
 {{end}}{{end}}</section>
 <section class="card">
-<h2>Add key</h2>
+<h2>Trust a signer's key</h2>
+<p class="note">Usually you don't need this form: when you add a library, the Library page shows its signer's fingerprint with <strong>Trust this key</strong>, after you check the fingerprint with the publisher. Use this form when the publisher gives you their public key instead, as a <code>.pub</code> file or a line of text.</p>
 <form method="post" action="{{.AddURL}}" class="new-form" data-job="signer-add">
-<label class="field">Library <input name="library" class="mono" required autocomplete="off" spellcheck="false" maxlength="200" pattern="[a-z0-9][a-z0-9._/\-]*" placeholder="github.com/acme/lib"></label>
+<label class="field">Library id <input name="library" class="mono" required autocomplete="off" spellcheck="false" maxlength="200" pattern="[a-z0-9][a-z0-9._/\-]*" placeholder="github.com/acme/lib"></label>
 <label class="field">Public key <textarea name="key" class="mono" rows="3" required spellcheck="false" maxlength="16384" placeholder="ssh-ed25519 AAAA… comment"></textarea></label>
 <div class="btns"><button class="ln main">Trust this key</button></div>
 </form>
-<p class="note">Paste one public key line. It is sent to <code>signer add</code> on stdin.</p>
+<p class="note">The library id is the one the publisher gives you, as the Library page shows it. Paste the key's one line, from <code>ssh-…</code> to the end. It goes to <code>railswitch signer add</code> on stdin.</p>
 </section>
 <section class="card" id="templates">
 <h2>Templates</h2>

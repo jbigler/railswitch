@@ -45,6 +45,7 @@
 ["-C","/ws/ftest","containerfile","new","extra-tools"]
 ["-C","/ws/ftest","containerfile","write","pg-client","--if-hash","sha256:abababababababababababababababababababababababababababababababab","--restart"]
 ["-C","/ws/ftest","containerfile","write","pg-client","--if-hash","sha256:abababababababababababababababababababababababababababababababab"]
+["-C","/ws/ftest","db","dump","rm"]
 ["-C","/ws/ftest","lock","--accept","sha256:abababababababababababababababababababababababababababababababab","--restart"]
 ["-C","/ws/ftest","lock","--accept","sha256:abababababababababababababababababababababababababababababababab"]
 ["-C","/ws/ftest","pack","eject","kv@1","--as","kv3"]

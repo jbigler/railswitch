@@ -117,3 +117,37 @@ func TestDBSnapshotNames(t *testing.T) {
 		t.Errorf("ls = %+v", snaps)
 	}
 }
+
+// ClearStartingData deletes the files StartingData lists, by exact name,
+// and leaves the dir, a dump's temp file and a subdirectory (D232).
+func TestClearStartingData(t *testing.T) {
+	e := setup(t)
+	dumps := filepath.Join(e.ws, "db-dumps")
+	if err := os.MkdirAll(filepath.Join(dumps, "keep-dir"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"filial_dev.dump", "rustfs_data.tar.gz", ".filial_dev.dump.tmp"} {
+		if err := os.WriteFile(filepath.Join(dumps, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	removed, err := e.l.ClearStartingData()
+	if err != nil || !slices.Equal(removed, []string{"filial_dev.dump", "rustfs_data.tar.gz"}) {
+		t.Fatalf("removed %v, %v", removed, err)
+	}
+	if d, err := e.l.StartingData(); err != nil || len(d.Files) != 0 || d.Modified != nil {
+		t.Errorf("after: %+v, %v", d, err)
+	}
+	for _, f := range []string{".filial_dev.dump.tmp", "keep-dir"} {
+		if _, err := os.Stat(filepath.Join(dumps, f)); err != nil {
+			t.Errorf("%s: %v", f, err)
+		}
+	}
+	if !strings.Contains(e.out.String(), "removed db-dumps/filial_dev.dump") {
+		t.Errorf("output %q", e.out)
+	}
+	e.out.Reset()
+	if removed, err := e.l.ClearStartingData(); err != nil || len(removed) != 0 || !strings.Contains(e.out.String(), "holds no dumps") {
+		t.Errorf("again: %v, %v, %q", removed, err, e.out)
+	}
+}

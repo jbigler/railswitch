@@ -328,7 +328,10 @@ still wider than the window scrolls its pane.
     starts from (`railswitch --json db dump ls`): its files, their size
     and when the newest was written, or "There is none". **Use this
     worktree's data**, after a confirm, runs `railswitch db dump` as a
-    job, which writes the worktree's databases and storage there. Like
+    job, which writes the worktree's databases and storage there.
+    **Clear starting data** (shown when there is some), after a confirm,
+    runs `railswitch db dump rm`: the files go, so a new worktree, and
+    one after `down` then `up`, starts empty (D232). Like
     the Whiteboard tab, its content is read from
     `GET /p/{prefix}/{slug}/database-panel` each time the tab shows, not
     on each redraw of the detail (#222), and again when a job it started
@@ -875,8 +878,12 @@ template with nothing to import (`same`, `older`); then it runs
 (`~machine`), the path one argv element. New project's template picker
 links here.
 
-It also has a **Signers** section: the SSH keys trusted to sign each package library,
-from `railswitch --json signer ls`. Each library lists its trusted keys
+It also has a **Library signers** section: the SSH keys trusted to sign each package library,
+from `railswitch --json signer ls`. Its text says what a package library
+is, that only someone else's library needs a signer, and what Distrust
+and Revoke mean; the **Trust a signer's key** form below it says it is for
+a publisher who hands over the public key, since Trust this key on the
+Library page covers the usual case (#276). Each library lists its trusted keys
 (fingerprint, key type, added date; never the key material, and no
 comment: `signers.toml` keeps none) and its revoked fingerprints. Library
 ids, key types and fingerprints are escaped like any other text.
@@ -1838,7 +1845,7 @@ docs/json.md.
 - `railswitch [--json] db snapshot ls` (worktree), `db snapshot
   [<name>]`, `db snapshot restore --yes <name>` and `db snapshot rm
   <name>`: the Database tab's snapshots (D157); `[--json] db dump ls`
-  (workspace): its starting data.
+  and `db dump rm` (workspace): its starting data, and clearing it.
 - `railswitch agent queue add [--issue <n>]` (text on stdin), `agent
   queue rm <id>`, `agent queue clear` and `agent queue next` (worktree):
   the agent work queue (D159), above; `overview`'s `queue` shows it.

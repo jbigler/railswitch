@@ -74,7 +74,7 @@ Caches (gems, npm, corepack) are shared by the project's worktrees, so a
 new worktree doesn't download everything again. Data is per worktree: a
 new worktree's database starts from the dumps in `<workspace>/db-dumps/`
 if there are any (`railswitch db dump` writes them from a worktree you
-like), else empty: `up` starts the new database alone, restores each
+like; `railswitch db dump rm` deletes them), else empty: `up` starts the new database alone, restores each
 dump with the database option's own restore, and only then starts the
 app, whose own setup (`db:prepare` for Rails) runs on the restored data.
 If that restore fails, the app isn't started, and the next `up` (or `db

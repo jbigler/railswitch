@@ -1,7 +1,8 @@
 # railswitch `--json` output
 
-Every read command accepts the global `--json` flag (before the command:
-`railswitch --json env`) and prints one JSON document on stdout (D40). Field
+Every read command accepts the global `--json` flag, before or after the
+command (`railswitch --json env`, `railswitch env --json`; D40, D231), and
+prints one JSON document on stdout. Field
 names are stable: a later railswitch may add fields, but never renames or
 removes one, or changes its type.
 

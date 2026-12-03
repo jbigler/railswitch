@@ -46,7 +46,16 @@ func (e *env) flags(name string) *flag.FlagSet {
 	fs := flag.NewFlagSet("railswitch "+name, flag.ContinueOnError)
 	fs.SetOutput(e.stderr)
 	fs.Usage = func() { printHelp(fs.Output(), name, fs) }
+	jsonFlag(fs, &e.json)
 	return fs
+}
+
+// jsonFlag adds the global --json to a command's flag set, so it works
+// after the command too (stats --all --json). Its default is the global
+// value, so a --json before the command stays set. Completion offers it
+// only before the command, as the global flag (completionFlags[""]).
+func jsonFlag(fs *flag.FlagSet, p *bool) {
+	fs.BoolVar(p, "json", *p, "print machine-readable JSON (a global flag: also before the command)")
 }
 
 // parse parses a subcommand's args; ok false means exit with code.

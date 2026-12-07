@@ -282,9 +282,10 @@ still wider than the window scrolls its pane.
     `⚠ restack needed` when a branch needs a rebase; then a table (D207)
     of the open branches top first, a row each: the PR's number
     (linked), its checks glyph, `draft`/`ready`, its review such as
-    `approved`, and the branch with its local counts (`(1/+12/−3)`,
-    committed changes against the branch under it, as the head's branch
-    has them, D237; before `gh stack submit` too), with `◀ HEAD` on the current one (its
+    `approved`, the branch's local counts in a column of their own, so
+    they line up (`(1/+12/−3)`, committed changes against the branch
+    under it, as the head's branch has them, D237; before `gh stack
+    submit` too), and the branch, with `◀ HEAD` on the current one (its
     row shaded: it is the worktree's PR line), `queued` and `⚠ restack`.
     The merged ones are folded under the table, top first too. Every other open
     branch's name checks it out here (see Actions).

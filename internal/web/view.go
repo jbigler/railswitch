@@ -629,7 +629,7 @@ func newStacked(r row, repo string) *stackedView {
 	for _, b := range st.Stack.Branches {
 		sb := stackedBranch{Name: b.Name, Current: b.Current, NeedsRebase: b.NeedsRebase, Queued: b.Queued}
 		if p := b.PR; p != nil {
-			sb.PR = newPR(&pr{Number: p.Number, State: p.State, Checks: p.Checks, Review: p.Review})
+			sb.PR = newPR(&pr{Number: p.Number, State: p.State, Checks: p.Checks, Review: p.Review, Additions: p.Additions, Deletions: p.Deletions})
 			if repo != "" {
 				sb.PRURL = repo + strconv.Itoa(p.Number)
 			}

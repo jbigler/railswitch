@@ -90,7 +90,7 @@ func TestViewStackOnTrunk(t *testing.T) {
 func TestDetail(t *testing.T) {
 	f := &systest.Fake{}
 	f.On([]string{"gh", "pr", "list", "--repo", "o/n", "--head=b"}, sys.Result{Stdout: []byte(`[{"number":7,"headRefName":"b","isDraft":true,"state":"OPEN","reviewDecision":"","statusCheckRollup":[]}]`)}, nil)
-	f.On([]string{"gh", "pr", "list", "--repo", "o/n", "--head=c"}, sys.Result{Stdout: []byte(`[{"number":8,"headRefName":"c","state":"OPEN","reviewDecision":"APPROVED","statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}]}]`)}, nil)
+	f.On([]string{"gh", "pr", "list", "--repo", "o/n", "--head=c"}, sys.Result{Stdout: []byte(`[{"number":8,"headRefName":"c","state":"OPEN","reviewDecision":"APPROVED","additions":12,"deletions":3,"statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}]}]`)}, nil)
 	st := &Stack{Branches: []StackBranch{
 		{Name: "a", Merged: true, PR: &StackPR{Number: 6, State: "merged"}},
 		{Name: "b", PR: &StackPR{Number: 7, State: "open"}},
@@ -103,7 +103,7 @@ func TestDetail(t *testing.T) {
 	if got := *st.Branches[1].PR; got != (StackPR{Number: 7, State: "draft", Checks: "none", Review: "none"}) {
 		t.Errorf("b = %+v", got)
 	}
-	if got := *st.Branches[2].PR; got != (StackPR{Number: 8, State: "open", Checks: "pass", Review: "approved"}) {
+	if got := *st.Branches[2].PR; got != (StackPR{Number: 8, State: "open", Checks: "pass", Review: "approved", Additions: 12, Deletions: 3}) {
 		t.Errorf("c = %+v", got)
 	}
 	if *st.Branches[0].PR != (StackPR{Number: 6, State: "merged"}) || len(f.Calls) != 2 {

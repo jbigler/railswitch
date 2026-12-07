@@ -166,12 +166,15 @@ type ghStackBranch struct {
 }
 
 // ghStackPR is a stack branch's PR: State open, draft, merged or queued;
-// Checks and Review "" when stack ls couldn't read them.
+// Checks and Review "" (Additions and Deletions 0) when stack ls couldn't
+// read them.
 type ghStackPR struct {
-	Number int    `json:"number"`
-	State  string `json:"state"`
-	Checks string `json:"checks"`
-	Review string `json:"review"`
+	Number    int    `json:"number"`
+	State     string `json:"state"`
+	Checks    string `json:"checks"`
+	Review    string `json:"review"`
+	Additions int    `json:"additions"`
+	Deletions int    `json:"deletions"`
 }
 
 type task struct {

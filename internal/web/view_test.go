@@ -604,6 +604,28 @@ func TestStoppedAgentSaysNothing(t *testing.T) {
 	}
 }
 
+// TestStackedSize: a stack branch's row shows its PR's line counts (#291),
+// a branch whose PR has none (or no PR) an empty cell.
+func TestStackedSize(t *testing.T) {
+	st := &ghStackRow{Slug: "b", Stack: &ghStack{Trunk: "main", Current: "jb/b", Branches: []ghStackBranch{
+		{Name: "jb/a", PR: &ghStackPR{Number: 1, State: "open", Checks: "pass", Review: "none"}},
+		{Name: "jb/b", Current: true, PR: &ghStackPR{Number: 2, State: "open", Checks: "pass", Review: "none", Additions: 120, Deletions: 34}},
+		{Name: "jb/c"},
+	}}}
+	r := fixtureRow("up", false, nil)
+	r.Stacked = st
+	html, err := render("detail", newDetail("ftest", r, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(html, `<td class="sz mono"><span class="green" title="&#43;120 −34 lines">&#43;120</span> <span class="red">−34</span></td><td class="bn"><strong class="mono">jb/b</strong>`) {
+		t.Errorf("no line counts on jb/b's row:\n%s", html)
+	}
+	if n := strings.Count(html, `<td class="sz mono"></td>`); n != 2 {
+		t.Errorf("%d empty size cells; want 2 (jb/a's PR has none, jb/c no PR):\n%s", n, html)
+	}
+}
+
 // The merged branches unfold in gh stack view's order, top first, like
 // the open ones (bottom first was upside down).
 func TestStackedMergedOrder(t *testing.T) {

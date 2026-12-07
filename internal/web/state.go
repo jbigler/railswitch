@@ -689,7 +689,8 @@ func (s *Server) pollStacks(ctx context.Context) {
 }
 
 // quickStack stores quick read r of one worktree's stack unless it is
-// stale, with the draft, checks and review last read for the same PRs.
+// stale, with the draft, checks, review and line counts last read for the
+// same PRs.
 // s.mu is held.
 func (p *projectState) quickStack(r *ghStackRow, available bool) {
 	if !p.current(r) {
@@ -721,6 +722,7 @@ func (p *projectState) quickStack(r *ghStackRow, available bool) {
 				pr.State = "draft"
 			}
 			pr.Checks, pr.Review = k.Checks, k.Review
+			pr.Additions, pr.Deletions = k.Additions, k.Deletions
 			b.PR = &pr
 		}
 	}

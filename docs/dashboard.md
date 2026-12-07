@@ -278,7 +278,8 @@ still wider than the window scrolls its pane.
     `⚠ restack needed` when a branch needs a rebase; then a table (D207)
     of the open branches top first, a row each: the PR's number
     (linked), its checks glyph, `draft`/`ready`, its review such as
-    `approved`, and the branch, with `◀ HEAD` on the current one (its
+    `approved`, its line counts (`+120 −34`, as on the head's PR line;
+    blank until GitHub's details are read), and the branch, with `◀ HEAD` on the current one (its
     row shaded: it is the worktree's PR line), `queued` and `⚠ restack`.
     The merged ones are folded under the table, top first too. Every other open
     branch's name checks it out here (see Actions).

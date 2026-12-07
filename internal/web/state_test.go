@@ -412,7 +412,7 @@ func stackB(cur string, detail, all bool) string {
 		if !detail {
 			return `"checks":"","review":""`
 		}
-		return `"checks":"` + c + `","review":"` + r + `"`
+		return `"checks":"` + c + `","review":"` + r + `","additions":` + strconv.Itoa(len(c)) + `,"deletions":` + strconv.Itoa(len(r))
 	}
 	main := ""
 	if all {
@@ -501,8 +501,8 @@ func TestQuickStackAfterSwitch(t *testing.T) {
 	r := f.s.state["ftest"].stacks["b"]
 	f.s.mu.Unlock()
 	for i, want := range [][2]string{{"pass", "approved"}, {"fail", "changes_requested"}} {
-		if pr := r.Stack.Branches[i].PR; pr.Checks != want[0] || pr.Review != want[1] {
-			t.Errorf("PR %d checks, review = %q, %q; want %q", pr.Number, pr.Checks, pr.Review, want)
+		if pr := r.Stack.Branches[i].PR; pr.Checks != want[0] || pr.Review != want[1] || pr.Additions != len(want[0]) || pr.Deletions != len(want[1]) {
+			t.Errorf("PR %d checks, review, +, − = %q, %q, %d, %d; want %q and their lengths", pr.Number, pr.Checks, pr.Review, pr.Additions, pr.Deletions, want)
 		}
 	}
 	f.s.pollStacks(ctx)

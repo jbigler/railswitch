@@ -285,7 +285,9 @@ still wider than the window scrolls its pane.
     `approved`, the branch's local counts in a column of their own, so
     they line up (`(1/+12/−3)`, committed changes against the branch
     under it, as the head's branch has them, D237; before `gh stack
-    submit` too), and the branch, with `◀ HEAD` on the current one (its
+    submit` too; when that branch was rewritten under it, against the
+    commit it was stacked on, so they are its own changes, what its PR
+    shows once restacked, D238), and the branch, with `◀ HEAD` on the current one (its
     row shaded: it is the worktree's PR line), `queued` and `⚠ restack`.
     The merged ones are folded under the table, top first too. Every other open
     branch's name checks it out here (see Actions).

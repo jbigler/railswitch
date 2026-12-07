@@ -77,28 +77,32 @@ type catalogStack struct {
 	number   int
 	trunk    string
 	branches []string // bottom (next to the trunk) to top
+	bases    []string // by branch: the commit gh-stack last stacked it on, as the catalog has it (hostile: any text)
 }
 
 // StackBelow is where branch sits in gh-stack's catalog <gitDir>/gh-stack:
-// the branches under it in its stack, bottom first, and the stack's trunk.
-// in is false for a branch in no stack. ok is false when that can't be
-// told: a catalog there but not read whole, or a branch in several stacks.
-func StackBelow(gitDir, branch string) (below []string, trunk string, in, ok bool) {
+// the branches under it in its stack, bottom first, the stack's trunk,
+// and recorded, the commit gh-stack last stacked branch on (its "base":
+// the tip of the branch under it then; gh stack rebase moves it), as the
+// catalog has it, unchecked: hostile text. in is false for a branch in no
+// stack. ok is false when that can't be told: a catalog there but not
+// read whole, or a branch in several stacks.
+func StackBelow(gitDir, branch string) (below []string, trunk, recorded string, in, ok bool) {
 	cat, ok := readCatalog(gitDir)
 	if !ok {
-		return nil, "", false, false
+		return nil, "", "", false, false
 	}
 	found := -1
 	for i, s := range cat {
 		if j := slices.Index(s.branches, branch); j >= 0 {
 			if found >= 0 {
-				return nil, "", false, false
+				return nil, "", "", false, false
 			}
 			found = i
-			below, trunk = s.branches[:j], s.trunk
+			below, trunk, recorded = s.branches[:j], s.trunk, s.bases[j]
 		}
 	}
-	return below, trunk, found >= 0, true
+	return below, trunk, recorded, found >= 0, true
 }
 
 // readCatalog reads gh-stack's catalog as a hostile file; ok is false
@@ -120,6 +124,7 @@ func readCatalog(gitDir string) ([]catalogStack, bool) {
 			} `json:"trunk"`
 			Branches []struct {
 				Branch string `json:"branch"`
+				Base   string `json:"base"`
 			} `json:"branches"`
 		} `json:"stacks"`
 	}
@@ -138,6 +143,7 @@ func readCatalog(gitDir string) ([]catalogStack, bool) {
 				return out, false
 			}
 			cs.branches = append(cs.branches, b.Branch)
+			cs.bases = append(cs.bases, b.Base)
 		}
 		out = append(out, cs)
 	}
@@ -188,6 +194,11 @@ type DiffStat struct {
 	Additions int    `json:"additions"`
 	Deletions int    `json:"deletions"`
 	Base      string `json:"base"` // what it was counted against, as a branch name: "jb/a", "origin/master"
+	// Stacked: counted against the commit gh-stack last stacked the branch
+	// on, Base's tip then, not Base now: Base was rewritten since (the
+	// branch needs a restack), and its tip now would count Base's old
+	// commits as the branch's.
+	Stacked bool `json:"stacked"`
 }
 
 // StackPR is a stack branch's pull request: State is "open", "merged" or

@@ -73,6 +73,7 @@ type diffStat struct {
 	Additions int    `json:"additions"`
 	Deletions int    `json:"deletions"`
 	Base      string `json:"base"`
+	Stacked   bool   `json:"stacked"`
 }
 
 // tests is a worktree's test task's last run (D158): State never, passed

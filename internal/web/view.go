@@ -421,6 +421,9 @@ func localCounts(d *diffStat) *countsView {
 	if d == nil {
 		return nil
 	}
+	if d.Stacked {
+		return newCounts(d.Files, d.Additions, d.Deletions, "committed, against "+d.Base+" as this branch was stacked on it; "+d.Base+" was rewritten since: needs restack (local git)")
+	}
 	return newCounts(d.Files, d.Additions, d.Deletions, "committed, against "+d.Base+" (local git)")
 }
 

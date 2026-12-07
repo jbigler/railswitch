@@ -2,6 +2,7 @@ package diffstat
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -70,12 +71,15 @@ func TestBase(t *testing.T) {
 		{"loner", "origin/master"},
 		{"master", ""},
 	} {
-		name, oid, ok := Base(common, c.branch, "master")
-		if name != c.want || ok != (c.want != "") {
-			t.Errorf("Base(%s) = %q %v; want %q", c.branch, name, ok, c.want)
+		tg, ok := Base(common, c.branch, "master")
+		if tg.Name != c.want || ok != (c.want != "") {
+			t.Errorf("Base(%s) = %q %v; want %q", c.branch, tg.Name, ok, c.want)
 		}
-		if ok && oid != git(t, dir, "rev-parse", strings.Replace(name, "origin/", "refs/remotes/origin/", 1)) {
-			t.Errorf("Base(%s) oid %s", c.branch, oid)
+		if ok && tg.OID != git(t, dir, "rev-parse", strings.Replace(tg.Name, "origin/", "refs/remotes/origin/", 1)) {
+			t.Errorf("Base(%s) oid %s", c.branch, tg.OID)
+		}
+		if tg.Rewritable != (c.want == "jb/a") {
+			t.Errorf("Base(%s) rewritable %v", c.branch, tg.Rewritable)
 		}
 	}
 	// A stack on another branch: its bottom counts against that branch as
@@ -84,33 +88,102 @@ func TestBase(t *testing.T) {
 	git(t, dir, "update-ref", "refs/remotes/origin/loner", "master")
 	write(t, filepath.Join(common, "gh-stack"), `{"stacks":[{"trunk":{"branch":"master"},"branches":[{"branch":"jb/a"},{"branch":"jb/b"}]},{"trunk":{"branch":"loner"},"branches":[{"branch":"top"}]}]}`)
 	git(t, dir, "branch", "-q", "top", "loner")
-	if name, oid, _ := Base(common, "top", "master"); name != "loner" || oid != git(t, dir, "rev-parse", "loner") {
-		t.Errorf("Base(top) on loner = %q %s; want the local loner", name, oid)
+	if tg, _ := Base(common, "top", "master"); tg.Name != "loner" || tg.OID != git(t, dir, "rev-parse", "loner") || !tg.Rewritable || tg.Remote != git(t, dir, "rev-parse", "master") {
+		t.Errorf("Base(top) on loner = %+v; want the local loner, origin's behind it", tg)
 	}
 	write(t, filepath.Join(common, "gh-stack"), `{"stacks":[{"trunk":{"branch":"master"},"branches":[{"branch":"jb/a"},{"branch":"jb/b"}]}]}`)
 	// jb/a gone locally: jb/b counts against the trunk.
 	git(t, dir, "branch", "-q", "-D", "jb/a")
-	if name, _, _ := Base(common, "jb/b", "master"); name != "origin/master" {
-		t.Errorf("without jb/a: %q", name)
+	if tg, _ := Base(common, "jb/b", "master"); tg.Name != "origin/master" || tg.Rewritable {
+		t.Errorf("without jb/a: %+v", tg)
 	}
 	// No origin/master: the local one.
 	git(t, dir, "update-ref", "-d", "refs/remotes/origin/master")
-	if name, _, _ := Base(common, "loner", "master"); name != "master" {
-		t.Errorf("without origin: %q", name)
+	if tg, _ := Base(common, "loner", "master"); tg.Name != "master" {
+		t.Errorf("without origin: %q", tg.Name)
 	}
 	// A branch in two stacks, or a catalog that isn't JSON: none.
 	write(t, filepath.Join(common, "gh-stack"), `{"stacks":[{"trunk":{"branch":"master"},"branches":[{"branch":"loner"}]},{"trunk":{"branch":"master"},"branches":[{"branch":"loner"}]}]}`)
-	if _, _, ok := Base(common, "loner", "master"); ok {
+	if _, ok := Base(common, "loner", "master"); ok {
 		t.Error("a branch in two stacks has a base")
 	}
 	write(t, filepath.Join(common, "gh-stack"), `{not`)
-	if _, _, ok := Base(common, "loner", "master"); ok {
+	if _, ok := Base(common, "loner", "master"); ok {
 		t.Error("an unreadable catalog gives a base")
 	}
 	// Hostile names in the catalog read as no branch.
 	write(t, filepath.Join(common, "gh-stack"), `{"stacks":[{"trunk":{"branch":"../../x"},"branches":[{"branch":"../HEAD"},{"branch":"loner"}]}]}`)
-	if name, _, ok := Base(common, "loner", "master"); ok {
-		t.Errorf("hostile catalog: %q", name)
+	if tg, ok := Base(common, "loner", "master"); ok {
+		t.Errorf("hostile catalog: %q", tg.Name)
+	}
+}
+
+// TestBaseRecorded: the catalog's base for a branch is its Recorded
+// commit when it names a commit, and only against the branch right under
+// it (the recorded commit is that branch's tip then).
+func TestBaseRecorded(t *testing.T) {
+	_, common := repo(t)
+	oid := strings.Repeat("ab", 20)
+	write(t, filepath.Join(common, "gh-stack"), `{"stacks":[{"trunk":{"branch":"master"},"branches":[{"branch":"jb/a","base":"`+oid+`"},{"branch":"gone","base":"`+oid+`"},{"branch":"jb/b","base":"`+oid+`"},{"branch":"loner","base":"--output=x"}]}]}`)
+	if tg, _ := Base(common, "jb/a", "master"); tg.Recorded != "" {
+		t.Errorf("jb/a on origin/master: recorded %q", tg.Recorded)
+	}
+	if tg, _ := Base(common, "gone", "master"); tg.Name != "jb/a" || tg.Recorded != oid {
+		t.Errorf("gone: %+v; want jb/a, recorded", tg)
+	}
+	if tg, _ := Base(common, "jb/b", "master"); tg.Name != "jb/a" || tg.Recorded != "" {
+		t.Errorf("jb/b over a missing gone: %+v; want jb/a, nothing recorded (gone's tip, not jb/a's)", tg)
+	}
+	if tg, _ := Base(common, "loner", "master"); tg.Recorded != "" {
+		t.Errorf("a base that is no commit name: %q", tg.Recorded)
+	}
+}
+
+// TestCountRewritten: the branch under head rewritten (rebased onto a
+// newer trunk), head counts against the commit it was stacked on, as it
+// will once restacked; then origin's copy; none in head's history: no
+// count. Not rewritten: its tip, even with a stale recorded base.
+func TestCountRewritten(t *testing.T) {
+	dir, common := repo(t)
+	ctx := context.Background()
+	rev := func(r string) string { return git(t, dir, "rev-parse", r) }
+	oldA := rev("jb/a")
+	git(t, dir, "update-ref", "refs/remotes/origin/jb/a", oldA)
+	git(t, dir, "switch", "-q", "master")
+	write(t, filepath.Join(dir, "m.txt"), "m\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "m")
+	git(t, dir, "switch", "-q", "jb/a")
+	git(t, dir, "rebase", "-q", "master")
+	sh, err := gitshadow.New(ctx, sys.Exec{}, common)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sh.Remove()
+	env := sh.Env(os.Environ())
+	count := func(tg Target) (Stat, error) { return Count(ctx, sys.Exec{}, dir, env, tg, rev("jb/b")) }
+	mine := Stat{Files: 1, Additions: 1}
+
+	tg := Target{Name: "jb/a", OID: rev("jb/a"), Rewritable: true, Recorded: oldA, Remote: oldA}
+	if got, err := count(tg); err != nil || got != (Stat{Files: 1, Additions: 1, Base: "jb/a", Stacked: true}) {
+		t.Errorf("recorded: %+v %v", got, err)
+	}
+	tg.Recorded = ""
+	if got, err := count(tg); err != nil || got != (Stat{Files: 1, Additions: 1, Base: "origin/jb/a"}) {
+		t.Errorf("origin's copy: %+v %v", got, err)
+	}
+	tg.Remote = rev("loner")
+	if got, err := count(tg); !errors.Is(err, ErrRewritten) {
+		t.Errorf("no base in its history: %+v %v", got, err)
+	}
+	// Not rewritten: the tip, whatever was recorded.
+	if got, err := Count(ctx, sys.Exec{}, dir, env, Target{Name: "jb/a", OID: rev("jb/a"), Rewritable: true, Recorded: rev("master~1")}, rev("jb/a")+""); err != nil || got.Stacked || got.Files != 0 {
+		t.Errorf("head is jb/a itself: %+v %v", got, err)
+	}
+	git(t, dir, "switch", "-q", "jb/b")
+	git(t, dir, "rebase", "-q", "--onto", "jb/a", oldA)
+	if got, err := count(Target{Name: "jb/a", OID: rev("jb/a"), Rewritable: true, Recorded: oldA}); err != nil || got != (Stat{Files: 1, Additions: 1, Base: "jb/a"}) {
+		t.Errorf("restacked, stale recorded base: %+v %v; want %+v against jb/a's tip", got, err, mine)
 	}
 }
 
@@ -135,12 +208,12 @@ func TestCount(t *testing.T) {
 		// Three dots: what loner added to master since jb/a branched off it doesn't count.
 		{"loner", "jb/a", Stat{Files: 2, Additions: 3}},
 	} {
-		got, err := Count(ctx, sys.Exec{}, dir, env, rev(c.base), rev(c.head))
+		got, err := diff(ctx, sys.Exec{}, dir, env, rev(c.base), rev(c.head))
 		if err != nil || got != c.want {
 			t.Errorf("%s...%s = %+v %v; want %+v", c.base, c.head, got, err, c.want)
 		}
 	}
-	if _, err := Count(ctx, sys.Exec{}, dir, env, "master", rev("jb/a")); err == nil {
+	if _, err := diff(ctx, sys.Exec{}, dir, env, "master", rev("jb/a")); err == nil {
 		t.Error("a name that isn't a commit id was passed to git")
 	}
 }

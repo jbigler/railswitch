@@ -19,7 +19,7 @@ import (
 type diffEntry struct {
 	Branch string         `json:"branch"`
 	Head   string         `json:"head"`
-	Base   string         `json:"base"` // the base's commit
+	Base   string         `json:"base"` // diffstat.Target.Key: the commits the count depends on besides the head
 	Stat   *diffstat.Stat `json:"stat"`
 }
 
@@ -48,15 +48,15 @@ func (l *L) worktreeDiffs(ctx context.Context, prefix, gitDir, projectBase strin
 	shadowTried := false
 	changed := false
 	for _, w := range wts {
-		name, base, ok := diffstat.Base(gitDir, w.Branch, projectBase)
+		t, ok := diffstat.Base(gitDir, w.Branch, projectBase)
 		head := workspace.HeadCommit(w.Dir)
 		if !ok || head == "" {
 			continue
 		}
 		e, hit := was[w.Slug]
-		if !hit || e.Branch != w.Branch || e.Head != head || e.Base != base || (e.Stat != nil && e.Stat.Base != name) {
+		if !hit || e.Branch != w.Branch || e.Head != head || e.Base != t.Key() {
 			changed = true
-			e = diffEntry{Branch: w.Branch, Head: head, Base: base}
+			e = diffEntry{Branch: w.Branch, Head: head, Base: t.Key()}
 			if !shadowTried {
 				shadowTried = true
 				if sh, err := gitshadow.New(ctx, l.R, gitDir); err == nil {
@@ -65,8 +65,7 @@ func (l *L) worktreeDiffs(ctx context.Context, prefix, gitDir, projectBase strin
 				}
 			}
 			if env != nil {
-				if s, err := diffstat.Count(ctx, l.R, w.Dir, env, base, head); err == nil {
-					s.Base = name
+				if s, err := diffstat.Count(ctx, l.R, w.Dir, env, t, head); err == nil {
 					e.Stat = &s
 				}
 			}

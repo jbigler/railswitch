@@ -78,6 +78,16 @@ func TestBase(t *testing.T) {
 			t.Errorf("Base(%s) oid %s", c.branch, oid)
 		}
 	}
+	// A stack on another branch: its bottom counts against that branch as
+	// it is here, not origin's copy, which is behind it (loner's commit is
+	// not pushed).
+	git(t, dir, "update-ref", "refs/remotes/origin/loner", "master")
+	write(t, filepath.Join(common, "gh-stack"), `{"stacks":[{"trunk":{"branch":"master"},"branches":[{"branch":"jb/a"},{"branch":"jb/b"}]},{"trunk":{"branch":"loner"},"branches":[{"branch":"top"}]}]}`)
+	git(t, dir, "branch", "-q", "top", "loner")
+	if name, oid, _ := Base(common, "top", "master"); name != "loner" || oid != git(t, dir, "rev-parse", "loner") {
+		t.Errorf("Base(top) on loner = %q %s; want the local loner", name, oid)
+	}
+	write(t, filepath.Join(common, "gh-stack"), `{"stacks":[{"trunk":{"branch":"master"},"branches":[{"branch":"jb/a"},{"branch":"jb/b"}]}]}`)
 	// jb/a gone locally: jb/b counts against the trunk.
 	git(t, dir, "branch", "-q", "-D", "jb/a")
 	if name, _, _ := Base(common, "jb/b", "master"); name != "origin/master" {

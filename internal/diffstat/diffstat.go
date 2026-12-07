@@ -29,9 +29,10 @@ const Remote = "origin"
 //   - a branch in a gh stack (its catalog): the nearest branch under it
 //     there is a local branch of, else the stack's trunk;
 //   - any other branch: the project's base branch, projectBase;
-//   - a trunk or the project's base: Remote's branch of that name when
-//     there is one (what a PR targets, often ahead of the local one), else
-//     the local branch.
+//   - the project's base: Remote's branch of that name when there is one
+//     (what a PR targets, often ahead of the local one), else the local
+//     branch; a trunk that is another branch: the local one first, as for
+//     the branches under it (its unpushed commits are not this branch's).
 //
 // ok is false when there is none to count against: branch is projectBase,
 // the catalog can't tell (unreadable, or branch in several stacks), or no
@@ -53,6 +54,11 @@ func Base(common, branch, projectBase string) (name, oid string, ok bool) {
 		}
 		if trunk == "" || trunk == branch {
 			return "", "", false
+		}
+		if trunk != projectBase {
+			if c := workspace.RefCommit(common, "refs/heads/"+trunk); c != "" {
+				return trunk, c, true
+			}
 		}
 		projectBase = trunk
 	}

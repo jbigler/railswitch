@@ -47,6 +47,9 @@ set -as terminal-features ',xterm-256color:RGB'
 # key instead of a plain Enter, from a host terminal or the dashboard's.
 set -s extended-keys on
 set -as terminal-features 'xterm*:extkeys'
+# OSC 8 hyperlinks pass through to the terminal, which opens them on
+# Ctrl-click (tmux 3.4 and later; an older one shows the text).
+set -as terminal-features ',*:hyperlinks'
 # Viewers of different sizes: the window follows whoever typed last.
 set -g window-size latest
 set -g aggressive-resize on

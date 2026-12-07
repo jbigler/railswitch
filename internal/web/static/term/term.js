@@ -4,7 +4,7 @@
 // before a normal close. Rendered on a canvas (WebGL as the fallback):
 // xterm's DOM renderer adds <style> elements, which the dashboard's CSP blocks.
 
-import { termFont, termFontKey } from '../logic.js';
+import { termFont, termFontKey, webLink, linkOpens, ctrlMouse } from '../logic.js';
 
 const sendMax = 16 << 10; // the server reads at most 64 KiB per frame
 
@@ -43,7 +43,7 @@ function load() {
     }
     // the font first: the terminal measures its cell once, when it opens
     const font = document.fonts?.load(`${FONT_SIZE}px ${fontFamily()}`).catch(() => {}) ?? Promise.resolve();
-    loaded = Promise.all([font, script('/static/term/xterm.js')]).then(() => Promise.all([script('/static/term/addon-fit.js'), script('/static/term/addon-canvas.js'), script('/static/term/addon-webgl.js'), script('/static/term/addon-unicode11.js'), script('/static/term/addon-clipboard.js')]));
+    loaded = Promise.all([font, script('/static/term/xterm.js')]).then(() => Promise.all([script('/static/term/addon-fit.js'), script('/static/term/addon-canvas.js'), script('/static/term/addon-webgl.js'), script('/static/term/addon-unicode11.js'), script('/static/term/addon-clipboard.js'), script('/static/term/addon-web-links.js')]));
   }
   return loaded;
 }
@@ -190,12 +190,34 @@ export function openTerminal(el, url, opts = {}) {
 
   load().then(() => {
     if (closed) return;
+    // Links (D240): a URL in the output (the web-links addon) and an OSC 8
+    // hyperlink (xterm's linkHandler) open in a new tab on Ctrl-click
+    // (Cmd-click on macOS): a plain click also reaches the program (tmux,
+    // nvim), and one to focus or place the cursor shouldn't open a tab.
+    // A Ctrl-click on a link is not passed on (nvim would jump to a tag).
+    // The output is the container's: only an http(s) URL opens, and the
+    // hover names where it goes (an OSC 8 link's text can say anything).
+    let onLink = false;
+    const links = {
+      activate: (e, uri) => {
+        const href = webLink(uri);
+        if (href && linkOpens(e)) window.open(href, '_blank', 'noopener,noreferrer');
+      },
+      hover: (e, uri) => {
+        const href = webLink(uri);
+        onLink = !!href;
+        screen.title = href ? `${href}\n${navigator.platform.startsWith('Mac') ? 'Cmd' : 'Ctrl'}-click to open` : '';
+      },
+      leave: () => { onLink = false; screen.title = ''; },
+    };
     term = new window.Terminal({
       // proposed API: term.unicode, for the Unicode 11 widths below; only this page's code reaches it
       cursorBlink: true, scrollback: 5000, allowProposedApi: true,
       fontFamily: fontFamily(), fontSize: FONT_SIZE,
       theme: { ...cssTheme(el), ...(opts.theme || {}) },
+      linkHandler: { ...links, allowNonHttpProtocols: false },
     });
+    term.loadAddon(new window.WebLinksAddon.WebLinksAddon(links.activate, { hover: links.hover, leave: links.leave }));
     // Unicode 11 widths (an emoji is two columns), as tmux and the programs
     // in the container count them: xterm's default, Unicode 6, counts one,
     // so a redraw after an emoji put letters a column or a line off.
@@ -223,7 +245,7 @@ export function openTerminal(el, url, opts = {}) {
       }
     }
     fit.fit();
-    term.onData(send);
+    term.onData((d) => { if (!(onLink && ctrlMouse(d))) send(d); });
     term.onKey(() => { typed = true; }); // keys only: onData also carries xterm's own answers
     // xterm.js sends Shift+Enter as a plain Enter; in an agent's terminal
     // send it as CSI u, which the agent's tmux (extended-keys) passes on as

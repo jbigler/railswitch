@@ -3,7 +3,7 @@
 // Outside static/ so the binary doesn't carry them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termID, settingsTab, noteFileName } from "../static/logic.js";
+import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termID, settingsTab, noteFileName, webLink, linkOpens, ctrlMouse } from "../static/logic.js";
 
 test("settingsTab: the hash wins, then the kept tab, then the first", () => {
   const tabs = ["pack", "firewall", "commands", "tasks"];
@@ -100,4 +100,32 @@ test("termFont: a plain font name, or none", () => {
   assert.equal(termFont("  Fira Code "), "Fira Code");
   assert.equal(termFont('x", serif; }'), "");
   assert.equal(termFont(""), "");
+});
+
+test("webLink: only an absolute http(s) URL as written", () => {
+  assert.equal(webLink("https://example.com/a?b=1#c"), "https://example.com/a?b=1#c");
+  assert.equal(webLink("HTTP://Example.com"), "http://example.com/");
+  for (const bad of ["javascript:alert(1)", "JAVASCRIPT:alert(1)", " https://example.com", "https://example.com/\nx",
+    "//example.com", "data:text/html,x", "file:///etc/passwd", "https:///x", "https:", "ftp://example.com", "", null, undefined]) {
+    assert.equal(webLink(bad), "", String(bad));
+  }
+});
+
+test("linkOpens: Ctrl- or Cmd-click only", () => {
+  assert.equal(linkOpens({ ctrlKey: true }), true);
+  assert.equal(linkOpens({ metaKey: true }), true);
+  assert.equal(linkOpens({ shiftKey: true }), false);
+  assert.equal(linkOpens({}), false);
+  assert.equal(linkOpens(undefined), false);
+});
+
+test("ctrlMouse: a mouse report with Ctrl held", () => {
+  assert.equal(ctrlMouse("\x1b[<16;6;1M"), true, "SGR press");
+  assert.equal(ctrlMouse("\x1b[<16;6;1m"), true, "SGR release");
+  assert.equal(ctrlMouse("\x1b[<48;6;1M"), true, "Ctrl with motion");
+  assert.equal(ctrlMouse("\x1b[<0;6;1M"), false, "plain click");
+  assert.equal(ctrlMouse("\x1b[M" + String.fromCharCode(32 + 16, 38, 33)), true, "X10");
+  assert.equal(ctrlMouse("\x1b[M" + String.fromCharCode(32, 38, 33)), false, "X10 plain");
+  assert.equal(ctrlMouse("\x1b[<16;6;1Mx"), false, "more than a report");
+  assert.equal(ctrlMouse("a"), false);
 });

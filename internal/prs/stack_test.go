@@ -165,3 +165,44 @@ func TestDetailCap(t *testing.T) {
 		t.Errorf("%d branches in %d gh calls; want %d in %d", len(asked), len(f.Calls), maxDetail, (maxDetail+listChunk-1)/listChunk)
 	}
 }
+
+// TestStackAt: the view from another branch of the stack is a copy with
+// that branch current and nothing shared.
+func TestStackAt(t *testing.T) {
+	s := &Stack{Trunk: "main", Current: "a", Number: 5, Branches: []StackBranch{
+		{Name: "a", Current: true, PR: &StackPR{Number: 1, State: "open"}},
+		{Name: "b", NeedsRebase: true},
+	}}
+	c := s.At("b")
+	if c.Current != "b" || c.Branches[0].Current || !c.Branches[1].Current || !c.Branches[1].NeedsRebase || c.Number != 5 || c.Trunk != "main" {
+		t.Errorf("At(b) = %+v", c)
+	}
+	c.Branches[0].PR.State = "draft"
+	if s.Current != "a" || !s.Branches[0].Current || s.Branches[1].Current || s.Branches[0].PR.State != "open" {
+		t.Errorf("At changed the original: %+v", s)
+	}
+	if !s.Has("b") || s.Has("c") {
+		t.Error("Has")
+	}
+}
+
+// TestStackOf: each branch's stack index; -1 for one in two stacks; no
+// catalog is ok and empty; one that isn't JSON is not ok.
+func TestStackOf(t *testing.T) {
+	dir := t.TempDir()
+	if m, ok := StackOf(dir); !ok || len(m) != 0 {
+		t.Errorf("no catalog: %v %v", m, ok)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "gh-stack"), []byte(`{"stacks":[{"branches":[{"branch":"a"},{"branch":"b"}]},{"branches":[{"branch":"c"},{"branch":"b"}]}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if m, ok := StackOf(dir); !ok || m["a"] != 0 || m["c"] != 1 || m["b"] != -1 || len(m) != 3 {
+		t.Errorf("StackOf = %v %v", m, ok)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "gh-stack"), []byte(`{not`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := StackOf(dir); ok {
+		t.Error("a catalog that isn't JSON is ok")
+	}
+}

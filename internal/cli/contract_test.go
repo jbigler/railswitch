@@ -55,6 +55,7 @@ func TestDashboardContract(t *testing.T) {
 	f.On([]string{"podman", "ps"}, sys.Result{Stdout: []byte("[]")}, nil)
 	created(f)
 	// GitHub: feat has PR 7, in a gh stack.
+	writeCatalog(t, ws, []string{"feat", "next"})
 	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(ghFixture))}, nil)
 	f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(ghFixture)}, nil) // prs.Recent: branch ls, tidy
 	f.On([]string{"gh", "pr", "view", "7"}, sys.Result{Stdout: []byte(ghViewFixture)}, nil)

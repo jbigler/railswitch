@@ -266,9 +266,9 @@ func (s *Server) pollPRs(ctx context.Context) {
 		}
 	}
 	s.mu.Unlock()
+	// Every project's PRs first, each shown as soon as it is read; then
+	// the stacks, which take a gh stack view per stack.
 	for _, j := range todo {
-		// The PRs show as soon as they are read: the stacks take a
-		// gh stack view per worktree after them.
 		rows, err := readPRs(ctx, s.c.CLI, j.ws)
 		if ctx.Err() != nil {
 			return
@@ -287,6 +287,8 @@ func (s *Server) pollPRs(ctx context.Context) {
 			s.publish()
 		}
 		s.mu.Unlock()
+	}
+	for _, j := range todo {
 		stacks, serr := readStacks(ctx, s.c.CLI, j.ws)
 		if ctx.Err() != nil {
 			return

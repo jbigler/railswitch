@@ -1422,8 +1422,8 @@ above an open dialog too.
 - Polling: `railswitch --json overview` every 2 s for a project with a page open,
   every 10 s for the others (so their waiting agents reach the strip);
   `railswitch --json pr ls`, then `railswitch --json stack ls`, every 60 s
-  for a project with a page open (the PRs show as soon as `pr ls` answers,
-  without waiting for the stacks), and at once when an overview shows a worktree on another branch than
+  for a project with a page open (every such project's PRs first, each
+  shown as soon as `pr ls` answers, then the stacks), and at once when an overview shows a worktree on another branch than
   the one before (D210: a `git switch` in a terminal; the stack shows the
   new branch as current meanwhile);
   `railswitch --json stats` of the selected worktree every 10 s, by the

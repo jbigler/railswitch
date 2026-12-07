@@ -41,9 +41,53 @@ const maxCatalog = 5000
 // used.
 func StackBranches(gitDir string) map[string]int {
 	out := map[string]int{}
-	data, err := safefile.Read(filepath.Join(gitDir, "gh-stack"), safefile.Limit)
+	cat, _ := readCatalog(gitDir)
+	for _, s := range cat {
+		for _, b := range s.branches {
+			if n, ok := out[b]; !ok || n == 0 {
+				out[b] = s.number
+			}
+		}
+	}
+	return out
+}
+
+// StackOf maps each branch gh-stack's catalog <gitDir>/gh-stack lists to
+// the index of the one stack holding it, -1 for a branch in several. ok is
+// false when the catalog is there but couldn't be read whole (too big, not
+// JSON, more than maxCatalog branches): only an ok answer says a branch it
+// lacks is in no stack (gh-stack reads the same catalog, through the
+// shadow). No catalog is ok and empty: no stacks.
+func StackOf(gitDir string) (map[string]int, bool) {
+	cat, ok := readCatalog(gitDir)
+	out := map[string]int{}
+	for i, s := range cat {
+		for _, b := range s.branches {
+			if j, seen := out[b]; seen && j != i {
+				out[b] = -1
+			} else {
+				out[b] = i
+			}
+		}
+	}
+	return out, ok
+}
+
+type catalogStack struct {
+	number   int
+	branches []string
+}
+
+// readCatalog reads gh-stack's catalog as a hostile file; ok is false
+// when it is there but not read whole.
+func readCatalog(gitDir string) ([]catalogStack, bool) {
+	path := filepath.Join(gitDir, "gh-stack")
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return nil, true
+	}
+	data, err := safefile.Read(path, safefile.Limit)
 	if err != nil {
-		return out
+		return nil, false
 	}
 	var cat struct {
 		Stacks []struct {
@@ -54,22 +98,47 @@ func StackBranches(gitDir string) map[string]int {
 		} `json:"stacks"`
 	}
 	if json.Unmarshal(data, &cat) != nil {
-		return out
+		return nil, false
 	}
+	var out []catalogStack
+	n := 0
 	for _, s := range cat.Stacks {
+		cs := catalogStack{number: max(s.Number, 0)}
 		for _, b := range s.Branches {
-			if len(out) >= maxCatalog {
-				return out
-			}
 			if b.Branch == "" {
 				continue
 			}
-			if n, ok := out[b.Branch]; !ok || n == 0 {
-				out[b.Branch] = max(s.Number, 0)
+			if n++; n > maxCatalog {
+				return out, false
 			}
+			cs.branches = append(cs.branches, b.Branch)
 		}
+		out = append(out, cs)
 	}
-	return out
+	return out, true
+}
+
+// Has reports whether branch is one of s's branches.
+func (s *Stack) Has(branch string) bool {
+	return slices.ContainsFunc(s.Branches, func(b StackBranch) bool { return b.Name == branch })
+}
+
+// At is s as gh stack view shows it from a worktree on branch, one of its
+// branches: the same stack with branch current. A copy: nothing is shared
+// with s.
+func (s *Stack) At(branch string) *Stack {
+	c := *s
+	c.Current = branch
+	c.Branches = make([]StackBranch, len(s.Branches))
+	for i, b := range s.Branches {
+		b.Current = b.Name == branch
+		if b.PR != nil {
+			pr := *b.PR
+			b.PR = &pr
+		}
+		c.Branches[i] = b
+	}
+	return &c
 }
 
 // StackBranch is one branch of a Stack; PR is nil before `gh stack submit`.

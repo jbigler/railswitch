@@ -279,6 +279,29 @@ func TestPRsBeforeStacks(t *testing.T) {
 	}
 }
 
+// TestPRsBeforeAnyStacks: with pages of two projects open, both projects'
+// PRs are read before either's stacks.
+func TestPRsBeforeAnyStacks(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	for _, prefix := range []string{"ftest", "hello"} {
+		sub := f.s.subscribe(prefix, "", parseSort("name"), usageDefault, "")
+		defer f.s.unsubscribe(sub)
+	}
+	f.s.pollOverviews(ctx)
+	var order []string
+	f.cli.during = func(key string) {
+		if strings.HasSuffix(key, " pr ls") || strings.HasSuffix(key, " stack ls") {
+			order = append(order, key)
+		}
+	}
+	f.s.pollPRs(ctx)
+	want := []string{"--json -C /ws/ftest pr ls", "--json -C /ws/hello pr ls", "--json -C /ws/ftest stack ls", "--json -C /ws/hello stack ls"}
+	if !slices.Equal(order, want) {
+		t.Errorf("reads %q; want %q", order, want)
+	}
+}
+
 // TestCadence: 2 s for a project with a page open, 10 s otherwise; PRs
 // every 60 s, only with a page open, and at once on Refresh PRs.
 func TestCadence(t *testing.T) {

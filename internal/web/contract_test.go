@@ -99,7 +99,6 @@ var contractSkip = map[string]string{}
 var contractAbsent = map[string]string{
 	"agent-ls [].default.":                     "no agent has a default",
 	"agent-usage .rows[].removed":              "omitempty: no removed worktree",
-	"branch-ls .branches[].stack.":             "no branch is in a gh stack",
 	"containerfile-check .used":                "containerfile write prints no used key; pack file write does",
 	"library-ls .libraries[].pending.":         "no fetch waits for trust",
 	"new-dry-run .install.":                    "the template installs no library package",

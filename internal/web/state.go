@@ -6,6 +6,7 @@ import (
 	"log"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -280,8 +281,15 @@ func (s *Server) pollPRs(ctx context.Context) {
 				p.prErr = err.Error()
 			} else {
 				p.prErr = ""
+				was := p.prs
 				p.prs = map[string]*pr{}
 				for _, r := range rows {
+					if h := p.heads[r.Slug]; h != "" && r.Branch != h {
+						// Read before a switch it didn't see: keep what
+						// is shown; the switch asked for a new read.
+						p.prs[r.Slug] = was[r.Slug]
+						continue
+					}
 					p.prs[r.Slug] = r.PR
 				}
 			}
@@ -676,6 +684,12 @@ func (s *Server) headMoved(p *projectState, slug, branch string) {
 	}
 	p.heads[slug], p.headAt[slug] = branch, s.c.Now()
 	p.switched(slug, branch)
+	// The PR shown is the branch before's until pr ls reads it again,
+	// seconds: show the new branch's as its stack last had it, else none.
+	if p.prs == nil {
+		p.prs = map[string]*pr{}
+	}
+	p.prs[slug] = p.prFromStack(slug, branch)
 	p.stackNow[slug] = true
 	p.prNow = true
 	wake(s.wakeST)
@@ -686,6 +700,32 @@ func (s *Server) headMoved(p *projectState, slug, branch string) {
 // as last known; one made before a checkout is stale (#256). A read that
 // doesn't say, or a worktree whose branch isn't known yet, counts as
 // current.
+// prFromStack is branch's PR as worktree slug's stack last had it, in pr
+// ls's terms: no title or review app, its URL from another PR's; nil when
+// the stack has no PR for it. s.mu is held.
+func (p *projectState) prFromStack(slug, branch string) *pr {
+	r := p.stacks[slug]
+	if r == nil || r.Stack == nil {
+		return nil
+	}
+	for _, b := range r.Stack.Branches {
+		if b.Name != branch || b.PR == nil {
+			continue
+		}
+		sp := b.PR
+		out := &pr{Number: sp.Number, State: sp.State, Checks: sp.Checks, Review: sp.Review,
+			Additions: sp.Additions, Deletions: sp.Deletions, Files: sp.Files}
+		for _, o := range p.prs {
+			if repo := prRepo(o); repo != "" {
+				out.URL = repo + strconv.Itoa(sp.Number)
+				break
+			}
+		}
+		return out
+	}
+	return nil
+}
+
 func (p *projectState) current(r *ghStackRow) bool {
 	want, read := p.heads[r.Slug], r.readBranch()
 	return want == "" || read == "" || want == read

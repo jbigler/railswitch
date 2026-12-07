@@ -1431,7 +1431,9 @@ above an open dialog too.
   stacks); at once after a merge, auto-merge, mark ready, re-run or
   review the dashboard ran, and when an overview shows a worktree on another branch than
   the one before (D210: a `git switch` in a terminal; the stack shows the
-  new branch as current meanwhile);
+  new branch as current meanwhile, and the head's PR line the new
+  branch's PR as its stack last had it, else none, D236; a `pr ls` read
+  before the switch is not shown);
   `railswitch --json stats` of the selected worktree every 10 s, by the
   page itself (`GET /p/<prefix>/<slug>/stats`) and only while its tab is
   visible: one `podman stats` per looking tab, not per worktree.

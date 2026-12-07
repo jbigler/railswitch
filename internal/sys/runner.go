@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -114,6 +115,13 @@ func (Exec) Run(ctx context.Context, c Cmd) (Result, error) {
 		// One file for both streams of a job: the child writes it
 		// directly, with no pipe through this process, so it outlives us.
 		cmd.Stderr = f
+	} else if c.Stderr != nil && c.Stderr == c.Stdout {
+		// One writer for both streams: os/exec copies each through its own
+		// goroutine once stderr is wrapped (no longer the same writer), so
+		// both take turns through one lock.
+		w := &lockedWriter{w: c.Stdout}
+		cmd.Stdout = w
+		cmd.Stderr = io.MultiWriter(w, &tail)
 	} else if c.Stderr != nil {
 		cmd.Stderr = io.MultiWriter(c.Stderr, &tail)
 	}
@@ -294,4 +302,17 @@ func gitBatchEnv(environ []string, userSSH string) []string {
 		env = append(env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	}
 	return env
+}
+
+// lockedWriter serializes writes to w: the copy goroutines of a command's
+// stdout and stderr, when the caller gave both the same writer.
+type lockedWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
 }

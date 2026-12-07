@@ -613,8 +613,8 @@ func TestStoppedAgentSaysNothing(t *testing.T) {
 	}
 }
 
-// TestStackedSize: a stack branch's row shows its local counts after its
-// name (D237), submitted or not; one without them shows none.
+// TestStackedSize: a stack branch's row shows its local counts in their
+// own column, before its name (D237), submitted or not; one without them shows none.
 func TestStackedSize(t *testing.T) {
 	st := &ghStackRow{Slug: "b", Stack: &ghStack{Trunk: "main", Current: "jb/b", Branches: []ghStackBranch{
 		{Name: "jb/a", PR: &ghStackPR{Number: 1, State: "open", Checks: "pass", Review: "none"}},
@@ -627,11 +627,10 @@ func TestStackedSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(html, `<strong class="mono">jb/b</strong> <strong class="accent">◀ HEAD</strong> <span class="counts mono" title="1 file changed, 120 lines added, 34 removed: committed, against jb/a (local git)">(<span class="muted">1</span>/<span class="green">&#43;120</span>/<span class="red">−34</span>)</span>`) {
+	if !strings.Contains(html, `<td class="sz"><span class="counts mono" title="1 file changed, 120 lines added, 34 removed: committed, against jb/a (local git)">(<span class="muted">1</span>/<span class="green">&#43;120</span>/<span class="red">−34</span>)</span></td><td class="bn"><strong class="mono">jb/b</strong>`) {
 		t.Errorf("no local counts on jb/b's row:\n%s", html)
 	}
-	if !strings.Contains(html, `jb/c</span> <span class="counts mono" title="2 files changed, 5 lines added, 0 removed: committed, against jb/b (local git)">`) &&
-		!strings.Contains(html, `jb/c</button></form> <span class="counts mono" title="2 files changed, 5 lines added, 0 removed: committed, against jb/b (local git)">`) {
+	if !strings.Contains(html, `<td class="sz"><span class="counts mono" title="2 files changed, 5 lines added, 0 removed: committed, against jb/b (local git)">(<span class="muted">2</span>/<span class="green">&#43;5</span>/<span class="red">−0</span>)</span></td><td class="bn">`) {
 		t.Errorf("no local counts on jb/c's row (no PR):\n%s", html)
 	}
 	if n := strings.Count(html, `class="counts mono"`); n != 2 {

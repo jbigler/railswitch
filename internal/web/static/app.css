@@ -487,7 +487,8 @@ body[data-pane=list] .grid>.pane,body[data-pane=detail] .grid>.left{display:none
 .svc.idle .name,.svc.idle .st{opacity:.6}
 .stack-rows{width:auto;max-width:100%;margin:4px 0}
 .stack-rows td{padding:3px 14px 3px 6px;vertical-align:baseline}
-.stack-rows td:is(.pn,.chk,.st,.rv){white-space:nowrap}
+.stack-rows td:is(.pn,.chk,.st,.rv,.sz){white-space:nowrap}
+.stack-rows td.sz{text-align:right}
 .stack-rows td.chk{padding-right:6px;text-align:center}
 .stack-rows td.bn{overflow-wrap:anywhere}
 .stack-rows tr:nth-child(even) td{background:color-mix(in srgb,var(--bg2) 60%,var(--card))}

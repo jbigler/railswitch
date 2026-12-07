@@ -17,7 +17,8 @@ import (
 const (
 	overviewOpen  = 2 * time.Second  // a project with a page open
 	overviewIdle  = 10 * time.Second // every other project
-	prEvery       = 60 * time.Second // only with a page open
+	prIdle        = 5 * time.Minute  // PRs and stacks, only with a page open (D235)
+	prPending     = 60 * time.Second // the same while a shown PR's checks run, or after a failed read
 	usageEvery    = 30 * time.Second // agent usage, only with a page open
 	fetchEvery    = 5 * time.Minute  // git fetch --prune origin, only with a page open (D228)
 	projectsEvery = 10 * time.Second // project ls
@@ -252,7 +253,7 @@ func (s *Server) pollOverviews(ctx context.Context) {
 }
 
 // pollPRs refreshes the PRs of each project with a page open, every
-// prEvery or at once after Refresh PRs.
+// prEvery or at once after Refresh PRs, a branch switch or a PR action.
 func (s *Server) pollPRs(ctx context.Context) {
 	now := s.c.Now()
 	type job struct{ prefix, ws string }
@@ -260,7 +261,7 @@ func (s *Server) pollPRs(ctx context.Context) {
 	s.mu.Lock()
 	for _, row := range s.projects {
 		p := s.state[row.Prefix]
-		if p.prNow || s.watched(row.Prefix) && (p.prAt.IsZero() || now.Sub(p.prAt) >= prEvery) {
+		if p.prNow || s.watched(row.Prefix) && (p.prAt.IsZero() || now.Sub(p.prAt) >= p.prEvery()) {
 			p.prNow, p.prAt = false, now
 			todo = append(todo, job{row.Prefix, row.Workspace})
 		}
@@ -318,6 +319,33 @@ func (s *Server) pollPRs(ctx context.Context) {
 		}
 		s.mu.Unlock()
 	}
+}
+
+// prEvery is how often the project's PRs and stacks are read (D235):
+// prPending while a PR it shows, a worktree's or a stack branch's, has
+// checks running (a push's CI reports within a minute) or the last read
+// failed, else prIdle: the user makes most changes, and those that end
+// here (a branch switch, a merge, Refresh PRs) read at once.
+func (p *projectState) prEvery() time.Duration {
+	if p.prErr != "" {
+		return prPending
+	}
+	for _, pr := range p.prs {
+		if pr != nil && (pr.State == "open" || pr.State == "draft") && pr.Checks == "pending" {
+			return prPending
+		}
+	}
+	for _, r := range p.stacks {
+		if r == nil || r.Stack == nil {
+			continue
+		}
+		for _, b := range r.Stack.Branches {
+			if b.PR != nil && b.PR.Checks == "pending" {
+				return prPending
+			}
+		}
+	}
+	return prIdle
 }
 
 // loadProjects reads project ls; projects whose workspace is missing are
@@ -522,6 +550,10 @@ func (s *Server) jobEvent(ev jobs.Event) {
 				wake(s.wakePR)
 			}
 			s.publish() // ended either way: the switching mark goes
+		}
+		if prChanged(j.Spec.Label) {
+			p.prNow = true
+			wake(s.wakePR)
 		}
 		if strings.HasPrefix(j.Spec.Label, checkoutLabel) {
 			// The stack is tracked now, often on the same branch, which

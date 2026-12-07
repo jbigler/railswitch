@@ -1306,7 +1306,8 @@ Every action is a job (below).
   and agent homes. A clean worktree → `wt rm <slug>`. A dirty one needs
   "Discard changes" ticked and the worktree name typed →
   `wt rm --force <slug>`.
-- **Refresh PRs** runs `pr ls` now instead of waiting for the next minute.
+- **Refresh PRs** runs `pr ls` now instead of waiting for the next read
+  (up to 5 min with no checks running, D235).
 - **PR page** (by the PR line, D152; `/p/<prefix>/<slug>/pr`) shows the
   worktree's PR from `railswitch --json pr show`: title, state, branches,
   labels, checks (each with its log), review and merge state, the
@@ -1421,9 +1422,13 @@ above an open dialog too.
   are no desktop notifications without one.
 - Polling: `railswitch --json overview` every 2 s for a project with a page open,
   every 10 s for the others (so their waiting agents reach the strip);
-  `railswitch --json pr ls`, then `railswitch --json stack ls`, every 60 s
-  for a project with a page open (every such project's PRs first, each
-  shown as soon as `pr ls` answers, then the stacks), and at once when an overview shows a worktree on another branch than
+  `railswitch --json pr ls`, then `railswitch --json stack ls`, for a
+  project with a page open (D235): when the page opens, then every 5 min,
+  or every 60 s while a PR the page shows (a worktree's or a stack
+  branch's) has checks running or the last read failed (every such
+  project's PRs first, each shown as soon as `pr ls` answers, then the
+  stacks); at once after a merge, auto-merge, mark ready, re-run or
+  review the dashboard ran, and when an overview shows a worktree on another branch than
   the one before (D210: a `git switch` in a terminal; the stack shows the
   new branch as current meanwhile);
   `railswitch --json stats` of the selected worktree every 10 s, by the

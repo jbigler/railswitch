@@ -84,6 +84,27 @@ func (s *Server) prPage(w http.ResponseWriter, r *http.Request) {
 	s.html(w, http.StatusOK, "pr", v)
 }
 
+// The labels of the PR actions that change what the pages show of the PR:
+// a job of one that ended reads the PRs again at once (prChanged).
+const (
+	mergeLabel     = "merge #"
+	autoMergeLabel = "queue #"
+	readyLabel     = "mark #"
+	rerunLabel     = "rerun #"
+	reviewLabel    = "review #"
+)
+
+// prChanged reports whether a job labelled label changed a PR's state,
+// checks or review.
+func prChanged(label string) bool {
+	for _, p := range []string{mergeLabel, autoMergeLabel, readyLabel, rerunLabel, reviewLabel} {
+		if strings.HasPrefix(label, p) {
+			return true
+		}
+	}
+	return false
+}
+
 // prAction runs `pr merge|ready|rerun|comment|review|agent <number>` or
 // `pr reply|resolve|unresolve <thread>` for the worktree's PR as a job;
 // typed text is the job's stdin. The form names the PR the page showed, so a branch that has a new
@@ -137,7 +158,7 @@ func (s *Server) prAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		argv = append(argv, "review", num, "--"+v)
-		label = "review #" + num + ": " + v
+		label = reviewLabel + num + ": " + v
 	case "agent":
 		argv = append(argv, "agent", num)
 		label = "send #" + num + "'s review to the agent"
@@ -160,17 +181,17 @@ func (s *Server) prAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		argv = append(argv, "merge", strconv.Itoa(n), "--method", m)
-		label = "merge #" + strconv.Itoa(n)
+		label = mergeLabel + num
 		if r.FormValue("auto") == "1" {
 			argv = append(argv, "--auto")
-			label = "queue #" + strconv.Itoa(n)
+			label = autoMergeLabel + num
 		}
 	case "ready":
 		argv = append(argv, "ready", strconv.Itoa(n))
-		label = "mark #" + strconv.Itoa(n) + " ready"
+		label = readyLabel + num + " ready"
 	case "rerun":
 		argv = append(argv, "rerun", strconv.Itoa(n))
-		label = "rerun #" + strconv.Itoa(n) + "'s failed checks"
+		label = rerunLabel + num + "'s failed checks"
 	default:
 		http.NotFound(w, r)
 		return

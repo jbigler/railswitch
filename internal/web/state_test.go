@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -303,7 +304,8 @@ func TestPRsBeforeAnyStacks(t *testing.T) {
 }
 
 // TestCadence: 2 s for a project with a page open, 10 s otherwise; PRs
-// every 60 s, only with a page open, and at once on Refresh PRs.
+// every 5 min with no checks running (D235), only with a page open, and at
+// once on Refresh PRs.
 func TestCadence(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
@@ -335,25 +337,79 @@ func TestCadence(t *testing.T) {
 	check("10s", 6, 2, 1, 0)
 	f.clock.Add(50 * time.Second)
 	f.s.pollOnce(ctx)
-	check("60s", 7, 3, 2, 0)
+	check("60s", 7, 3, 1, 0)
+	f.clock.Add(240 * time.Second)
+	f.s.pollOnce(ctx)
+	check("300s", 8, 4, 2, 0)
 
 	w := f.do(req("POST", "/p/ftest/prs/refresh", nil))
 	if w.Code != 202 {
 		t.Errorf("refresh: %d", w.Code)
 	}
 	f.s.pollOnce(ctx)
-	check("refresh", 7, 3, 3, 0)
+	check("refresh", 8, 4, 3, 0)
 
 	f.s.unsubscribe(sub)
 	f.clock.Add(2 * time.Second)
 	f.s.pollOnce(ctx)
-	check("closed 62s", 7, 3, 3, 0)
+	check("closed 302s", 8, 4, 3, 0)
 	f.clock.Add(8 * time.Second)
 	f.s.pollOnce(ctx)
-	check("closed 70s", 8, 4, 3, 0)
-	f.clock.Add(60 * time.Second)
+	check("closed 310s", 9, 5, 3, 0)
+	f.clock.Add(300 * time.Second)
 	f.s.pollOnce(ctx)
-	check("closed 130s", 9, 5, 3, 0)
+	check("closed 610s", 10, 6, 3, 0)
+}
+
+// TestPRCadence (D235): PRs every 60 s while a shown PR's checks run (the
+// worktree's or a stack branch's) or after a failed read, else every
+// 5 min; a PR action that ended reads them at once.
+func TestPRCadence(t *testing.T) {
+	const prLs = "--json -C /ws/ftest pr ls"
+	pending := strings.Replace(ftestPRs, `"checks":"pass"`, `"checks":"pending"`, 1)
+	for _, c := range []struct {
+		name  string
+		setup func(f *fixture)
+		want  int // pr ls reads after 0 s and 60 s
+	}{
+		{"idle", func(f *fixture) {}, 1},
+		{"pending", func(f *fixture) { f.cli.set(prLs, pending) }, 2},
+		{"stack pending", func(f *fixture) {
+			f.cli.set(stackAll, strings.Replace(stackB("jb/b", true, true), `"checks":"fail"`, `"checks":"pending"`, 1))
+		}, 2},
+		{"failed", func(f *fixture) { f.cli.fail(prLs, errors.New("gh: timeout")) }, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+			ctx := context.Background()
+			c.setup(f)
+			sub := f.s.subscribe("ftest", "b", parseSort("name"), usageDefault, "")
+			defer f.s.unsubscribe(sub)
+			f.s.pollOnce(ctx)
+			f.clock.Add(60 * time.Second)
+			f.s.pollOnce(ctx)
+			if n := f.cli.count(prLs); n != c.want {
+				t.Errorf("pr ls read %d times in 60 s; want %d", n, c.want)
+			}
+		})
+	}
+	// A merge that ended reads the PRs at once; a comment doesn't.
+	f := newFixture(t)
+	ctx := context.Background()
+	sub := f.s.subscribe("ftest", "b", parseSort("name"), usageDefault, "")
+	defer f.s.unsubscribe(sub)
+	f.s.pollOnce(ctx)
+	for i, label := range []string{"comment on #2141", mergeLabel + "2141", reviewLabel + "2141: approve", autoMergeLabel + "2141", readyLabel + "2141 ready", rerunLabel + "2141's failed checks"} {
+		f.s.jobEvent(jobs.Event{Job: jobs.Snapshot{ID: fmt.Sprintf("j%d", i), Spec: jobs.Spec{Project: "ftest", Slug: "b", Label: label}, State: jobs.StateOK}})
+		f.s.pollPRs(ctx)
+		want := i + 1
+		if i == 0 {
+			want = 1
+		}
+		if n := f.cli.count(prLs); n != want {
+			t.Errorf("after %q: pr ls read %d times; want %d", label, n, want)
+		}
+	}
 }
 
 // TestJobEndDuringRead: a job that ends while its project's overview is

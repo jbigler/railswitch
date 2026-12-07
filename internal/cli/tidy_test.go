@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jbigler/railswitch/internal/prs/prstest"
 	"github.com/jbigler/railswitch/internal/sys"
 )
 
@@ -34,7 +35,7 @@ func TestTidy(t *testing.T) {
 	f := unitsFake()
 	f.Passthrough = []string{"git"}
 	f.On([]string{"podman", "ps"}, sys.Result{Stdout: []byte("[]")}, nil)
-	f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(`[{"number": 7, "title": "Feat", "url": "https://github.com/o/n/pull/7", "headRefName": "feat", "headRefOid": "` + head + `", "isDraft": false, "state": "MERGED", "reviewDecision": "", "statusCheckRollup": []}]`)}, nil)
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(`[{"number": 7, "title": "Feat", "url": "https://github.com/o/n/pull/7", "headRefName": "feat", "headRefOid": "` + head + `", "isDraft": false, "state": "MERGED", "reviewDecision": "", "statusCheckRollup": []}]`))}, nil)
 	f.On([]string{"systemctl", "--user", "show", "--timestamp=us+utc"}, sys.Result{Stdout: []byte("Id=filial-feat-rails.service\nInactiveEnterTimestamp=Tue 2026-01-06 09:00:00.000000 UTC\n")}, nil)
 	f.On([]string{"podman", "images", "--format", "json"}, sys.Result{Stdout: []byte(fmt.Sprintf(`[{"Id":"1","Names":[%q],"Size":1000,"Containers":0},{"Id":"2","Names":[%q],"Size":2000,"Containers":0}]`, current, old))}, nil)
 

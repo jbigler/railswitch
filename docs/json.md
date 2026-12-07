@@ -1184,13 +1184,16 @@ of a `changed` package is the store's copy of what the lock accepted.
 ## `pr ls`
 
 One project (`-C`): every registered worktree, in registry order (by ID),
-with its branch's pull request. For each distinct worktree branch it runs
-`gh pr list --repo <owner/name> --head=<branch> --state all --limit 20
---json
+with its branch's pull request. It reads the PRs of the distinct
+worktree branches with one `gh api graphql --input -` per 20 branches
+(D233): for each branch, `pullRequests(headRefName: <branch>)`, all
+states, the 20 newest, with the fields `gh pr list --json
 number,title,url,headRefName,headRefOid,isCrossRepository,isDraft,state,reviewDecision,statusCheckRollup,mergedAt,mergedBy,additions,deletions`
-on the host with `GH_PROMPT_DISABLED=1`, in `/`, 30 s timeout each (one
-repo-wide query with checks times out at GitHub, HTTP 504, on a busy
-repo). The repo comes from `project.toml`'s `repo` (never a worktree's
+has (the checks: the head commit's first 100). The query and the branch
+names, as GraphQL variables, go on stdin, never in argv or the query's
+text. On the host with `GH_PROMPT_DISABLED=1`, in `/`, 30 s timeout each
+(one repo-wide query with checks times out at GitHub, HTTP 504, on a
+busy repo; a query per branch took about 2 s each). The repo comes from `project.toml`'s `repo` (never a worktree's
 `.git/config`); one that is not on GitHub fails with "pr ls: <url> is not
 a GitHub repo". `gh` missing or not logged in: exit 1 with gh's message.
 The text form is a table `WORKTREE BRANCH PR STATE CHECKS REVIEW TITLE`
@@ -1382,7 +1385,7 @@ extension (`gh extension list` has no `gh stack`) no worktree is asked.
 
 With `-w <worktree>` only that worktree is read; an unregistered one
 fails. `--no-detail` leaves out the GitHub queries for draft, checks,
-review and line counts (one `gh pr list` per open branch): `state` stays
+review and line counts ([`pr ls`](#pr-ls)'s query, for the open branches): `state` stays
 as gh-stack reports it, `checks` and `review` are `""`, and `additions`
 and `deletions` are `0`. The dashboard reads one
 worktree that way right after its branch changes (#254).
@@ -1400,7 +1403,7 @@ worktree that way right after its branch changes (#254).
 | `available` | boolean | gh has the gh-stack extension (`gh extension install github/gh-stack`). |
 | `worktrees[].stack` | object or null | The branch's stack; `null` when it is in none, on the trunk (gh stack shows the stack above it, with no branch current), or `available` is false. |
 | `stack.number` | number | GitHub's stack number, as gh stack view's header shows it ("Stack #10350"), from gh-stack's catalog `.git/gh-stack` (read as a hostile file); `0` before `gh stack submit`. |
-| `stack.branches` | array | Bottom (next to `trunk`) to top: `name`, `current`, `merged`, `queued` (in the merge queue), `needs_rebase`, `pr` (`null` before `gh stack submit`): `number`; `state`: `open`, `merged` or `queued` as gh-stack reports them, `draft` for an open PR GitHub says is a draft; `checks` (`pass`, `fail`, `pending`, `none`) and `review` (`approved`, `changes_requested`, `pending`, `none`) of an open PR, read with one `gh pr list --head` per open branch, `""` for a merged one or when GitHub couldn't be read (a warning on stderr); `additions` and `deletions`, the lines the open PR adds and removes as [`pr ls`](#pr-ls) has them, read with the same queries, `0` when checks and review are `""`. |
+| `stack.branches` | array | Bottom (next to `trunk`) to top: `name`, `current`, `merged`, `queued` (in the merge queue), `needs_rebase`, `pr` (`null` before `gh stack submit`): `number`; `state`: `open`, `merged` or `queued` as gh-stack reports them, `draft` for an open PR GitHub says is a draft; `checks` (`pass`, `fail`, `pending`, `none`) and `review` (`approved`, `changes_requested`, `pending`, `none`) of an open PR, read as [`pr ls`](#pr-ls) reads PRs (at most 50 branches), `""` for a merged one or when GitHub couldn't be read (a warning on stderr); `additions` and `deletions`, the lines the open PR adds and removes as [`pr ls`](#pr-ls) has them, read with the same queries, `0` when checks and review are `""`. |
 | `worktrees[].error` | string | Why gh stack couldn't say (`""` otherwise). |
 
 `stack checkout <pr>` (D230) runs `gh stack checkout <pr>` in the

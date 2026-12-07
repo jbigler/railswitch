@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jbigler/railswitch/internal/doctor"
+	"github.com/jbigler/railswitch/internal/prs/prstest"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/testfixture"
 )
@@ -54,7 +55,8 @@ func TestDashboardContract(t *testing.T) {
 	f.On([]string{"podman", "ps"}, sys.Result{Stdout: []byte("[]")}, nil)
 	created(f)
 	// GitHub: feat has PR 7, in a gh stack.
-	f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(ghFixture)}, nil)
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(ghFixture))}, nil)
+	f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(ghFixture)}, nil) // prs.Recent: branch ls, tidy
 	f.On([]string{"gh", "pr", "view", "7"}, sys.Result{Stdout: []byte(ghViewFixture)}, nil)
 	f.On([]string{"gh", "extension", "list"}, sys.Result{Stdout: []byte("gh stack\tgithub/gh-stack\tv0.3.0\n")}, nil)
 	f.On([]string{"gh", "stack", "view", "--json"}, sys.Result{Stdout: []byte(`{"trunk":"master","currentBranch":"feat","branches":[{"name":"feat","isCurrent":true,"pr":{"number":7,"state":"OPEN"}},{"name":"next"}]}`)}, nil)
@@ -120,9 +122,9 @@ func TestDashboardContract(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(`[{"number": 7, "title": "Feat", "url": "https://github.com/o/n/pull/7", "headRefName": "feat", "headRefOid": "` + strings.TrimSpace(string(res.Stdout)) + `", "isDraft": false, "state": "MERGED", "reviewDecision": "", "statusCheckRollup": []}]`)}, nil)
+			f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(`[{"number": 7, "title": "Feat", "url": "https://github.com/o/n/pull/7", "headRefName": "feat", "headRefOid": "` + strings.TrimSpace(string(res.Stdout)) + `", "isDraft": false, "state": "MERGED", "reviewDecision": "", "statusCheckRollup": []}]`))}, nil)
 			f.On([]string{"systemctl", "--user", "show", "--timestamp=us+utc"}, sys.Result{Stdout: []byte("Id=filial-feat-rails.service\nInactiveEnterTimestamp=Tue 2026-01-06 09:00:00.000000 UTC\n")}, nil)
-			return func() { f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(ghFixture)}, nil) }
+			return func() { f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(ghFixture))}, nil) }
 		},
 		// lock --review: a local package changed since the lock.
 		"lock-review": func() func() {

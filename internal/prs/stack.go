@@ -100,9 +100,9 @@ type StackPR struct {
 // branches; past this many, the rest show without draft, checks or review.
 const maxDetail = 50
 
-// Detail fills in draft, checks, review and line counts of each open PR of stacks
-// from GitHub (List: one query per branch, each branch once, at most
-// maxDetail branches).
+// Detail fills in draft, checks, review and line counts of each open PR
+// of stacks from GitHub (List: each branch once, at most maxDetail
+// branches).
 func Detail(ctx context.Context, r sys.Runner, repo string, stacks []*Stack) error {
 	var branches []string
 	for _, s := range stacks {

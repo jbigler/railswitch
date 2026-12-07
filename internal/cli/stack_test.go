@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/jbigler/railswitch/internal/prs"
+	"github.com/jbigler/railswitch/internal/prs/prstest"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/sys/systest"
 )
@@ -58,7 +59,7 @@ func TestStackLsOne(t *testing.T) {
 		f.On([]string{"gh", "stack", "view", "--json"}, sys.Result{Stdout: []byte(`{"trunk":"master","currentBranch":"feat","branches":[{"name":"feat","isCurrent":true,"pr":{"number":7,"state":"OPEN"}}]}`)}, nil)
 		return f
 	}
-	prQuery := func(c []string) bool { return len(c) > 1 && c[0] == "gh" && c[1] == "pr" }
+	prQuery := func(c []string) bool { return slices.Equal(c, prstest.List) }
 	f := fake()
 	if code, _, errs := runWith(t, f, "-C", ws, "-w", "feat", "--json", "stack", "ls"); code != 0 || !slices.ContainsFunc(f.Calls, prQuery) {
 		t.Fatalf("without --no-detail: exit %d, PR queried %v: %s", code, slices.ContainsFunc(f.Calls, prQuery), errs)

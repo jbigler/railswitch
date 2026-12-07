@@ -267,11 +267,9 @@ func (s *Server) pollPRs(ctx context.Context) {
 	}
 	s.mu.Unlock()
 	for _, j := range todo {
+		// The PRs show as soon as they are read: the stacks take a
+		// gh stack view per worktree after them.
 		rows, err := readPRs(ctx, s.c.CLI, j.ws)
-		if ctx.Err() != nil {
-			return
-		}
-		stacks, serr := readStacks(ctx, s.c.CLI, j.ws)
 		if ctx.Err() != nil {
 			return
 		}
@@ -286,6 +284,15 @@ func (s *Server) pollPRs(ctx context.Context) {
 					p.prs[r.Slug] = r.PR
 				}
 			}
+			s.publish()
+		}
+		s.mu.Unlock()
+		stacks, serr := readStacks(ctx, s.c.CLI, j.ws)
+		if ctx.Err() != nil {
+			return
+		}
+		s.mu.Lock()
+		if p := s.state[j.prefix]; p != nil {
 			if serr == nil {
 				p.stackAvail = stacks.Available
 				was := p.stacks
@@ -652,7 +659,7 @@ func (p *projectState) current(r *ghStackRow) bool {
 
 // pollStacks reads, alone and without GitHub's details, the stack of each
 // worktree whose branch just changed (#254): a full stack ls reads every
-// worktree and asks GitHub once per open branch, minutes on a big stack.
+// worktree and asks GitHub about every open branch, slow on a big stack.
 // The details already known of the same PRs carry over until the PR poll
 // reads them again.
 func (s *Server) pollStacks(ctx context.Context) {

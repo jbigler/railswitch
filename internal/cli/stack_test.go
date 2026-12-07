@@ -8,7 +8,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jbigler/railswitch/internal/prs"
 	"github.com/jbigler/railswitch/internal/prs/prstest"
@@ -129,6 +132,44 @@ func TestStackLsCatalog(t *testing.T) {
 	writeFile(t, filepath.Join(ws, "worktrees", "master", ".git", "gh-stack"), "{not json")
 	if _, n := read(); n != 3 {
 		t.Errorf("unreadable catalog: %d views; want 3", n)
+	}
+}
+
+// TestStackLsParallel: the views of different stacks run at once
+// (D239): each of two waits until the other has started.
+func TestStackLsParallel(t *testing.T) {
+	ws, _ := gitWS(t)
+	f := fakeHost()
+	f.Passthrough = []string{"git"}
+	if code, out, errs := runWith(t, f, "-C", ws, "wt", "add", "next"); code != 0 {
+		t.Fatalf("wt add: exit %d\n%s%s", code, out, errs)
+	}
+	writeCatalog(t, ws, []string{"feat"}, []string{"next"})
+	f = fakeHost()
+	f.Passthrough = []string{"git"}
+	f.On([]string{"gh", "extension", "list"}, sys.Result{Stdout: []byte("gh stack\tgithub/gh-stack\tv0.3.0\n")}, nil)
+	f.On([]string{"gh", "stack", "view", "--json"}, sys.Result{Stdout: []byte(`{"trunk":"master","currentBranch":"feat","branches":[{"name":"feat","isCurrent":true}]}`)}, nil)
+	var started sync.WaitGroup
+	started.Add(2)
+	var alone atomic.Bool
+	f.Before = func(argv []string) {
+		if !slices.Equal(argv, []string{"gh", "stack", "view", "--json"}) {
+			return
+		}
+		started.Done()
+		both := make(chan struct{})
+		go func() { started.Wait(); close(both) }()
+		select {
+		case <-both:
+		case <-time.After(5 * time.Second):
+			alone.Store(true)
+		}
+	}
+	if code, _, errs := runWith(t, f, "-C", ws, "--json", "stack", "ls", "--no-detail"); code != 0 {
+		t.Fatalf("exit %d: %s", code, errs)
+	}
+	if alone.Load() {
+		t.Error("the two stacks' views ran one after the other")
 	}
 }
 

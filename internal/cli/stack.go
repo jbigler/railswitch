@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"text/tabwriter"
 	"time"
 
@@ -103,30 +104,65 @@ func cmdStack(ctx context.Context, e *env, args []string) int {
 	}
 	// gh stack view asks GitHub about the stack's PRs, seconds a call (D234):
 	// a worktree whose branch gh-stack's catalog has in no stack is not
-	// asked, and the worktrees of one stack share one view.
+	// asked, and the worktrees of one stack share one view. The views of
+	// different stacks run at once (D239): each waits on GitHub, and
+	// gh-stack's writes in the shadow, which takes its lock for them, are
+	// thrown away with it.
 	stackOf, catalogOK := prs.StackOf(gitDir)
-	views := map[int]*prs.Stack{}
-	for _, wt := range wts {
-		r := stackRow{Slug: wt.Slug, Branch: wt.Branch}
+	doc.Worktrees = make([]stackRow, len(wts))
+	var ask []int         // the worktrees to run gh stack view in
+	lead := map[int]int{} // a stack's index: the worktree asked for it
+	for k, wt := range wts {
+		doc.Worktrees[k] = stackRow{Slug: wt.Slug, Branch: wt.Branch}
 		i, listed := stackOf[wt.Branch]
 		switch {
 		case !doc.Available || wt.Branch == "":
 		case shadowErr != nil:
-			r.Error = shadowErr.Error()
+			doc.Worktrees[k].Error = shadowErr.Error()
 		case catalogOK && !listed:
-		case listed && i >= 0 && views[i] != nil && views[i].Has(wt.Branch):
-			r.Stack = views[i].At(wt.Branch)
-		default:
-			if r.Stack, err = prs.ViewStack(ctx, e.run, wt.Dir, env); err != nil {
-				r.Error = err.Error()
-			} else if r.Stack != nil {
-				r.Stack.Number = prs.StackNumber(gitDir, r.Stack.Current)
-				if listed && i >= 0 {
-					views[i] = r.Stack
-				}
+		case listed && i >= 0:
+			if _, ok := lead[i]; !ok {
+				lead[i] = k
+				ask = append(ask, k)
 			}
+		default:
+			ask = append(ask, k)
 		}
-		doc.Worktrees = append(doc.Worktrees, r)
+	}
+	view := func(k int) {
+		r := &doc.Worktrees[k]
+		var err error
+		if r.Stack, err = prs.ViewStack(ctx, e.run, wts[k].Dir, env); err != nil {
+			r.Error = err.Error()
+		} else if r.Stack != nil {
+			r.Stack.Number = prs.StackNumber(gitDir, r.Stack.Current)
+		}
+	}
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, maxViews)
+	for _, k := range ask {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			view(k)
+		}()
+	}
+	wg.Wait()
+	// The other worktrees of an asked stack: its view from their branch,
+	// or their own when it lacks the branch.
+	for k, wt := range wts {
+		i, listed := stackOf[wt.Branch]
+		l, led := lead[i]
+		if !listed || i < 0 || !led || l == k {
+			continue
+		}
+		if v := doc.Worktrees[l].Stack; v != nil && v.Has(wt.Branch) {
+			doc.Worktrees[k].Stack = v.At(wt.Branch)
+		} else {
+			view(k)
+		}
 	}
 	// gh-stack knows only open, merged and queued: draft, checks and
 	// review come from GitHub. Without them the stacks still show.
@@ -313,6 +349,9 @@ func cmdStackCheckout(ctx context.Context, e *env, args []string) int {
 	}
 	return 0
 }
+
+// maxViews bounds the gh stack views stack ls runs at once.
+const maxViews = 4
 
 // maxLocal bounds localCounts' git diffs, as maxDetail bounds Detail's
 // queries: the stacks come from the container-writable catalog.

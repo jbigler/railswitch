@@ -546,6 +546,53 @@ func shownHead(f *fixture) string {
 	return ""
 }
 
+// TestPRAfterSwitch: a switch shows the new branch's PR at once, as its
+// stack last had it; a pr ls read before the switch doesn't put the old
+// one back; the next read replaces it.
+func TestPRAfterSwitch(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	f.cli.set(stackAll, stackB("jb/b", true, true))
+	sub := f.s.subscribe("ftest", "b", parseSort("name"), usageDefault, "")
+	defer f.s.unsubscribe(sub)
+	f.s.pollOnce(ctx)
+	shown := func() *pr {
+		f.s.mu.Lock()
+		defer f.s.mu.Unlock()
+		return f.s.state["ftest"].prs["b"]
+	}
+	if p := shown(); p == nil || p.Number != 2141 {
+		t.Fatalf("before: %+v", p)
+	}
+	drain(sub)
+	f.s.jobEvent(jobs.Event{Job: jobs.Snapshot{ID: "j1", Spec: jobs.Spec{Project: "ftest", Slug: "b", Label: switchLabel + "jb/c"}, State: jobs.StateOK}})
+	p := shown()
+	if p == nil || p.Number != 2142 || p.Checks != "fail" || p.Review != "changes_requested" || p.Additions != 4 ||
+		p.URL != "https://github.com/o/r/pull/2142" {
+		t.Errorf("after the switch: %+v; want jb/c's #2142 from the stack", p)
+	}
+	if ev, ok := byID(drain(sub), "detail"); !ok || !strings.Contains(ev.HTML, "PR #2142") {
+		t.Errorf("detail after the switch: %v\n%s", ok, ev.HTML)
+	}
+	f.s.pollPRs(ctx) // pr ls still answers for jb/b
+	if p := shown(); p == nil || p.Number != 2142 {
+		t.Errorf("a read from before the switch put back %+v", p)
+	}
+	f.cli.set("--json -C /ws/ftest pr ls", `[{"slug":"main","branch":"main","pr":null},{"slug":"b","branch":"jb/c","pr":{"number":2142,"title":"Next","url":"https://github.com/o/r/pull/2142","state":"open","checks":"pass","review":"none"}}]`)
+	f.s.mu.Lock()
+	f.s.state["ftest"].prNow = true
+	f.s.mu.Unlock()
+	f.s.pollPRs(ctx)
+	if p := shown(); p == nil || p.Title != "Next" || p.Checks != "pass" {
+		t.Errorf("after a current read: %+v", p)
+	}
+	// A branch whose PR the stack doesn't know: none shown, not the old one.
+	f.s.jobEvent(jobs.Event{Job: jobs.Snapshot{ID: "j2", Spec: jobs.Spec{Project: "ftest", Slug: "b", Label: switchLabel + "jb/x"}, State: jobs.StateOK}})
+	if p := shown(); p != nil {
+		t.Errorf("switch to a branch with no known PR: %+v", p)
+	}
+}
+
 // TestStaleStackRead (#256): a full stack read that began before a switch
 // ended, so it still sees the old HEAD, doesn't move HEAD back; the next
 // read, made at the new branch, is shown.

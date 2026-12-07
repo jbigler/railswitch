@@ -55,7 +55,7 @@ A local branch whose remote branch on origin no longer exists, usually because i
 _Avoid_: orphan branch, stale branch
 
 **Local counts**:
-A branch's committed changes against its base, counted with the local git: files changed, lines added, lines removed, shown as `(3/+200/−54)` after the branch. The base is the branch under it in its stack, else the base branch. They cover commits not pushed yet and branches with no pull request; a pull request's own counts, from GitHub, are its **PR counts**.
+A branch's committed changes against its base, counted with the local git: files changed, lines added, lines removed, shown as `(3/+200/−54)` after the branch. The base is the branch under it in its stack, else the base branch; when that branch was rewritten under it (it needs a restack), the commit it was stacked on, so the counts are its own commits, what its pull request shows once restacked. They cover commits not pushed yet and branches with no pull request; a pull request's own counts, from GitHub, are its **PR counts**.
 _Avoid_: diff size, local diff, change count
 
 ### Notes

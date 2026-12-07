@@ -335,10 +335,9 @@ func localCounts(ctx context.Context, e *env, gitDir string, env []string, dir, 
 				if len(done) >= maxLocal {
 					continue
 				}
-				if name, base, ok := diffstat.Base(gitDir, b.Name, projectBase); ok {
+				if t, ok := diffstat.Base(gitDir, b.Name, projectBase); ok {
 					if head := workspace.RefCommit(gitDir, "refs/heads/"+b.Name); head != "" {
-						if c, err := diffstat.Count(ctx, e.run, dir, env, base, head); err == nil {
-							c.Base = name
+						if c, err := diffstat.Count(ctx, e.run, dir, env, t, head); err == nil {
 							st = &c
 						}
 					}

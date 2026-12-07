@@ -51,6 +51,7 @@ Render lints (`internal/render/lint.go`) check the rendered unit files; each row
 | Gotcha | How railswitch handles it |
 |---|---|
 | A `.gitattributes` a container wrote can name a diff driver or textconv, which `git diff` would run | The local counts (D237) run `git diff --numstat --no-ext-diff --no-textconv`, commit to commit (hex-checked commit names, never the working tree), through a gitshadow, whose config keeps no `diff.*` keys. Branch names from the gh-stack catalog become ref paths only through `workspace.RefCommit`, which refuses `..` and other non-plain paths |
+| gh-stack's catalog, in the container-writable `.git`, records a `base` commit per branch, which could be any text (an option such as `--output=…`, a ref name) | The local counts (D238) take a recorded base only when it is a 40- or 64-hex commit name (`diffstat.isOID`), checked again before each argv; `git merge-base` and `git diff` get it as a commit, never a ref or option, through the gitshadow with a timeout |
 | Containers can write worktree files, so the dashboard must never trust them or run `mise env` | Container-writable files are read through `internal/safefile`. Git reads go through a host-private shadow `GIT_COMMON_DIR` (`internal/gitshadow`) and `internal/gitguard` |
 
 ## History

@@ -633,6 +633,9 @@ func TestStackedSize(t *testing.T) {
 	if !strings.Contains(html, `<td class="sz"><span class="counts mono" title="2 files changed, 5 lines added, 0 removed: committed, against jb/b (local git)">(<span class="muted">2</span>/<span class="green">&#43;5</span>/<span class="red">−0</span>)</span></td><td class="bn">`) {
 		t.Errorf("no local counts on jb/c's row (no PR):\n%s", html)
 	}
+	if c := localCounts(&diffStat{Files: 5, Additions: 14, Deletions: 5, Base: "jb/a", Stacked: true}); c == nil || !strings.Contains(c.Title, "needs restack") {
+		t.Errorf("counts against a rewritten branch's old tip don't say so: %+v", c)
+	}
 	if n := strings.Count(html, `class="counts mono"`); n != 2 {
 		t.Errorf("%d counts; want 2 (jb/a has none; the PR's GitHub counts are not on rows):\n%s", n, html)
 	}

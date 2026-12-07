@@ -145,6 +145,26 @@ func fixtureRow(stack string, base bool, p *pr) row {
 	}
 }
 
+// TestDetailPRSize: the header shows the PR's GitHub line counts next to
+// its PR line (#291), and nothing when GitHub gave none.
+func TestDetailPRSize(t *testing.T) {
+	sized := &pr{Number: 2141, URL: "https://github.com/o/r/pull/2141", State: "open", Checks: "pass", Review: "approved", Additions: 120, Deletions: 34}
+	html, err := render("detail", newDetail("ftest", fixtureRow("up", false, sized), ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(html, `<span class="pr-size mono" title="&#43;120 −34 lines"><span class="green">&#43;120</span> <span class="red">−34</span></span>`) {
+		t.Errorf("no line counts:\n%s", html)
+	}
+	sized.Additions, sized.Deletions = 0, 0
+	if html, err = render("detail", newDetail("ftest", fixtureRow("up", false, sized), "")); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(html, "pr-size") {
+		t.Errorf("line counts without any:\n%s", html)
+	}
+}
+
 var anchorRe = regexp.MustCompile(`<a [^>]*class="([^"]*)"[^>]*>([^<]*)</a>`)
 
 // TestDetailFragment: the Links card lists the links, App first and main; a

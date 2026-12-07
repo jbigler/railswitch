@@ -123,6 +123,8 @@ type pr struct {
 	Checks    string `json:"checks"`
 	Review    string `json:"review"`
 	ReviewApp string `json:"review_app"` // its review app's URL (a GitHub deployment), "" for none
+	Additions int    `json:"additions"`  // lines added, as GitHub counts them
+	Deletions int    `json:"deletions"`  // lines removed
 }
 
 // ghStackDoc is `stack ls`: each worktree's branch's gh-stack stack.

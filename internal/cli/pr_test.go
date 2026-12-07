@@ -15,7 +15,7 @@ import (
 
 const ghFixture = `[
   {"number": 4, "title": "Old feat", "url": "https://github.com/o/n/pull/4", "headRefName": "feat", "isDraft": false, "state": "CLOSED", "reviewDecision": "", "statusCheckRollup": []},
-  {"number": 7, "title": "Feat", "url": "https://github.com/o/n/pull/7", "headRefName": "feat", "isDraft": false, "state": "OPEN", "reviewDecision": "APPROVED",
+  {"number": 7, "title": "Feat", "url": "https://github.com/o/n/pull/7", "headRefName": "feat", "isDraft": false, "state": "OPEN", "reviewDecision": "APPROVED", "additions": 42, "deletions": 7,
    "statusCheckRollup": [{"__typename": "CheckRun", "name": "ci", "status": "COMPLETED", "conclusion": "SUCCESS"}]},
   {"number": 9, "title": "Other", "url": "https://github.com/o/n/pull/9", "headRefName": "other", "isDraft": true, "state": "OPEN", "reviewDecision": "", "statusCheckRollup": []},
   {"number": 11, "title": "Fork's master", "url": "https://github.com/o/n/pull/11", "headRefName": "master", "isCrossRepository": true, "isDraft": false, "state": "OPEN", "reviewDecision": "", "statusCheckRollup": []}
@@ -39,7 +39,8 @@ func TestPrLsJSON(t *testing.T) {
 		{"slug": "master", "branch": "master", "pr": nil},
 		{"slug": "feat", "branch": "feat", "pr": map[string]any{
 			"number": float64(7), "title": "Feat", "url": "https://github.com/o/n/pull/7",
-			"state": "open", "checks": "pass", "review": "approved", "review_app": "https://app-pr-7.example.dev"}},
+			"state": "open", "checks": "pass", "review": "approved", "additions": float64(42), "deletions": float64(7),
+			"review_app": "https://app-pr-7.example.dev"}},
 	}
 	if !reflect.DeepEqual(rows, want) {
 		t.Errorf("rows %v; want %v", rows, want)

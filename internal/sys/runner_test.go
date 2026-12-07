@@ -1,6 +1,7 @@
 package sys
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -346,5 +347,29 @@ func TestGitArg(t *testing.T) {
 		if err := GitArg("--branch", v); err != nil {
 			t.Errorf("GitArg(%q) = %v", v, err)
 		}
+	}
+}
+
+// TestRunSharedWriter: one writer for stdout and stderr gets both whole,
+// written in turn (go test -race saw os/exec's two copy goroutines write
+// a bytes.Buffer at once), and stderr's tail still reaches the error.
+func TestRunSharedWriter(t *testing.T) {
+	var out bytes.Buffer
+	_, err := Exec{}.Run(context.Background(), Cmd{
+		Name:   "bash",
+		Args:   []string{"-c", `for i in $(seq 200); do echo out$i; echo err$i >&2; done; exit 3`},
+		Stdout: &out,
+		Stderr: &out,
+	})
+	if err == nil || !strings.Contains(err.Error(), "err200") {
+		t.Errorf("err = %v; want the exit with stderr's tail", err)
+	}
+	for _, w := range []string{"out1\n", "err1\n", "out200\n", "err200\n"} {
+		if !strings.Contains(out.String(), w) {
+			t.Errorf("output lacks %q", w)
+		}
+	}
+	if n := strings.Count(out.String(), "\n"); n != 400 {
+		t.Errorf("%d lines; want 400", n)
 	}
 }

@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -67,5 +68,67 @@ func TestExecDepsExitCode(t *testing.T) {
 		if code != 3 || errs != "" {
 			t.Errorf("%s: exit %d, stderr %q; want 3 and no stderr", args[0], code, errs)
 		}
+	}
+}
+
+// TestOverviewDiffCache (D237): overview counts a worktree's committed
+// changes with git only when its head or base commit moved; the counts
+// carry over otherwise.
+func TestOverviewDiffCache(t *testing.T) {
+	ws, _ := gitWS(t)
+	feat := filepath.Join(ws, "worktrees", "feat")
+	commit := func(name string) {
+		writeFile(t, filepath.Join(feat, name), "a\nb\n")
+		gitIn(t, feat, "add", name)
+		gitIn(t, feat, "commit", "-q", "-m", name)
+	}
+	commit("one.txt")
+	read := func() (map[string]any, int) {
+		t.Helper()
+		f := unitsFake()
+		f.Passthrough = []string{"git"}
+		f.On([]string{"podman", "ps"}, sys.Result{Stdout: []byte("[]")}, nil)
+		code, out, errs := runWith(t, f, "-C", ws, "--json", "overview")
+		if code != 0 {
+			t.Fatalf("overview: exit %d %s", code, errs)
+		}
+		var ov struct {
+			Worktrees []struct {
+				Slug string         `json:"slug"`
+				Diff map[string]any `json:"diff"`
+			} `json:"worktrees"`
+		}
+		if err := json.Unmarshal([]byte(out), &ov); err != nil {
+			t.Fatal(err)
+		}
+		diffs := 0
+		for _, c := range f.Calls {
+			if len(c) > 1 && c[0] == "git" && c[1] == "diff" {
+				diffs++
+			}
+		}
+		for _, w := range ov.Worktrees {
+			if w.Slug == "master" && w.Diff != nil {
+				t.Errorf("the base worktree has counts: %v", w.Diff)
+			}
+			if w.Slug == "feat" {
+				return w.Diff, diffs
+			}
+		}
+		t.Fatal("no feat")
+		return nil, 0
+	}
+	want := func(d map[string]any, files, adds float64) bool {
+		return d != nil && d["files"] == files && d["additions"] == adds && d["deletions"] == 0.0 && d["base"] == "master"
+	}
+	if d, n := read(); !want(d, 1, 2) || n != 1 {
+		t.Errorf("first: %v, %d git diffs; want 1 file +2, 1 diff", d, n)
+	}
+	if d, n := read(); !want(d, 1, 2) || n != 0 {
+		t.Errorf("again: %v, %d git diffs; want the same from the cache, none", d, n)
+	}
+	commit("two.txt")
+	if d, n := read(); !want(d, 2, 4) || n != 1 {
+		t.Errorf("after a commit: %v, %d git diffs; want 2 files +4, 1 diff", d, n)
 	}
 }

@@ -836,7 +836,7 @@ func HeadCommit(dir string) string {
 		return head
 	}
 	ref, ok := strings.CutPrefix(head, "ref: ")
-	if !ok || !strings.HasPrefix(ref, "refs/heads/") || strings.Contains(ref, "..") || strings.ContainsAny(ref, "\r\n\x00") {
+	if !ok || !strings.HasPrefix(ref, "refs/heads/") {
 		return ""
 	}
 	common := gd
@@ -845,6 +845,19 @@ func HeadCommit(dir string) string {
 		if !filepath.IsAbs(common) {
 			common = filepath.Join(gd, common)
 		}
+	}
+	return RefCommit(common, ref)
+}
+
+// RefCommit is the commit ref (refs/heads/… or refs/remotes/…) names in
+// the repository whose common dir is common, read as HeadCommit reads a
+// branch, running no git: its loose ref, else its line in packed-refs. ""
+// when unreadable, not a commit name, or ref is not a plain ref path.
+func RefCommit(common, ref string) string {
+	if !(strings.HasPrefix(ref, "refs/heads/") || strings.HasPrefix(ref, "refs/remotes/")) ||
+		strings.Contains(ref, "..") || strings.Contains(ref, "//") || strings.HasSuffix(ref, "/") ||
+		strings.ContainsAny(ref, "\r\n\x00\\") {
+		return ""
 	}
 	if data, err := safefile.Read(filepath.Join(common, filepath.FromSlash(ref)), safefile.Limit); err == nil {
 		if c := strings.TrimSpace(string(data)); isCommit(c) {

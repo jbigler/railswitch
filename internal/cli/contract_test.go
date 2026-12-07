@@ -56,6 +56,11 @@ func TestDashboardContract(t *testing.T) {
 	created(f)
 	// GitHub: feat has PR 7, in a gh stack.
 	writeCatalog(t, ws, []string{"feat", "next"})
+	// feat has a commit of its own: its local counts (D237).
+	feat := filepath.Join(ws, "worktrees", "feat")
+	writeFile(t, filepath.Join(feat, "feature.txt"), "one\ntwo\n")
+	gitIn(t, feat, "add", "feature.txt")
+	gitIn(t, feat, "commit", "-q", "-m", "feature")
 	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(ghFixture))}, nil)
 	f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(ghFixture)}, nil) // prs.Recent: branch ls, tidy
 	f.On([]string{"gh", "pr", "view", "7"}, sys.Result{Stdout: []byte(ghViewFixture)}, nil)

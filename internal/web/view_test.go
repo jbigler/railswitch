@@ -145,23 +145,32 @@ func fixtureRow(stack string, base bool, p *pr) row {
 	}
 }
 
-// TestDetailPRSize: the header shows the PR's GitHub line counts next to
-// its PR line (#291), and nothing when GitHub gave none.
+// TestDetailPRSize: the header shows the PR's GitHub counts inside its PR
+// pill and the branch's local counts after the branch (D237), and nothing
+// for either when it has none.
 func TestDetailPRSize(t *testing.T) {
 	sized := &pr{Number: 2141, URL: "https://github.com/o/r/pull/2141", State: "open", Checks: "pass", Review: "approved", Additions: 120, Deletions: 34, Files: 7}
-	html, err := render("detail", newDetail("ftest", fixtureRow("up", false, sized), ""))
+	r := fixtureRow("up", false, sized)
+	r.WT.Diff = &diffStat{Files: 3, Additions: 200, Deletions: 54, Base: "jb/a"}
+	html, err := render("detail", newDetail("ftest", r, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(html, `<span class="pr-size mono" title="7 files changed, 120 lines added, 34 removed"><span class="muted">7</span>/<span class="green">&#43;120</span>/<span class="red">−34</span></span>`) {
-		t.Errorf("no line counts:\n%s", html)
+	pill := `PR #2141 ready · checks ✓ · approved <span class="counts mono" title="7 files changed, 120 lines added, 34 removed: the PR on GitHub">(<span class="muted">7</span>/<span class="green">&#43;120</span>/<span class="red">−34</span>)</span></a>`
+	if !strings.Contains(html, pill) {
+		t.Errorf("no GitHub counts in the PR pill:\n%s", html)
+	}
+	branch := `⎇ jb/feat-login <span class="counts mono" title="3 files changed, 200 lines added, 54 removed: committed, against jb/a (local git)">(<span class="muted">3</span>/<span class="green">&#43;200</span>/<span class="red">−54</span>)</span></span>`
+	if !strings.Contains(html, branch) {
+		t.Errorf("no local counts after the branch:\n%s", html)
 	}
 	sized.Additions, sized.Deletions, sized.Files = 0, 0, 0
-	if html, err = render("detail", newDetail("ftest", fixtureRow("up", false, sized), "")); err != nil {
+	r.WT.Diff = nil
+	if html, err = render("detail", newDetail("ftest", r, "")); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(html, "pr-size") {
-		t.Errorf("line counts without any:\n%s", html)
+	if strings.Contains(html, `class="counts`) {
+		t.Errorf("counts without any:\n%s", html)
 	}
 }
 
@@ -604,13 +613,13 @@ func TestStoppedAgentSaysNothing(t *testing.T) {
 	}
 }
 
-// TestStackedSize: a stack branch's row shows its PR's line counts (#291),
-// a branch whose PR has none (or no PR) an empty cell.
+// TestStackedSize: a stack branch's row shows its local counts after its
+// name (D237), submitted or not; one without them shows none.
 func TestStackedSize(t *testing.T) {
 	st := &ghStackRow{Slug: "b", Stack: &ghStack{Trunk: "main", Current: "jb/b", Branches: []ghStackBranch{
 		{Name: "jb/a", PR: &ghStackPR{Number: 1, State: "open", Checks: "pass", Review: "none"}},
-		{Name: "jb/b", Current: true, PR: &ghStackPR{Number: 2, State: "open", Checks: "pass", Review: "none", Additions: 120, Deletions: 34, Files: 1}},
-		{Name: "jb/c"},
+		{Name: "jb/b", Current: true, PR: &ghStackPR{Number: 2, State: "open", Additions: 9, Deletions: 9, Files: 9}, Local: &diffStat{Files: 1, Additions: 120, Deletions: 34, Base: "jb/a"}},
+		{Name: "jb/c", Local: &diffStat{Files: 2, Additions: 5, Base: "jb/b"}},
 	}}}
 	r := fixtureRow("up", false, nil)
 	r.Stacked = st
@@ -618,11 +627,15 @@ func TestStackedSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(html, `<td class="sz mono"><span title="1 file changed, 120 lines added, 34 removed"><span class="muted">1</span>/<span class="green">&#43;120</span>/<span class="red">−34</span></span></td><td class="bn"><strong class="mono">jb/b</strong>`) {
-		t.Errorf("no line counts on jb/b's row:\n%s", html)
+	if !strings.Contains(html, `<strong class="mono">jb/b</strong> <strong class="accent">◀ HEAD</strong> <span class="counts mono" title="1 file changed, 120 lines added, 34 removed: committed, against jb/a (local git)">(<span class="muted">1</span>/<span class="green">&#43;120</span>/<span class="red">−34</span>)</span>`) {
+		t.Errorf("no local counts on jb/b's row:\n%s", html)
 	}
-	if n := strings.Count(html, `<td class="sz mono"></td>`); n != 2 {
-		t.Errorf("%d empty size cells; want 2 (jb/a's PR has none, jb/c no PR):\n%s", n, html)
+	if !strings.Contains(html, `jb/c</span> <span class="counts mono" title="2 files changed, 5 lines added, 0 removed: committed, against jb/b (local git)">`) &&
+		!strings.Contains(html, `jb/c</button></form> <span class="counts mono" title="2 files changed, 5 lines added, 0 removed: committed, against jb/b (local git)">`) {
+		t.Errorf("no local counts on jb/c's row (no PR):\n%s", html)
+	}
+	if n := strings.Count(html, `class="counts mono"`); n != 2 {
+		t.Errorf("%d counts; want 2 (jb/a has none; the PR's GitHub counts are not on rows):\n%s", n, html)
 	}
 }
 

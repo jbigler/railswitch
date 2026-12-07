@@ -368,10 +368,8 @@ type prView struct {
 	State, StateClass   string
 	Review, ReviewClass string // "" when none, or the PR is closed
 	Text, Line          string // the row's and the detail's wording
-	// Size says how big the PR is in words ("7 files changed, 39 lines
-	// added, 5 removed", GitHub's counts), "" when all are 0; the detail
-	// shows it as Files/Added/Removed ("7/+39/−5").
-	Size, Files, Added, Removed string
+	// Size is how big the PR is, GitHub's counts; nil when all are 0.
+	Size *countsView
 }
 
 func newPR(p *pr) *prView {
@@ -399,11 +397,31 @@ func newPR(p *pr) *prView {
 		line = append(line, v.Review)
 	}
 	v.Line = strings.Join(line, " · ")
-	if p.Additions != 0 || p.Deletions != 0 || p.Files != 0 {
-		v.Files, v.Added, v.Removed = strconv.Itoa(p.Files), fmt.Sprintf("+%d", p.Additions), fmt.Sprintf("−%d", p.Deletions)
-		v.Size = fmt.Sprintf("%d %s changed, %d %s added, %d removed", p.Files, plural(p.Files, "file", "files"), p.Additions, plural(p.Additions, "line", "lines"), p.Deletions)
-	}
+	v.Size = newCounts(p.Files, p.Additions, p.Deletions, "the PR on GitHub")
 	return v
+}
+
+// countsView is a change's size as the "counts" template shows it,
+// "7/+39/−5": files, lines added, lines removed; Title in words.
+type countsView struct{ Files, Added, Removed, Title string }
+
+// newCounts is files, added and removed as counted for what (the title's
+// end: "the PR on GitHub", "committed, against jb/a"); nil when all are 0.
+func newCounts(files, added, removed int, what string) *countsView {
+	if files == 0 && added == 0 && removed == 0 {
+		return nil
+	}
+	return &countsView{Files: strconv.Itoa(files), Added: fmt.Sprintf("+%d", added), Removed: fmt.Sprintf("−%d", removed),
+		Title: fmt.Sprintf("%d %s changed, %d %s added, %d removed: %s", files, plural(files, "file", "files"), added, plural(added, "line", "lines"), removed, what)}
+}
+
+// localCounts is d as the "counts" template shows it: committed changes
+// against its base, local git (D237); nil for none.
+func localCounts(d *diffStat) *countsView {
+	if d == nil {
+		return nil
+	}
+	return newCounts(d.Files, d.Additions, d.Deletions, "committed, against "+d.Base+" (local git)")
 }
 
 // prLabel is the row's PR text, "—" without one.
@@ -606,8 +624,9 @@ type stackedView struct {
 
 type stackedBranch struct {
 	Name                         string
-	PR                           *prView // nil without a PR
-	PRURL                        string  // the PR, linked through the project's PR URL
+	PR                           *prView     // nil without a PR
+	PRURL                        string      // the PR, linked through the project's PR URL
+	Local                        *countsView // committed changes against the branch under it, local git (D237)
 	Current, NeedsRebase, Queued bool
 }
 
@@ -628,7 +647,7 @@ func newStacked(r row, repo string) *stackedView {
 	}
 	queued := 0
 	for _, b := range st.Stack.Branches {
-		sb := stackedBranch{Name: b.Name, Current: b.Current, NeedsRebase: b.NeedsRebase, Queued: b.Queued}
+		sb := stackedBranch{Name: b.Name, Current: b.Current, NeedsRebase: b.NeedsRebase, Queued: b.Queued, Local: localCounts(b.Local)}
 		if p := b.PR; p != nil {
 			sb.PR = newPR(&pr{Number: p.Number, State: p.State, Checks: p.Checks, Review: p.Review, Additions: p.Additions, Deletions: p.Deletions, Files: p.Files})
 			if repo != "" {
@@ -735,6 +754,7 @@ type detailView struct {
 	Empty                             bool
 	Stopped                           bool // the worktree is stopped: no Links card, the services folded
 	Slug, Branch                      string
+	Local                             *countsView // the branch's committed changes, local git (D237)
 	PR                                *prView
 	StateGlyph, StateText, StateClass string
 	Links                             []linkView
@@ -817,7 +837,7 @@ func newDetail(prefix string, r row, repo string) detailView {
 	wt := r.WT
 	path := "/p/" + prefix + "/" + wt.Slug
 	v := detailView{
-		Slug: wt.Slug, Branch: wt.Branch, PR: newPR(r.PR),
+		Slug: wt.Slug, Branch: wt.Branch, Local: localCounts(wt.Diff), PR: newPR(r.PR),
 		StateGlyph: stateGlyph(wt.State), StateText: stateText(wt), StateClass: stateClass(wt.State),
 		TasksURL: path + "/tasks", PRPageURL: path + "/pr", AgentDefaultURL: path + "/agent-default", Stale: wt.Stale,
 		Stacked: newStacked(r, repo), Tests: newTests(wt.Tests, r.Now), TaskURL: path + "/task",

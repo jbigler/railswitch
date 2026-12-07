@@ -1158,6 +1158,15 @@ empty answer, so a program in a container never sees what you copied
 elsewhere. The browser allows the write on `railswitch.localhost` (a secure
 context); Firefox only shortly after a key press in the page, so a copy a
 program makes on its own may not arrive.
+Links (D240): a URL in the output (xterm.js's web-links addon) and an OSC
+8 hyperlink (`ls --hyperlink`, `gh`, an agent's) open in a new tab on
+**Ctrl-click** (Cmd-click on macOS); a plain click goes to the program, as
+before (tmux, nvim). Hovering one shows where it goes, since an OSC 8 link's
+text can say anything. Only `http:` and `https:` URLs open; `javascript:`,
+`data:`, `file:` and every other scheme stay text. An agent's tmux passes
+OSC 8 through (`terminal-features ',*:hyperlinks'`, tmux 3.4 and later; an
+older tmux shows the link's text only); an agent already running picks it
+up when its container restarts.
 When the program exits the panel closes (D216): a shell's, an agent's or
 nvim's when it ended well (exit 0), and a shell's you pressed a key in
 whatever its code; the Terminal menu opens it again. A task's panel, an

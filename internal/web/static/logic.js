@@ -123,3 +123,21 @@ export function noteFileName(title) {
   const name = title.replace(/\.md$/, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join("_");
   return name ? name.slice(0, 100).replace(/_+$/, "") + ".md" : "";
 }
+
+// webLink is a terminal link's target when it may open (D240): an absolute
+// http or https URL as the container wrote it (no leading space, no other
+// scheme in any case, no control characters), normalized; "" otherwise.
+// Terminal output is the container's: javascript:, data:, file: and the
+// rest stay text.
+export function webLink(s) {
+  if (typeof s !== "string" || !/^https?:\/\/[^\s/]/i.test(s) || /[\s\x00-\x1f\x7f]/.test(s)) return "";
+  let u;
+  try { u = new URL(s); } catch { return ""; }
+  return (u.protocol === "http:" || u.protocol === "https:") && u.host ? u.href : "";
+}
+
+// linkOpens: a terminal link opens on Ctrl-click, or Cmd-click on macOS
+// (D240); a plain click goes to the program.
+export function linkOpens(e) {
+  return !!(e && (e.ctrlKey || e.metaKey));
+}

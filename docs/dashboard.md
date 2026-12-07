@@ -1161,7 +1161,8 @@ program makes on its own may not arrive.
 Links (D240): a URL in the output (xterm.js's web-links addon) and an OSC
 8 hyperlink (`ls --hyperlink`, `gh`, an agent's) open in a new tab on
 **Ctrl-click** (Cmd-click on macOS); a plain click goes to the program, as
-before (tmux, nvim). Hovering one shows where it goes, since an OSC 8 link's
+before (tmux, nvim), and a Ctrl-click on a link doesn't (nvim would take it
+as a jump to a tag). A URL wrapped over rows opens whole. Hovering one shows where it goes, since an OSC 8 link's
 text can say anything. Only `http:` and `https:` URLs open; `javascript:`,
 `data:`, `file:` and every other scheme stay text. An agent's tmux passes
 OSC 8 through (`terminal-features ',*:hyperlinks'`, tmux 3.4 and later; an

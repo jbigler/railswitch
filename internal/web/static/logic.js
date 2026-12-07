@@ -141,3 +141,14 @@ export function webLink(s) {
 export function linkOpens(e) {
   return !!(e && (e.ctrlKey || e.metaKey));
 }
+
+// ctrlMouse: d is a mouse report the terminal sends with Ctrl held (the
+// 16 bit of its button code): SGR "\x1b[<b;x;yM" (or m), or X10
+// "\x1b[M" and three bytes. On a link it is the click that opens it, not
+// the program's (D240).
+export function ctrlMouse(d) {
+  const m = /^\x1b\[<(\d+);\d+;\d+[Mm]$/.exec(d);
+  if (m) return (Number(m[1]) & 16) !== 0;
+  if (d.length === 6 && d.startsWith("\x1b[M")) return ((d.charCodeAt(3) - 32) & 16) !== 0;
+  return false;
+}

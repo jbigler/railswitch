@@ -4,7 +4,7 @@
 // before a normal close. Rendered on a canvas (WebGL as the fallback):
 // xterm's DOM renderer adds <style> elements, which the dashboard's CSP blocks.
 
-import { termFont, termFontKey, webLink, linkOpens } from '../logic.js';
+import { termFont, termFontKey, webLink, linkOpens, ctrlMouse } from '../logic.js';
 
 const sendMax = 16 << 10; // the server reads at most 64 KiB per frame
 
@@ -194,8 +194,10 @@ export function openTerminal(el, url, opts = {}) {
     // hyperlink (xterm's linkHandler) open in a new tab on Ctrl-click
     // (Cmd-click on macOS): a plain click also reaches the program (tmux,
     // nvim), and one to focus or place the cursor shouldn't open a tab.
+    // A Ctrl-click on a link is not passed on (nvim would jump to a tag).
     // The output is the container's: only an http(s) URL opens, and the
     // hover names where it goes (an OSC 8 link's text can say anything).
+    let onLink = false;
     const links = {
       activate: (e, uri) => {
         const href = webLink(uri);
@@ -203,9 +205,10 @@ export function openTerminal(el, url, opts = {}) {
       },
       hover: (e, uri) => {
         const href = webLink(uri);
+        onLink = !!href;
         screen.title = href ? `${href}\n${navigator.platform.startsWith('Mac') ? 'Cmd' : 'Ctrl'}-click to open` : '';
       },
-      leave: () => { screen.title = ''; },
+      leave: () => { onLink = false; screen.title = ''; },
     };
     term = new window.Terminal({
       // proposed API: term.unicode, for the Unicode 11 widths below; only this page's code reaches it
@@ -242,7 +245,7 @@ export function openTerminal(el, url, opts = {}) {
       }
     }
     fit.fit();
-    term.onData(send);
+    term.onData((d) => { if (!(onLink && ctrlMouse(d))) send(d); });
     term.onKey(() => { typed = true; }); // keys only: onData also carries xterm's own answers
     // xterm.js sends Shift+Enter as a plain Enter; in an agent's terminal
     // send it as CSI u, which the agent's tmux (extended-keys) passes on as

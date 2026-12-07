@@ -153,15 +153,17 @@ type StackBranch struct {
 
 // StackPR is a stack branch's pull request: State is "open", "merged" or
 // "queued" (in a merge queue), as gh-stack reports it, or "draft" once
-// Detail found it a draft; Checks, Review, Additions and Deletions are as
+// Detail found it a draft; Checks, Review, Additions, Deletions and
+// ChangedFiles are as
 // PR's, ""/0 until Detail read them (and for a merged PR).
 type StackPR struct {
-	Number    int    `json:"number"`
-	State     string `json:"state"`
-	Checks    string `json:"checks"`
-	Review    string `json:"review"`
-	Additions int    `json:"additions"`
-	Deletions int    `json:"deletions"`
+	Number       int    `json:"number"`
+	State        string `json:"state"`
+	Checks       string `json:"checks"`
+	Review       string `json:"review"`
+	Additions    int    `json:"additions"`
+	Deletions    int    `json:"deletions"`
+	ChangedFiles int    `json:"changed_files"`
 }
 
 // maxDetail bounds Detail's queries: the stacks come from gh-stack's
@@ -169,7 +171,7 @@ type StackPR struct {
 // branches; past this many, the rest show without draft, checks or review.
 const maxDetail = 50
 
-// Detail fills in draft, checks, review and line counts of each open PR
+// Detail fills in draft, checks, review, line and file counts of each open PR
 // of stacks from GitHub (List: each branch once, at most maxDetail
 // branches).
 func Detail(ctx context.Context, r sys.Runner, repo string, stacks []*Stack) error {
@@ -199,7 +201,7 @@ func Detail(ctx context.Context, r sys.Runner, repo string, stacks []*Stack) err
 						b.PR.State = "draft"
 					}
 					b.PR.Checks, b.PR.Review = p.Checks, p.Review
-					b.PR.Additions, b.PR.Deletions = p.Additions, p.Deletions
+					b.PR.Additions, b.PR.Deletions, b.PR.ChangedFiles = p.Additions, p.Deletions, p.ChangedFiles
 				}
 			}
 		}

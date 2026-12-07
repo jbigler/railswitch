@@ -122,9 +122,10 @@ type pr struct {
 	State     string `json:"state"`
 	Checks    string `json:"checks"`
 	Review    string `json:"review"`
-	ReviewApp string `json:"review_app"` // its review app's URL (a GitHub deployment), "" for none
-	Additions int    `json:"additions"`  // lines added, as GitHub counts them
-	Deletions int    `json:"deletions"`  // lines removed
+	ReviewApp string `json:"review_app"`    // its review app's URL (a GitHub deployment), "" for none
+	Additions int    `json:"additions"`     // lines added, as GitHub counts them
+	Deletions int    `json:"deletions"`     // lines removed
+	Files     int    `json:"changed_files"` // files changed
 }
 
 // ghStackDoc is `stack ls`: each worktree's branch's gh-stack stack.
@@ -166,7 +167,7 @@ type ghStackBranch struct {
 }
 
 // ghStackPR is a stack branch's PR: State open, draft, merged or queued;
-// Checks and Review "" (Additions and Deletions 0) when stack ls couldn't
+// Checks and Review "" (Additions, Deletions and Files 0) when stack ls couldn't
 // read them.
 type ghStackPR struct {
 	Number    int    `json:"number"`
@@ -175,6 +176,7 @@ type ghStackPR struct {
 	Review    string `json:"review"`
 	Additions int    `json:"additions"`
 	Deletions int    `json:"deletions"`
+	Files     int    `json:"changed_files"`
 }
 
 type task struct {

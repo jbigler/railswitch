@@ -1,7 +1,7 @@
 [
   {"number": 1, "title": "Draft", "url": "https://github.com/o/n/pull/1", "headRefName": "draft", "isDraft": true, "state": "OPEN", "reviewDecision": "",
    "statusCheckRollup": [{"__typename": "CheckRun", "name": "ci", "status": "COMPLETED", "conclusion": "SUCCESS"}]},
-  {"number": 2, "title": "Approved", "url": "https://github.com/o/n/pull/2", "headRefName": "approved", "isDraft": false, "state": "OPEN", "reviewDecision": "APPROVED", "additions": 120, "deletions": 34,
+  {"number": 2, "title": "Approved", "url": "https://github.com/o/n/pull/2", "headRefName": "approved", "isDraft": false, "state": "OPEN", "reviewDecision": "APPROVED", "additions": 120, "deletions": 34, "changedFiles": 5,
    "statusCheckRollup": [
      {"__typename": "CheckRun", "name": "ci", "status": "COMPLETED", "conclusion": "SUCCESS"},
      {"__typename": "CheckRun", "name": "lint", "status": "COMPLETED", "conclusion": "NEUTRAL"},

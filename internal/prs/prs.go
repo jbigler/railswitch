@@ -26,10 +26,11 @@ type PR struct {
 	State  string `json:"state"`  // "draft", "open", "merged", "closed"
 	Checks string `json:"checks"` // "pass", "fail", "pending", "none"
 	Review string `json:"review"` // "approved", "changes_requested", "pending", "none"
-	// Additions and Deletions are the lines the PR adds and removes, as
-	// GitHub counts them.
-	Additions int `json:"additions"`
-	Deletions int `json:"deletions"`
+	// Additions and Deletions are the lines the PR adds and removes, and
+	// ChangedFiles the files it changes, as GitHub counts them.
+	Additions    int `json:"additions"`
+	Deletions    int `json:"deletions"`
+	ChangedFiles int `json:"changed_files"`
 	// ReviewApp is the URL of the PR's review app, "" for none: ReviewApps.
 	ReviewApp string `json:"review_app"`
 	// Merged and MergedBy are when a merged PR merged and who merged it
@@ -157,6 +158,7 @@ type ghPR struct {
 	MergedBy       ghLogin   `json:"mergedBy"`
 	Additions      int       `json:"additions"`
 	Deletions      int       `json:"deletions"`
+	ChangedFiles   int       `json:"changedFiles"`
 }
 
 // NeutralDir is where railswitch runs gh when it names the repo itself:
@@ -171,7 +173,7 @@ const listChunk = 20
 
 // listFields is what List reads of each PR: gh pr list's fields of the
 // same names, the checks reduced to what checks needs.
-const listFields = `fragment pr on PullRequest { number title url headRefName headRefOid isCrossRepository isDraft state reviewDecision mergedAt mergedBy { login } additions deletions
+const listFields = `fragment pr on PullRequest { number title url headRefName headRefOid isCrossRepository isDraft state reviewDecision mergedAt mergedBy { login } additions deletions changedFiles
   commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { status conclusion } ... on StatusContext { state } } } } } } } }`
 
 // List reads the pull requests of each of branches in repo, up to 20 a
@@ -209,7 +211,7 @@ func List(ctx context.Context, r sys.Runner, repo string, branches []string) ([]
 				State:     state(p),
 				Checks:    checks(p.Checks),
 				Review:    review(p.ReviewDecision),
-				Additions: p.Additions, Deletions: p.Deletions,
+				Additions: p.Additions, Deletions: p.Deletions, ChangedFiles: p.ChangedFiles,
 				Merged: p.MergedAt, MergedBy: p.MergedBy.Login,
 			})
 		}

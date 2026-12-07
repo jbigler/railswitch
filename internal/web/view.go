@@ -368,9 +368,10 @@ type prView struct {
 	State, StateClass   string
 	Review, ReviewClass string // "" when none, or the PR is closed
 	Text, Line          string // the row's and the detail's wording
-	// Size is the detail's "+N −M" (GitHub's line counts), "" when both
-	// are 0; Added and Removed are its two halves.
-	Size, Added, Removed string
+	// Size says how big the PR is in words ("7 files changed, 39 lines
+	// added, 5 removed", GitHub's counts), "" when all are 0; the detail
+	// shows it as Files/Added/Removed ("7/+39/−5").
+	Size, Files, Added, Removed string
 }
 
 func newPR(p *pr) *prView {
@@ -398,9 +399,9 @@ func newPR(p *pr) *prView {
 		line = append(line, v.Review)
 	}
 	v.Line = strings.Join(line, " · ")
-	if p.Additions != 0 || p.Deletions != 0 {
-		v.Added, v.Removed = fmt.Sprintf("+%d", p.Additions), fmt.Sprintf("−%d", p.Deletions)
-		v.Size = v.Added + " " + v.Removed
+	if p.Additions != 0 || p.Deletions != 0 || p.Files != 0 {
+		v.Files, v.Added, v.Removed = strconv.Itoa(p.Files), fmt.Sprintf("+%d", p.Additions), fmt.Sprintf("−%d", p.Deletions)
+		v.Size = fmt.Sprintf("%d %s changed, %d %s added, %d removed", p.Files, plural(p.Files, "file", "files"), p.Additions, plural(p.Additions, "line", "lines"), p.Deletions)
 	}
 	return v
 }
@@ -629,7 +630,7 @@ func newStacked(r row, repo string) *stackedView {
 	for _, b := range st.Stack.Branches {
 		sb := stackedBranch{Name: b.Name, Current: b.Current, NeedsRebase: b.NeedsRebase, Queued: b.Queued}
 		if p := b.PR; p != nil {
-			sb.PR = newPR(&pr{Number: p.Number, State: p.State, Checks: p.Checks, Review: p.Review, Additions: p.Additions, Deletions: p.Deletions})
+			sb.PR = newPR(&pr{Number: p.Number, State: p.State, Checks: p.Checks, Review: p.Review, Additions: p.Additions, Deletions: p.Deletions, Files: p.Files})
 			if repo != "" {
 				sb.PRURL = repo + strconv.Itoa(p.Number)
 			}

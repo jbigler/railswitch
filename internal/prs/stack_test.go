@@ -91,7 +91,7 @@ func TestViewStackOnTrunk(t *testing.T) {
 // matched by number and branch; a merged one is never asked for.
 func TestDetail(t *testing.T) {
 	f := &systest.Fake{}
-	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(`[{"number":7,"headRefName":"b","isDraft":true,"state":"OPEN","reviewDecision":"","statusCheckRollup":[]}]`, `[{"number":8,"headRefName":"c","state":"OPEN","reviewDecision":"APPROVED","additions":12,"deletions":3,"statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}]}]`))}, nil)
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(`[{"number":7,"headRefName":"b","isDraft":true,"state":"OPEN","reviewDecision":"","statusCheckRollup":[]}]`, `[{"number":8,"headRefName":"c","state":"OPEN","reviewDecision":"APPROVED","additions":12,"deletions":3,"changedFiles":2,"statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}]}]`))}, nil)
 	st := &Stack{Branches: []StackBranch{
 		{Name: "a", Merged: true, PR: &StackPR{Number: 6, State: "merged"}},
 		{Name: "b", PR: &StackPR{Number: 7, State: "open"}},
@@ -104,7 +104,7 @@ func TestDetail(t *testing.T) {
 	if got := *st.Branches[1].PR; got != (StackPR{Number: 7, State: "draft", Checks: "none", Review: "none"}) {
 		t.Errorf("b = %+v", got)
 	}
-	if got := *st.Branches[2].PR; got != (StackPR{Number: 8, State: "open", Checks: "pass", Review: "approved", Additions: 12, Deletions: 3}) {
+	if got := *st.Branches[2].PR; got != (StackPR{Number: 8, State: "open", Checks: "pass", Review: "approved", Additions: 12, Deletions: 3, ChangedFiles: 2}) {
 		t.Errorf("c = %+v", got)
 	}
 	if *st.Branches[0].PR != (StackPR{Number: 6, State: "merged"}) || len(f.Calls) != 1 {

@@ -1188,7 +1188,7 @@ with its branch's pull request. It reads the PRs of the distinct
 worktree branches with one `gh api graphql --input -` per 20 branches
 (D233): for each branch, `pullRequests(headRefName: <branch>)`, all
 states, the 20 newest, with the fields `gh pr list --json
-number,title,url,headRefName,headRefOid,isCrossRepository,isDraft,state,reviewDecision,statusCheckRollup,mergedAt,mergedBy,additions,deletions`
+number,title,url,headRefName,headRefOid,isCrossRepository,isDraft,state,reviewDecision,statusCheckRollup,mergedAt,mergedBy,additions,deletions,changedFiles`
 has (the checks: the head commit's first 100). The query and the branch
 names, as GraphQL variables, go on stdin, never in argv or the query's
 text. On the host with `GH_PROMPT_DISABLED=1`, in `/`, 30 s timeout each
@@ -1202,7 +1202,7 @@ The text form is a table `WORKTREE BRANCH PR STATE CHECKS REVIEW TITLE`
 ```json
 [
   {"slug": "master", "branch": "master", "pr": null},
-  {"slug": "feat-login", "branch": "jb/feat-login", "pr": {"number": 2141, "title": "Login", "url": "https://github.com/o/filial/pull/2141", "state": "open", "checks": "pass", "review": "approved", "additions": 120, "deletions": 34, "review_app": "https://app-pr-2141.example.dev"}}
+  {"slug": "feat-login", "branch": "jb/feat-login", "pr": {"number": 2141, "title": "Login", "url": "https://github.com/o/filial/pull/2141", "state": "open", "checks": "pass", "review": "approved", "additions": 120, "deletions": 34, "changed_files": 7, "review_app": "https://app-pr-2141.example.dev"}}
 ]
 ```
 
@@ -1216,7 +1216,7 @@ The text form is a table `WORKTREE BRANCH PR STATE CHECKS REVIEW TITLE`
 | `pr.checks` | string | `fail` if any check concluded failure, error, timed out, cancelled, action required or startup failure; else `pending` if any is not completed (or a status context is pending or expected); else `pass`; `none` with no checks. |
 | `pr.review` | string | `approved`, `changes_requested`, `pending` (review required) or `none`. |
 | `pr.review_app` | string | An open or draft PR's review app: the `environmentUrl` of the newest `ACTIVE` GitHub deployment of the PR's head commit whose latest status is `SUCCESS` (how most hosting services announce one), http or https only; one `gh api graphql` query for all of them. `""` for none, or when GitHub couldn't be read (a warning on stderr). |
-| `pr.additions`, `pr.deletions` | number, number | The lines the PR adds and removes, as GitHub counts them (its `additions` and `deletions`). The dashboard shows them as `+N −M` beside a worktree's PR line. |
+| `pr.additions`, `pr.deletions`, `pr.changed_files` | number, number, number | The lines the PR adds and removes and the files it changes, as GitHub counts them (its `additions`, `deletions` and `changedFiles`). The dashboard shows them as `7/+120/−34` beside a worktree's PR line. |
 
 ### `pr ls --all`
 
@@ -1392,8 +1392,8 @@ worktree.
 With `-w <worktree>` only that worktree is read; an unregistered one
 fails. `--no-detail` leaves out the GitHub queries for draft, checks,
 review and line counts ([`pr ls`](#pr-ls)'s query, for the open branches): `state` stays
-as gh-stack reports it, `checks` and `review` are `""`, and `additions`
-and `deletions` are `0`. The dashboard reads one
+as gh-stack reports it, `checks` and `review` are `""`, and `additions`,
+`deletions` and `changed_files` are `0`. The dashboard reads one
 worktree that way right after its branch changes (#254).
 
 ```json
@@ -1409,7 +1409,7 @@ worktree that way right after its branch changes (#254).
 | `available` | boolean | gh has the gh-stack extension (`gh extension install github/gh-stack`). |
 | `worktrees[].stack` | object or null | The branch's stack; `null` when it is in none, on the trunk (gh stack shows the stack above it, with no branch current), or `available` is false. |
 | `stack.number` | number | GitHub's stack number, as gh stack view's header shows it ("Stack #10350"), from gh-stack's catalog `.git/gh-stack` (read as a hostile file); `0` before `gh stack submit`. |
-| `stack.branches` | array | Bottom (next to `trunk`) to top: `name`, `current`, `merged`, `queued` (in the merge queue), `needs_rebase`, `pr` (`null` before `gh stack submit`): `number`; `state`: `open`, `merged` or `queued` as gh-stack reports them, `draft` for an open PR GitHub says is a draft; `checks` (`pass`, `fail`, `pending`, `none`) and `review` (`approved`, `changes_requested`, `pending`, `none`) of an open PR, read as [`pr ls`](#pr-ls) reads PRs (at most 50 branches), `""` for a merged one or when GitHub couldn't be read (a warning on stderr); `additions` and `deletions`, the lines the open PR adds and removes as [`pr ls`](#pr-ls) has them, read with the same queries, `0` when checks and review are `""`. |
+| `stack.branches` | array | Bottom (next to `trunk`) to top: `name`, `current`, `merged`, `queued` (in the merge queue), `needs_rebase`, `pr` (`null` before `gh stack submit`): `number`; `state`: `open`, `merged` or `queued` as gh-stack reports them, `draft` for an open PR GitHub says is a draft; `checks` (`pass`, `fail`, `pending`, `none`) and `review` (`approved`, `changes_requested`, `pending`, `none`) of an open PR, read as [`pr ls`](#pr-ls) reads PRs (at most 50 branches), `""` for a merged one or when GitHub couldn't be read (a warning on stderr); `additions`, `deletions` and `changed_files`, the lines the open PR adds and removes and the files it changes, as [`pr ls`](#pr-ls) has them, read with the same queries, `0` when checks and review are `""`. |
 | `worktrees[].error` | string | Why gh stack couldn't say (`""` otherwise). |
 
 `stack checkout <pr>` (D230) runs `gh stack checkout <pr>` in the

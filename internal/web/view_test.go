@@ -148,15 +148,15 @@ func fixtureRow(stack string, base bool, p *pr) row {
 // TestDetailPRSize: the header shows the PR's GitHub line counts next to
 // its PR line (#291), and nothing when GitHub gave none.
 func TestDetailPRSize(t *testing.T) {
-	sized := &pr{Number: 2141, URL: "https://github.com/o/r/pull/2141", State: "open", Checks: "pass", Review: "approved", Additions: 120, Deletions: 34}
+	sized := &pr{Number: 2141, URL: "https://github.com/o/r/pull/2141", State: "open", Checks: "pass", Review: "approved", Additions: 120, Deletions: 34, Files: 7}
 	html, err := render("detail", newDetail("ftest", fixtureRow("up", false, sized), ""))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(html, `<span class="pr-size mono" title="&#43;120 −34 lines"><span class="green">&#43;120</span> <span class="red">−34</span></span>`) {
+	if !strings.Contains(html, `<span class="pr-size mono" title="7 files changed, 120 lines added, 34 removed"><span class="muted">7</span>/<span class="green">&#43;120</span>/<span class="red">−34</span></span>`) {
 		t.Errorf("no line counts:\n%s", html)
 	}
-	sized.Additions, sized.Deletions = 0, 0
+	sized.Additions, sized.Deletions, sized.Files = 0, 0, 0
 	if html, err = render("detail", newDetail("ftest", fixtureRow("up", false, sized), "")); err != nil {
 		t.Fatal(err)
 	}
@@ -609,7 +609,7 @@ func TestStoppedAgentSaysNothing(t *testing.T) {
 func TestStackedSize(t *testing.T) {
 	st := &ghStackRow{Slug: "b", Stack: &ghStack{Trunk: "main", Current: "jb/b", Branches: []ghStackBranch{
 		{Name: "jb/a", PR: &ghStackPR{Number: 1, State: "open", Checks: "pass", Review: "none"}},
-		{Name: "jb/b", Current: true, PR: &ghStackPR{Number: 2, State: "open", Checks: "pass", Review: "none", Additions: 120, Deletions: 34}},
+		{Name: "jb/b", Current: true, PR: &ghStackPR{Number: 2, State: "open", Checks: "pass", Review: "none", Additions: 120, Deletions: 34, Files: 1}},
 		{Name: "jb/c"},
 	}}}
 	r := fixtureRow("up", false, nil)
@@ -618,7 +618,7 @@ func TestStackedSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(html, `<td class="sz mono"><span class="green" title="&#43;120 −34 lines">&#43;120</span> <span class="red">−34</span></td><td class="bn"><strong class="mono">jb/b</strong>`) {
+	if !strings.Contains(html, `<td class="sz mono"><span title="1 file changed, 120 lines added, 34 removed"><span class="muted">1</span>/<span class="green">&#43;120</span>/<span class="red">−34</span></span></td><td class="bn"><strong class="mono">jb/b</strong>`) {
 		t.Errorf("no line counts on jb/b's row:\n%s", html)
 	}
 	if n := strings.Count(html, `<td class="sz mono"></td>`); n != 2 {

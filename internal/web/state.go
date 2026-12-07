@@ -731,7 +731,7 @@ func (p *projectState) quickStack(r *ghStackRow, available bool) {
 				pr.State = "draft"
 			}
 			pr.Checks, pr.Review = k.Checks, k.Review
-			pr.Additions, pr.Deletions = k.Additions, k.Deletions
+			pr.Additions, pr.Deletions, pr.Files = k.Additions, k.Deletions, k.Files
 			b.PR = &pr
 		}
 	}

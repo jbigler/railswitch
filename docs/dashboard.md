@@ -227,8 +227,9 @@ still wider than the window scrolls its pane.
   - **Head:** the name, then pills: `⎇ branch` (left out when the branch
     is the worktree's name), the worktree's state, "restart to apply", the PR
     line (`PR #2141 ready · checks ✓ · approved`, a link to the PR) with
-    the lines it adds and removes beside it (`+120 −34`, green and red, as
-    GitHub counts them; left out when both are 0), and the tests (`✓ tests passed 1h ago`). On the right the actions: the
+    the files it changes and the lines it adds and removes beside it
+    (`7/+120/−34`: files muted, added green, removed red, as GitHub counts
+    them; left out when all are 0), and the tests (`✓ tests passed 1h ago`). On the right the actions: the
     worktree's (start, or restart and stop; the first one filled), **Open
     app ↗** (the first app link), **Run tests** (`railswitch task test`
     as a job; only with a `test` task), **Terminal ▾** (below) and **⋯**:
@@ -278,7 +279,7 @@ still wider than the window scrolls its pane.
     `⚠ restack needed` when a branch needs a rebase; then a table (D207)
     of the open branches top first, a row each: the PR's number
     (linked), its checks glyph, `draft`/`ready`, its review such as
-    `approved`, its line counts (`+120 −34`, as on the head's PR line;
+    `approved`, its file and line counts (`7/+120/−34`, as on the head's PR line;
     blank until GitHub's details are read), and the branch, with `◀ HEAD` on the current one (its
     row shaded: it is the worktree's PR line), `queued` and `⚠ restack`.
     The merged ones are folded under the table, top first too. Every other open

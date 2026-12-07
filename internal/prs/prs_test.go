@@ -126,14 +126,14 @@ func TestParse(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []PR{
-		{1, "Draft", "https://github.com/o/n/pull/1", "draft", "", "draft", "pass", "none", 0, 0, "", time.Time{}, ""},
-		{2, "Approved", "https://github.com/o/n/pull/2", "approved", "", "open", "pass", "approved", 120, 34, "", time.Time{}, ""},
-		{3, "Changes", "https://github.com/o/n/pull/3", "changes", "", "open", "fail", "changes_requested", 0, 0, "", time.Time{}, ""},
-		{4, "Running", "https://github.com/o/n/pull/4", "running", "", "open", "pending", "pending", 0, 0, "", time.Time{}, ""},
-		{5, "Status pending", "https://github.com/o/n/pull/5", "status", "", "open", "pending", "none", 0, 0, "", time.Time{}, ""},
-		{6, "Merged", "https://github.com/o/n/pull/6", "merged", "", "merged", "pass", "approved", 0, 0, "", time.Date(2026, 11, 13, 9, 30, 0, 0, time.UTC), "ann"},
-		{7, "Closed", "https://github.com/o/n/pull/7", "closed", "", "closed", "fail", "none", 0, 0, "", time.Time{}, ""},
-		{8, "No checks", "https://github.com/o/n/pull/8", "nochecks", "", "open", "none", "none", 0, 0, "", time.Time{}, ""},
+		{1, "Draft", "https://github.com/o/n/pull/1", "draft", "", "draft", "pass", "none", 0, 0, 0, "", time.Time{}, ""},
+		{2, "Approved", "https://github.com/o/n/pull/2", "approved", "", "open", "pass", "approved", 120, 34, 5, "", time.Time{}, ""},
+		{3, "Changes", "https://github.com/o/n/pull/3", "changes", "", "open", "fail", "changes_requested", 0, 0, 0, "", time.Time{}, ""},
+		{4, "Running", "https://github.com/o/n/pull/4", "running", "", "open", "pending", "pending", 0, 0, 0, "", time.Time{}, ""},
+		{5, "Status pending", "https://github.com/o/n/pull/5", "status", "", "open", "pending", "none", 0, 0, 0, "", time.Time{}, ""},
+		{6, "Merged", "https://github.com/o/n/pull/6", "merged", "", "merged", "pass", "approved", 0, 0, 0, "", time.Date(2026, 11, 13, 9, 30, 0, 0, time.UTC), "ann"},
+		{7, "Closed", "https://github.com/o/n/pull/7", "closed", "", "closed", "fail", "none", 0, 0, 0, "", time.Time{}, ""},
+		{8, "No checks", "https://github.com/o/n/pull/8", "nochecks", "", "open", "none", "none", 0, 0, 0, "", time.Time{}, ""},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)

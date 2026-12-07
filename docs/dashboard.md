@@ -225,11 +225,14 @@ still wider than the window scrolls its pane.
   secret, so a new project with such secrets opens with this card.
 - **Detail** (the selected worktree, D170): a head, tabs and cards.
   - **Head:** the name, then pills: `⎇ branch` (left out when the branch
-    is the worktree's name), the worktree's state, "restart to apply", the PR
-    line (`PR #2141 ready · checks ✓ · approved`, a link to the PR) with
-    the files it changes and the lines it adds and removes beside it
-    (`7/+120/−34`: files muted, added green, removed red, as GitHub counts
-    them; left out when all are 0), and the tests (`✓ tests passed 1h ago`). On the right the actions: the
+    is the worktree's name) with the branch's committed changes counted
+    with the local git, `(3/+200/−54)`: files, lines added, removed,
+    against the branch under it in its stack or the base branch (D237;
+    `overview`'s `diff`, so unpushed commits count and a branch with no
+    PR has them too), the worktree's state, "restart to apply", the PR
+    line (`PR #2141 ready · checks ✓ · approved (7/+120/−34)`, a link to
+    the PR; the counts GitHub's for the PR as pushed: files muted, added
+    green, removed red, left out when all are 0), and the tests (`✓ tests passed 1h ago`). On the right the actions: the
     worktree's (start, or restart and stop; the first one filled), **Open
     app ↗** (the first app link), **Run tests** (`railswitch task test`
     as a job; only with a `test` task), **Terminal ▾** (below) and **⋯**:
@@ -279,8 +282,9 @@ still wider than the window scrolls its pane.
     `⚠ restack needed` when a branch needs a rebase; then a table (D207)
     of the open branches top first, a row each: the PR's number
     (linked), its checks glyph, `draft`/`ready`, its review such as
-    `approved`, its file and line counts (`7/+120/−34`, as on the head's PR line;
-    blank until GitHub's details are read), and the branch, with `◀ HEAD` on the current one (its
+    `approved`, and the branch with its local counts (`(1/+12/−3)`,
+    committed changes against the branch under it, as the head's branch
+    has them, D237; before `gh stack submit` too), with `◀ HEAD` on the current one (its
     row shaded: it is the worktree's PR line), `queued` and `⚠ restack`.
     The merged ones are folded under the table, top first too. Every other open
     branch's name checks it out here (see Actions).

@@ -16,6 +16,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/agentusage"
+	"github.com/jbigler/railswitch/internal/diffstat"
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/prs"
 	"github.com/jbigler/railswitch/internal/render"
@@ -51,6 +52,9 @@ type OverviewWorktree struct {
 	Stale    bool              `json:"stale"` // a running container was created from an older unit (D85)
 	Tests    *TestStatus       `json:"tests"` // its test task's last run (D158); nil: the project has no test task
 	Queue    []agentqueue.Item `json:"queue"` // its agent work queue, in order (D159); never nil
+	// Diff is its branch's committed changes against its base, counted
+	// with the local git (D237); nil when there is none to count.
+	Diff *diffstat.Stat `json:"diff"`
 }
 
 // Overview is one project's every worktree, as the dashboard polls it
@@ -173,6 +177,12 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 	}
 	hasTests := slices.ContainsFunc(m.Tasks(), func(t render.Task) bool { return t.Name == TestTask })
 	var samples []agentusage.Sample
+	var diffs map[string]*diffstat.Stat
+	if len(wts) > 0 {
+		if in, err := m.Instance(wts[0]); err == nil {
+			diffs = l.worktreeDiffs(ctx, m.Prefix, in.Values["base.git"], m.Inputs.Project.Project.BaseBranch, wts)
+		}
+	}
 	for _, w := range wts {
 		in, err := m.Instance(w)
 		if err != nil {
@@ -182,7 +192,7 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 		if err != nil {
 			return Overview{}, err
 		}
-		ow := OverviewWorktree{Slug: w.Slug, ID: w.ID, Branch: w.Branch, Base: w.Slug == base, Services: []OverviewService{}, Links: links}
+		ow := OverviewWorktree{Slug: w.Slug, ID: w.ID, Branch: w.Branch, Base: w.Slug == base, Services: []OverviewService{}, Links: links, Diff: diffs[w.Slug]}
 		if hasTests {
 			ow.Tests = testStatus(l.WS.Root, w.Slug, w.Dir)
 		}

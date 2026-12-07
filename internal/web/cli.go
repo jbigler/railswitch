@@ -63,6 +63,16 @@ type worktree struct {
 	Links    []link      `json:"links"`
 	Tests    *tests      `json:"tests"` // nil: the project has no test task
 	Queue    []queueItem `json:"queue"` // the agent work queue (D159)
+	Diff     *diffStat   `json:"diff"`  // its branch's committed changes against its base, local git (D237)
+}
+
+// diffStat is a branch's committed changes against Base, counted with the
+// local git (D237).
+type diffStat struct {
+	Files     int    `json:"files"`
+	Additions int    `json:"additions"`
+	Deletions int    `json:"deletions"`
+	Base      string `json:"base"`
 }
 
 // tests is a worktree's test task's last run (D158): State never, passed
@@ -164,6 +174,7 @@ type ghStackBranch struct {
 	Queued      bool       `json:"queued"`
 	NeedsRebase bool       `json:"needs_rebase"`
 	PR          *ghStackPR `json:"pr"`
+	Local       *diffStat  `json:"local"` // against the branch under it, local git (D237)
 }
 
 // ghStackPR is a stack branch's PR: State open, draft, merged or queued;

@@ -75,7 +75,30 @@ func StackOf(gitDir string) (map[string]int, bool) {
 
 type catalogStack struct {
 	number   int
-	branches []string
+	trunk    string
+	branches []string // bottom (next to the trunk) to top
+}
+
+// StackBelow is where branch sits in gh-stack's catalog <gitDir>/gh-stack:
+// the branches under it in its stack, bottom first, and the stack's trunk.
+// in is false for a branch in no stack. ok is false when that can't be
+// told: a catalog there but not read whole, or a branch in several stacks.
+func StackBelow(gitDir, branch string) (below []string, trunk string, in, ok bool) {
+	cat, ok := readCatalog(gitDir)
+	if !ok {
+		return nil, "", false, false
+	}
+	found := -1
+	for i, s := range cat {
+		if j := slices.Index(s.branches, branch); j >= 0 {
+			if found >= 0 {
+				return nil, "", false, false
+			}
+			found = i
+			below, trunk = s.branches[:j], s.trunk
+		}
+	}
+	return below, trunk, found >= 0, true
 }
 
 // readCatalog reads gh-stack's catalog as a hostile file; ok is false
@@ -91,7 +114,10 @@ func readCatalog(gitDir string) ([]catalogStack, bool) {
 	}
 	var cat struct {
 		Stacks []struct {
-			Number   int `json:"number"`
+			Number int `json:"number"`
+			Trunk  struct {
+				Branch string `json:"branch"`
+			} `json:"trunk"`
 			Branches []struct {
 				Branch string `json:"branch"`
 			} `json:"branches"`
@@ -103,7 +129,7 @@ func readCatalog(gitDir string) ([]catalogStack, bool) {
 	var out []catalogStack
 	n := 0
 	for _, s := range cat.Stacks {
-		cs := catalogStack{number: max(s.Number, 0)}
+		cs := catalogStack{number: max(s.Number, 0), trunk: s.Trunk.Branch}
 		for _, b := range s.Branches {
 			if b.Branch == "" {
 				continue
@@ -149,6 +175,19 @@ type StackBranch struct {
 	Queued      bool     `json:"queued"`
 	NeedsRebase bool     `json:"needs_rebase"`
 	PR          *StackPR `json:"pr"`
+	// Local is the branch's committed changes against the branch under it
+	// (its base), counted with the local git (D237); nil when not counted
+	// (merged, or no base or branch to count).
+	Local *DiffStat `json:"local"`
+}
+
+// DiffStat is a branch's committed changes against Base (package
+// diffstat counts them; it is here so a StackBranch can carry one).
+type DiffStat struct {
+	Files     int    `json:"files"`
+	Additions int    `json:"additions"`
+	Deletions int    `json:"deletions"`
+	Base      string `json:"base"` // what it was counted against, as a branch name: "jb/a", "origin/master"
 }
 
 // StackPR is a stack branch's pull request: State is "open", "merged" or

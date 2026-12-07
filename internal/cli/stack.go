@@ -12,6 +12,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/jbigler/railswitch/internal/diffstat"
 	"github.com/jbigler/railswitch/internal/gitshadow"
 	"github.com/jbigler/railswitch/internal/prs"
 	"github.com/jbigler/railswitch/internal/render"
@@ -134,6 +135,12 @@ func cmdStack(ctx context.Context, e *env, args []string) int {
 		if r.Stack != nil {
 			stacks = append(stacks, r.Stack)
 		}
+	}
+	// Each open branch's committed changes against the branch under it,
+	// with the local git (D237): before gh stack submit too, and with or
+	// without GitHub's details (they are the branch's, not the PR's).
+	if env != nil {
+		localCounts(ctx, e, gitDir, env, m.Inputs.Worktrees[0].Dir, w.Project.Project.BaseBranch, stacks)
 	}
 	if repo, err := prs.Repo(w.Project.Project.Repo); err == nil && len(stacks) > 0 && !*noDetail {
 		if err := prs.Detail(ctx, e.run, repo, stacks); err != nil {
@@ -305,4 +312,40 @@ func cmdStackCheckout(ctx context.Context, e *env, args []string) int {
 		return e.fail(err)
 	}
 	return 0
+}
+
+// maxLocal bounds localCounts' git diffs, as maxDetail bounds Detail's
+// queries: the stacks come from the container-writable catalog.
+const maxLocal = 50
+
+// localCounts sets Local of each open branch of stacks, each branch
+// counted once (diffstat.Base, diffstat.Count), at most maxLocal; one it
+// can't count stays nil. dir is any worktree's (git runs there with env,
+// the shadow's).
+func localCounts(ctx context.Context, e *env, gitDir string, env []string, dir, projectBase string, stacks []*prs.Stack) {
+	done := map[string]*diffstat.Stat{}
+	for _, s := range stacks {
+		for i := range s.Branches {
+			b := &s.Branches[i]
+			if b.Merged {
+				continue
+			}
+			st, seen := done[b.Name]
+			if !seen {
+				if len(done) >= maxLocal {
+					continue
+				}
+				if name, base, ok := diffstat.Base(gitDir, b.Name, projectBase); ok {
+					if head := workspace.RefCommit(gitDir, "refs/heads/"+b.Name); head != "" {
+						if c, err := diffstat.Count(ctx, e.run, dir, env, base, head); err == nil {
+							c.Base = name
+							st = &c
+						}
+					}
+				}
+				done[b.Name] = st
+			}
+			b.Local = st
+		}
+	}
 }

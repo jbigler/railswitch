@@ -1388,7 +1388,8 @@ gh stack view asks GitHub about the stack's PRs, seconds a call, so
 as a hostile file) has in no stack is not asked (`stack` `null`), and
 the worktrees of one stack share one view, each with its own branch
 `current`. A catalog that is there but can't be read whole asks every
-worktree.
+worktree. The views of different stacks run at once, at most 4 (D239),
+so `stack ls` takes about as long as its slowest view.
 
 With `-w <worktree>` only that worktree is read; an unregistered one
 fails. `--no-detail` leaves out the GitHub queries for draft, checks,

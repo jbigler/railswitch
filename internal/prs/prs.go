@@ -164,34 +164,37 @@ type ghPR struct {
 // read as its own config and refuse as untrusted.
 const NeutralDir = "/"
 
-// List runs `gh pr list --head=<branch>` for each of branches in repo (no
-// prompts, 30 s timeout each) in NeutralDir. One query per branch: a
-// repo-wide list of PRs with their checks outruns GitHub's GraphQL time
-// limit (HTTP 504) on a busy repo, and only worktree branches matter.
+// listChunk is how many branches one List query asks about: GitHub ends
+// a GraphQL query after 10 s, and one with every PR's checks of a busy
+// repo outran it (HTTP 504).
+const listChunk = 20
+
+// listFields is what List reads of each PR: gh pr list's fields of the
+// same names, the checks reduced to what checks needs.
+const listFields = `fragment pr on PullRequest { number title url headRefName headRefOid isCrossRepository isDraft state reviewDecision mergedAt mergedBy { login } additions deletions
+  commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { status conclusion } ... on StatusContext { state } } } } } } } }`
+
+// List reads the pull requests of each of branches in repo, up to 20 a
+// branch, newest first, as `gh pr list --head=<branch> --state all` would:
+// one `gh api graphql` query per listChunk branches (no prompts, 30 s
+// timeout each) in NeutralDir, the query and the branch names on stdin,
+// never in argv or in the query's text. Only worktree branches matter: a
+// repo-wide list with checks outruns GitHub's time limit on a busy repo.
 // PRs from forks are left out: their head branch names a branch of another
 // repository, which a worktree's same-named branch is not.
 func List(ctx context.Context, r sys.Runner, repo string, branches []string) ([]PR, error) {
-	var out []PR
-	seen := map[string]bool{}
+	owner, name, _ := strings.Cut(repo, "/")
+	var want []string
 	for _, b := range branches {
-		if b == "" || seen[b] {
-			continue
+		if b != "" && !slices.Contains(want, b) {
+			want = append(want, b)
 		}
-		seen[b] = true
-		res, err := r.Run(ctx, sys.Cmd{
-			Name: "gh",
-			Args: []string{"pr", "list", "--repo", repo, "--head=" + b, "--state", "all", "--limit", "20",
-				"--json", "number,title,url,headRefName,headRefOid,isCrossRepository,isDraft,state,reviewDecision,statusCheckRollup,mergedAt,mergedBy,additions,deletions"},
-			Dir:     NeutralDir,
-			Env:     append(os.Environ(), "GH_PROMPT_DISABLED=1"),
-			Timeout: 30 * time.Second,
-		})
+	}
+	var out []PR
+	for chunk := range slices.Chunk(want, listChunk) {
+		raw, err := listQuery(ctx, r, owner, name, chunk)
 		if err != nil {
 			return nil, err
-		}
-		var raw []ghPR
-		if err := json.Unmarshal(res.Stdout, &raw); err != nil {
-			return nil, fmt.Errorf("gh pr list: %w", err)
 		}
 		for _, p := range raw {
 			if p.IsCross {
@@ -212,6 +215,90 @@ func List(ctx context.Context, r sys.Runner, repo string, branches []string) ([]
 		}
 	}
 	return out, nil
+}
+
+// listQuery is one List query: branch i's PRs under alias b<i>.
+func listQuery(ctx context.Context, r sys.Runner, owner, name string, branches []string) ([]ghPR, error) {
+	vars := map[string]string{"owner": owner, "name": name}
+	var decl, body strings.Builder
+	for i, b := range branches {
+		vars[fmt.Sprintf("h%d", i)] = b
+		fmt.Fprintf(&decl, ", $h%d: String!", i)
+		fmt.Fprintf(&body, "  b%d: pullRequests(headRefName: $h%d, states: [OPEN, CLOSED, MERGED], first: 20, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { ...pr } }\n", i, i)
+	}
+	q := "query($owner: String!, $name: String!" + decl.String() + ") { repository(owner: $owner, name: $name) {\n" + body.String() + "} }\n" + listFields
+	in, err := json.Marshal(map[string]any{"query": q, "variables": vars})
+	if err != nil {
+		return nil, err
+	}
+	stdout, err := ghIn(ctx, r, in, "api", "graphql", "--input", "-")
+	if err != nil {
+		return nil, err
+	}
+	var doc struct {
+		Data struct {
+			Repository map[string]json.RawMessage `json:"repository"`
+		} `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := json.Unmarshal(stdout, &doc); err != nil {
+		return nil, fmt.Errorf("gh api graphql: %w", err)
+	}
+	if len(doc.Errors) > 0 {
+		return nil, fmt.Errorf("gh api graphql: %s", doc.Errors[0].Message)
+	}
+	var out []ghPR
+	for i := range branches {
+		var c *struct {
+			Nodes []ghNode `json:"nodes"`
+		}
+		if raw := doc.Data.Repository[fmt.Sprintf("b%d", i)]; raw != nil {
+			if err := json.Unmarshal(raw, &c); err != nil {
+				return nil, fmt.Errorf("gh api graphql: %w", err)
+			}
+		}
+		if c == nil {
+			continue
+		}
+		for _, n := range c.Nodes {
+			// headRefName is an exact filter: a PR of another branch
+			// never counts, whatever the answer holds.
+			if n.HeadRefName == branches[i] {
+				out = append(out, n.pr())
+			}
+		}
+	}
+	return out, nil
+}
+
+// ghNode is a PR as listFields reads it.
+type ghNode struct {
+	ghPR
+	Commits struct {
+		Nodes []struct {
+			Commit struct {
+				StatusCheckRollup *struct {
+					Contexts struct {
+						Nodes []ghCheck `json:"nodes"`
+					} `json:"contexts"`
+				} `json:"statusCheckRollup"`
+			} `json:"commit"`
+		} `json:"nodes"`
+	} `json:"commits"`
+}
+
+// pr is n with its head commit's checks where gh pr list has them.
+func (n ghNode) pr() ghPR {
+	p := n.ghPR
+	p.Checks = nil
+	if len(n.Commits.Nodes) > 0 {
+		if r := n.Commits.Nodes[0].Commit.StatusCheckRollup; r != nil {
+			p.Checks = r.Contexts.Nodes
+		}
+	}
+	return p
 }
 
 func state(p ghPR) string {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jbigler/railswitch/internal/prs/prstest"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/sys/systest"
 )
@@ -63,8 +64,7 @@ func branchFake(t *testing.T, master string) *systest.Fake {
 	f.Passthrough = []string{"git"}
 	f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte("[]")}, nil)
 	f.On([]string{"gh", "pr", "list", "--repo", "[ORG]/[REPO]", "--state", "all"}, sys.Result{Stdout: []byte(squashed)}, nil)
-	f.On([]string{"gh", "pr", "list", "--repo", "[ORG]/[REPO]", "--head=squash"}, sys.Result{Stdout: []byte(squashed)}, nil)
-	f.On([]string{"gh", "pr", "list", "--repo", "[ORG]/[REPO]", "--head=behind"}, sys.Result{Stdout: []byte(`[{"number": 11, "headRefName": "behind", "state": "OPEN"}]`)}, nil)
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(squashed, `[{"number": 11, "headRefName": "behind", "state": "OPEN"}]`))}, nil)
 	return f
 }
 
@@ -139,7 +139,7 @@ func TestBranchRm(t *testing.T) {
 	if code != 1 || !strings.Contains(errs, "behind: PR #11 is open on it; the local branch stays") {
 		t.Errorf("exit %d: %s", code, errs)
 	}
-	f.On([]string{"gh", "pr", "list", "--repo", "[ORG]/[REPO]", "--head=behind"}, sys.Result{Stdout: []byte("[]")}, nil)
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer())}, nil) // behind's PR is gone
 	code, out, errs = runWith(t, f, "-C", ws, "branch", "rm", "--remote", "behind")
 	if code != 0 || !strings.Contains(out, "deleted behind on origin") || !strings.Contains(out, "deleted behind") {
 		t.Errorf("exit %d: %s %s", code, out, errs)

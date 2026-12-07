@@ -257,6 +257,28 @@ func TestPRError(t *testing.T) {
 	}
 }
 
+// TestPRsBeforeStacks: the PRs reach the page while stack ls, which runs
+// a gh stack view per worktree, is still reading.
+func TestPRsBeforeStacks(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	f.cli.set("--json -C /ws/ftest pr ls", ftestPRs)
+	sub := f.s.subscribe("ftest", "b", parseSort("name"), usageDefault, "")
+	defer f.s.unsubscribe(sub)
+	f.s.pollOverviews(ctx)
+	drain(sub)
+	var during []event
+	f.cli.during = func(key string) {
+		if key == stackAll {
+			during = drain(sub)
+		}
+	}
+	f.s.pollPRs(ctx)
+	if ev, ok := byID(during, "row-b"); !ok || !strings.Contains(ev.HTML, "#2141") {
+		t.Errorf("row-b without its PR while stack ls reads: %q", ids(during))
+	}
+}
+
 // TestCadence: 2 s for a project with a page open, 10 s otherwise; PRs
 // every 60 s, only with a page open, and at once on Refresh PRs.
 func TestCadence(t *testing.T) {

@@ -2,6 +2,7 @@ package prs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jbigler/railswitch/internal/prs/prstest"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/sys/systest"
 )
@@ -89,8 +91,7 @@ func TestViewStackOnTrunk(t *testing.T) {
 // matched by number and branch; a merged one is never asked for.
 func TestDetail(t *testing.T) {
 	f := &systest.Fake{}
-	f.On([]string{"gh", "pr", "list", "--repo", "o/n", "--head=b"}, sys.Result{Stdout: []byte(`[{"number":7,"headRefName":"b","isDraft":true,"state":"OPEN","reviewDecision":"","statusCheckRollup":[]}]`)}, nil)
-	f.On([]string{"gh", "pr", "list", "--repo", "o/n", "--head=c"}, sys.Result{Stdout: []byte(`[{"number":8,"headRefName":"c","state":"OPEN","reviewDecision":"APPROVED","additions":12,"deletions":3,"statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}]}]`)}, nil)
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(`[{"number":7,"headRefName":"b","isDraft":true,"state":"OPEN","reviewDecision":"","statusCheckRollup":[]}]`, `[{"number":8,"headRefName":"c","state":"OPEN","reviewDecision":"APPROVED","additions":12,"deletions":3,"statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}]}]`))}, nil)
 	st := &Stack{Branches: []StackBranch{
 		{Name: "a", Merged: true, PR: &StackPR{Number: 6, State: "merged"}},
 		{Name: "b", PR: &StackPR{Number: 7, State: "open"}},
@@ -106,7 +107,7 @@ func TestDetail(t *testing.T) {
 	if got := *st.Branches[2].PR; got != (StackPR{Number: 8, State: "open", Checks: "pass", Review: "approved", Additions: 12, Deletions: 3}) {
 		t.Errorf("c = %+v", got)
 	}
-	if *st.Branches[0].PR != (StackPR{Number: 6, State: "merged"}) || len(f.Calls) != 2 {
+	if *st.Branches[0].PR != (StackPR{Number: 6, State: "merged"}) || len(f.Calls) != 1 {
 		t.Errorf("merged %+v; %d calls", *st.Branches[0].PR, len(f.Calls))
 	}
 }
@@ -138,7 +139,7 @@ func TestStackNumber(t *testing.T) {
 // TestDetailCap: at most maxDetail branches are looked up, each once.
 func TestDetailCap(t *testing.T) {
 	f := &systest.Fake{}
-	f.On([]string{"gh"}, sys.Result{Stdout: []byte("[]")}, nil)
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer())}, nil)
 	st := &Stack{}
 	for i := range maxDetail + 20 {
 		st.Branches = append(st.Branches, StackBranch{Name: fmt.Sprintf("b%d", i), PR: &StackPR{Number: i + 1, State: "open"}})
@@ -146,7 +147,21 @@ func TestDetailCap(t *testing.T) {
 	if err := Detail(context.Background(), f, "o/n", []*Stack{st, st}); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.Calls) != maxDetail {
-		t.Errorf("%d gh calls; want %d", len(f.Calls), maxDetail)
+	var asked []string
+	for _, in := range f.Stdins {
+		var q struct {
+			Variables map[string]string `json:"variables"`
+		}
+		if err := json.Unmarshal(in, &q); err != nil {
+			t.Fatal(err)
+		}
+		for k, v := range q.Variables {
+			if k != "owner" && k != "name" {
+				asked = append(asked, v)
+			}
+		}
+	}
+	if len(asked) != maxDetail || len(f.Calls) != (maxDetail+listChunk-1)/listChunk {
+		t.Errorf("%d branches in %d gh calls; want %d in %d", len(asked), len(f.Calls), maxDetail, (maxDetail+listChunk-1)/listChunk)
 	}
 }

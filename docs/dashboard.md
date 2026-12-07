@@ -1421,8 +1421,9 @@ above an open dialog too.
   are no desktop notifications without one.
 - Polling: `railswitch --json overview` every 2 s for a project with a page open,
   every 10 s for the others (so their waiting agents reach the strip);
-  `railswitch --json pr ls` every 60 s for a project with a page open,
-  and at once when an overview shows a worktree on another branch than
+  `railswitch --json pr ls`, then `railswitch --json stack ls`, every 60 s
+  for a project with a page open (the PRs show as soon as `pr ls` answers,
+  without waiting for the stacks), and at once when an overview shows a worktree on another branch than
   the one before (D210: a `git switch` in a terminal; the stack shows the
   new branch as current meanwhile);
   `railswitch --json stats` of the selected worktree every 10 s, by the
@@ -1792,7 +1793,7 @@ docs/json.md.
   what records it: every `overview` adds each agent's session counter's
   growth to the history.
 - `railswitch [--json] pr ls` (project): each worktree's pull request via
-  the host's `gh` (`gh pr list --head=<branch>` per worktree branch on the
+  the host's `gh` (one GraphQL query per 20 worktree branches, D233, on the
   repo from `project.toml`, never a worktree's git config, run in `/`, away from any workspace's config files): number, title, url, state (`draft`, `open`,
   `merged`, `closed`), checks (`pass`, `pending`, `fail`, `none`), review
   (`approved`, `changes_requested`, `pending`, `none`). For several PRs on

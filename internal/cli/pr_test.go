@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jbigler/railswitch/internal/prs/prstest"
 	"github.com/jbigler/railswitch/internal/sys"
 )
 
@@ -25,7 +26,7 @@ func TestPrLsJSON(t *testing.T) {
 	ws, _ := gitWS(t)
 	f := fakeHost()
 	f.Passthrough = []string{"git"}
-	f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(ghFixture)}, nil)
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(ghFixture))}, nil)
 	f.On([]string{"gh", "api", "graphql"}, sys.Result{Stdout: []byte(`{"data":{"repository":{"p7":{"commits":{"nodes":[{"commit":{"deployments":{"nodes":[{"state":"ACTIVE","latestStatus":{"state":"SUCCESS","environmentUrl":"https://app-pr-7.example.dev"}}]}}}]}}}}}`)}, nil)
 	code, out, errs := runWith(t, f, "-C", ws, "--json", "pr", "ls")
 	if code != 0 {
@@ -45,19 +46,23 @@ func TestPrLsJSON(t *testing.T) {
 	if !reflect.DeepEqual(rows, want) {
 		t.Errorf("rows %v; want %v", rows, want)
 	}
-	// One query per worktree branch, never in the workspace (prs.NeutralDir).
-	var heads []string
+	// One query for the worktree branches, never in the workspace
+	// (prs.NeutralDir); the branches on stdin.
+	var queries []map[string]string
 	for i, c := range f.Calls {
-		if c[0] != "gh" || c[1] == "api" {
+		if !slices.Equal(c, prstest.List) {
 			continue
 		}
-		heads = append(heads, c[5])
-		if !slices.Equal(c[:5], []string{"gh", "pr", "list", "--repo", "[ORG]/[REPO]"}) || f.Cmds[i].Dir != "/" {
-			t.Errorf("gh argv %q dir %q", c, f.Cmds[i].Dir)
+		var in struct {
+			Variables map[string]string `json:"variables"`
 		}
+		if err := json.Unmarshal(f.Stdins[i], &in); err != nil || f.Cmds[i].Dir != "/" {
+			t.Errorf("gh stdin %s (%v) dir %q", f.Stdins[i], err, f.Cmds[i].Dir)
+		}
+		queries = append(queries, in.Variables)
 	}
-	if !slices.Equal(heads, []string{"--head=master", "--head=feat"}) {
-		t.Errorf("gh --head args %q; want master, feat", heads)
+	if len(queries) != 1 || queries[0]["h0"] != "master" || queries[0]["h1"] != "feat" || len(queries[0]) != 4 {
+		t.Errorf("PR queries %q; want one for master, feat", queries)
 	}
 
 	code, out, _ = runWith(t, f, "-C", ws, "pr", "ls")
@@ -114,7 +119,7 @@ func TestPrLsTextPrintable(t *testing.T) {
 	}
 	f := fakeHost()
 	f.Passthrough = []string{"git"}
-	f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(`[{"number": 3, "title": "T\u001b]0;x\u0007", "url": "u", "headRefName": "jb/\u001b[31mred", "isDraft": false, "isCrossRepository": false, "state": "OPEN", "reviewDecision": "", "statusCheckRollup": []}]`)}, nil)
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(`[{"number": 3, "title": "T\u001b]0;x\u0007", "url": "u", "headRefName": "jb/\u001b[31mred", "isDraft": false, "isCrossRepository": false, "state": "OPEN", "reviewDecision": "", "statusCheckRollup": []}]`))}, nil)
 	code, out, errs := runWith(t, f, "-C", ws, "pr", "ls")
 	if code != 0 || strings.Contains(out, "\x1b") || strings.Contains(out, "\x07") || !strings.Contains(out, "jb/ [31mred") || !strings.Contains(out, "#3") {
 		t.Errorf("exit %d %s\n%q", code, errs, out)
@@ -137,7 +142,7 @@ func TestPrLsOldPRFromBaseBranch(t *testing.T) {
 	}{{"0123456789abcdef0123456789abcdef01234567", false}, {head, true}} {
 		f := fakeHost()
 		f.Passthrough = []string{"git"}
-		f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(`[{"number": 3, "title": "Release", "url": "https://github.com/o/n/pull/3", "headRefName": "master", "headRefOid": "` + c.oid + `", "isDraft": false, "state": "MERGED", "reviewDecision": "", "statusCheckRollup": []}]`)}, nil)
+		f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(`[{"number": 3, "title": "Release", "url": "https://github.com/o/n/pull/3", "headRefName": "master", "headRefOid": "` + c.oid + `", "isDraft": false, "state": "MERGED", "reviewDecision": "", "statusCheckRollup": []}]`))}, nil)
 		code, out, errs := runWith(t, f, "-C", ws, "--json", "pr", "ls")
 		if code != 0 {
 			t.Fatalf("pr ls: exit %d: %s", code, errs)
@@ -184,7 +189,7 @@ func TestPrShow(t *testing.T) {
 	ws, _ := gitWS(t)
 	f := fakeHost()
 	f.Passthrough = []string{"git"}
-	f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(ghFixture)}, nil)
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(ghFixture))}, nil)
 	f.On([]string{"gh", "pr", "view", "7"}, sys.Result{Stdout: []byte(ghViewFixture)}, nil)
 	f.On([]string{"gh", "api", "graphql"}, sys.Result{Stdout: []byte(ghMergeFixture)}, nil)
 	code, out, errs := runWith(t, f, "-C", ws, "-w", "feat", "--json", "pr", "show")
@@ -327,7 +332,7 @@ func TestPrCommentActions(t *testing.T) {
 		t.Errorf("resolve argv %q", c)
 	}
 	// pr agent types into the worktree's agent: another PR's review is refused
-	f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: []byte(ghFixture)}, nil)
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(ghFixture))}, nil)
 	if code, _, errs := runWith(t, f, "-C", ws, "-w", "feat", "pr", "agent", "4"); code != 1 || !strings.Contains(errs, "#4 is not worktree feat's PR (#7)") {
 		t.Errorf("agent on another PR: exit %d %s", code, errs)
 	}

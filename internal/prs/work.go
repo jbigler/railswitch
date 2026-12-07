@@ -16,7 +16,7 @@ import (
 
 // OpenPR is one open pull request of `railswitch pr ls --all`: who it is
 // for, without checks (a repo-wide list with checks outruns GitHub's
-// GraphQL time limit; List reads them per worktree branch).
+// GraphQL time limit; List reads them for the worktree branches alone).
 type OpenPR struct {
 	Number    int      `json:"number"`
 	Title     string   `json:"title"`

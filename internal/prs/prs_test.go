@@ -2,13 +2,16 @@ package prs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jbigler/railswitch/internal/prs/prstest"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/sys/systest"
 )
@@ -39,30 +42,75 @@ func TestRepo(t *testing.T) {
 	}
 }
 
-// One query per distinct worktree branch, the branch as --head=<b> (never
-// a separate argv word a "-…" name could turn into a flag).
+// TestListArgv: one gh api graphql query for the distinct non-empty
+// branches, in NeutralDir; the branch names travel on stdin as GraphQL
+// variables, never in argv or in the query's text.
 func TestListArgv(t *testing.T) {
 	f := &systest.Fake{}
-	f.On([]string{"gh"}, sys.Result{Stdout: []byte("[]")}, nil)
-	if _, err := List(context.Background(), f, "o/n", []string{"main", "feat", "main", ""}); err != nil {
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer())}, nil)
+	evil := `x") { nodes { id } } } #`
+	if _, err := List(context.Background(), f, "o/n", []string{"main", "feat", "main", "", evil}); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.Cmds) != 2 {
-		t.Fatalf("calls = %d; want one per distinct branch", len(f.Cmds))
+	if len(f.Cmds) != 1 {
+		t.Fatalf("calls = %d; want one", len(f.Cmds))
 	}
-	for i, b := range []string{"main", "feat"} {
-		c := f.Cmds[i]
-		want := []string{"gh", "pr", "list", "--repo", "o/n", "--head=" + b, "--state", "all", "--limit", "20", "--json",
-			"number,title,url,headRefName,headRefOid,isCrossRepository,isDraft,state,reviewDecision,statusCheckRollup,mergedAt,mergedBy,additions,deletions"}
-		if !slices.Equal(f.Calls[i], want) {
-			t.Errorf("argv = %q", f.Calls[i])
+	c := f.Cmds[0]
+	if !slices.Equal(f.Calls[0], prstest.List) {
+		t.Errorf("argv = %q", f.Calls[0])
+	}
+	if c.Dir != NeutralDir || c.Timeout != 30*time.Second || !slices.Contains(c.Env, "GH_PROMPT_DISABLED=1") {
+		t.Errorf("cmd = %+v", c)
+	}
+	if len(c.Env) != len(os.Environ())+1 {
+		t.Errorf("env should be os.Environ() + GH_PROMPT_DISABLED")
+	}
+	var in struct {
+		Query     string            `json:"query"`
+		Variables map[string]string `json:"variables"`
+	}
+	if err := json.Unmarshal(f.Stdins[0], &in); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"owner": "o", "name": "n", "h0": "main", "h1": "feat", "h2": evil}
+	if !maps.Equal(in.Variables, want) {
+		t.Errorf("variables = %q; want %q", in.Variables, want)
+	}
+	for _, s := range []string{"main", "feat", evil} {
+		if strings.Contains(in.Query, `"`+s) || strings.Contains(in.Query, s+`"`) {
+			t.Errorf("branch %q in the query's text:\n%s", s, in.Query)
 		}
-		if c.Dir != NeutralDir || c.Timeout != 30*time.Second || !slices.Contains(c.Env, "GH_PROMPT_DISABLED=1") {
-			t.Errorf("cmd = %+v", c)
-		}
-		if len(c.Env) != len(os.Environ())+1 {
-			t.Errorf("env should be os.Environ() + GH_PROMPT_DISABLED")
-		}
+	}
+	if !strings.Contains(in.Query, "b2: pullRequests(headRefName: $h2,") || strings.Contains(in.Query, "$h3") {
+		t.Errorf("query:\n%s", in.Query)
+	}
+}
+
+// TestListChunks: listChunk branches a query; a PR of a branch not asked
+// about is left out; GitHub's errors are List's.
+func TestListChunks(t *testing.T) {
+	f := &systest.Fake{}
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(`[{"number":1,"headRefName":"b0","state":"OPEN"},{"number":2,"headRefName":"other","state":"OPEN"}]`))}, nil)
+	var branches []string
+	for i := range 2*listChunk + 1 {
+		branches = append(branches, fmt.Sprintf("b%d", i))
+	}
+	got, err := List(context.Background(), f, "o/n", branches)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Calls) != 3 {
+		t.Errorf("calls = %d; want 3 for %d branches", len(f.Calls), len(branches))
+	}
+	// Every alias of every chunk held both PRs: b0's counts once, under
+	// the alias that asked about b0; "other" was asked about by none.
+	if len(got) != 1 || got[0].Number != 1 {
+		t.Errorf("got %+v; want b0's PR once", got)
+	}
+	f = &systest.Fake{}
+	f.On(prstest.List, sys.Result{Stdout: []byte(`{"data":null,"errors":[{"message":"Something went wrong"}]}`)}, nil)
+	if _, err := List(context.Background(), f, "o/n", []string{"main"}); err == nil || !strings.Contains(err.Error(), "Something went wrong") {
+		t.Errorf("err = %v", err)
 	}
 }
 
@@ -72,8 +120,8 @@ func TestParse(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := &systest.Fake{}
-	f.On([]string{"gh", "pr", "list"}, sys.Result{Stdout: data}, nil)
-	got, err := List(context.Background(), f, "o/n", []string{"main"})
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(string(data)))}, nil)
+	got, err := List(context.Background(), f, "o/n", []string{"draft", "approved", "changes", "running", "status", "merged", "closed", "nochecks", "main"})
 	if err != nil {
 		t.Fatal(err)
 	}

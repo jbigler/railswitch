@@ -100,17 +100,29 @@ func cmdStack(ctx context.Context, e *env, args []string) int {
 		}
 		shadowErr = err
 	}
+	// gh stack view asks GitHub about the stack's PRs, seconds a call (D234):
+	// a worktree whose branch gh-stack's catalog has in no stack is not
+	// asked, and the worktrees of one stack share one view.
+	stackOf, catalogOK := prs.StackOf(gitDir)
+	views := map[int]*prs.Stack{}
 	for _, wt := range wts {
 		r := stackRow{Slug: wt.Slug, Branch: wt.Branch}
+		i, listed := stackOf[wt.Branch]
 		switch {
 		case !doc.Available || wt.Branch == "":
 		case shadowErr != nil:
 			r.Error = shadowErr.Error()
+		case catalogOK && !listed:
+		case listed && i >= 0 && views[i] != nil && views[i].Has(wt.Branch):
+			r.Stack = views[i].At(wt.Branch)
 		default:
 			if r.Stack, err = prs.ViewStack(ctx, e.run, wt.Dir, env); err != nil {
 				r.Error = err.Error()
 			} else if r.Stack != nil {
 				r.Stack.Number = prs.StackNumber(gitDir, r.Stack.Current)
+				if listed && i >= 0 {
+					views[i] = r.Stack
+				}
 			}
 		}
 		doc.Worktrees = append(doc.Worktrees, r)

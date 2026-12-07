@@ -1382,6 +1382,12 @@ so it sees the repository only through a private shadow
 and objects; a lock it creates lands there). A shadow that can't be built
 is each worktree's `error`, and gh stack doesn't run. Without the
 extension (`gh extension list` has no `gh stack`) no worktree is asked.
+gh stack view asks GitHub about the stack's PRs, seconds a call, so
+(D234) a worktree whose branch gh-stack's catalog (`.git/gh-stack`, read
+as a hostile file) has in no stack is not asked (`stack` `null`), and
+the worktrees of one stack share one view, each with its own branch
+`current`. A catalog that is there but can't be read whole asks every
+worktree.
 
 With `-w <worktree>` only that worktree is read; an unregistered one
 fails. `--no-detail` leaves out the GitHub queries for draft, checks,

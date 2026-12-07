@@ -47,6 +47,35 @@ func gitWS(t *testing.T) (string, machine.Dirs) {
 	return ws, dirs
 }
 
+// writeCatalog writes gh-stack's catalog into ws's repository: one stack
+// of branches each, as gh stack init leaves it.
+func writeCatalog(t *testing.T, ws string, stacks ...[]string) {
+	t.Helper()
+	type br struct {
+		Branch string `json:"branch"`
+	}
+	type stack struct {
+		Trunk    br   `json:"trunk"`
+		Branches []br `json:"branches"`
+	}
+	cat := struct {
+		SchemaVersion int     `json:"schemaVersion"`
+		Stacks        []stack `json:"stacks"`
+	}{SchemaVersion: 1}
+	for _, bs := range stacks {
+		s := stack{Trunk: br{"master"}}
+		for _, b := range bs {
+			s.Branches = append(s.Branches, br{b})
+		}
+		cat.Stacks = append(cat.Stacks, s)
+	}
+	data, err := json.Marshal(cat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(ws, "worktrees", "master", ".git", "gh-stack"), string(data))
+}
+
 func TestListJSON(t *testing.T) {
 	ws, dirs := gitWS(t)
 	shareSlug(t, dirs, "feat")

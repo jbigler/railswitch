@@ -48,10 +48,95 @@ func TestStackLs(t *testing.T) {
 	}
 }
 
+// TestStackLsCatalog (D234): gh stack view runs only for worktrees whose
+// branch gh-stack's catalog has in a stack, once per stack; the other
+// worktrees of that stack get the same view with their own branch
+// current. A catalog that can't be read whole asks every worktree.
+func TestStackLsCatalog(t *testing.T) {
+	ws, _ := gitWS(t)
+	f := fakeHost()
+	f.Passthrough = []string{"git"}
+	if code, out, errs := runWith(t, f, "-C", ws, "wt", "add", "next"); code != 0 {
+		t.Fatalf("wt add: exit %d\n%s%s", code, out, errs)
+	}
+	view := `{"trunk":"master","currentBranch":"feat","branches":[{"name":"feat","isCurrent":true,"pr":{"number":7,"state":"OPEN"}},{"name":"next","isCurrent":false,"needsRebase":true}]}`
+	read := func() (stackDoc, int) {
+		t.Helper()
+		f := fakeHost()
+		f.Passthrough = []string{"git"}
+		f.On([]string{"gh", "extension", "list"}, sys.Result{Stdout: []byte("gh stack\tgithub/gh-stack\tv0.3.0\n")}, nil)
+		f.On([]string{"gh", "stack", "view", "--json"}, sys.Result{Stdout: []byte(view)}, nil)
+		code, out, errs := runWith(t, f, "-C", ws, "--json", "stack", "ls", "--no-detail")
+		if code != 0 {
+			t.Fatalf("exit %d: %s", code, errs)
+		}
+		var doc stackDoc
+		if err := json.Unmarshal([]byte(out), &doc); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		views := 0
+		for _, c := range f.Calls {
+			if slices.Equal(c, []string{"gh", "stack", "view", "--json"}) {
+				views++
+			}
+		}
+		return doc, views
+	}
+	row := func(doc stackDoc, slug string) stackRow {
+		for _, r := range doc.Worktrees {
+			if r.Slug == slug {
+				return r
+			}
+		}
+		t.Fatalf("no row %s in %+v", slug, doc)
+		return stackRow{}
+	}
+	current := func(st *prs.Stack) []string {
+		var out []string
+		for _, b := range st.Branches {
+			if b.Current {
+				out = append(out, b.Name)
+			}
+		}
+		return out
+	}
+
+	// No catalog: no stacks, nothing asked.
+	if doc, n := read(); n != 0 || row(doc, "feat").Stack != nil {
+		t.Errorf("no catalog: %d views, feat %+v", n, row(doc, "feat").Stack)
+	}
+	// feat and next in one stack, master in none: one view, shared.
+	writeCatalog(t, ws, []string{"feat", "next"})
+	doc, n := read()
+	if n != 1 {
+		t.Errorf("%d gh stack views; want 1 for the one stack", n)
+	}
+	if row(doc, "master").Stack != nil {
+		t.Errorf("master, in no stack: %+v", row(doc, "master").Stack)
+	}
+	feat, next := row(doc, "feat").Stack, row(doc, "next").Stack
+	if feat == nil || next == nil {
+		t.Fatalf("feat %+v, next %+v; want both stacked", feat, next)
+	}
+	if feat.Current != "feat" || !slices.Equal(current(feat), []string{"feat"}) ||
+		next.Current != "next" || !slices.Equal(current(next), []string{"next"}) {
+		t.Errorf("current: feat %q %v, next %q %v", feat.Current, current(feat), next.Current, current(next))
+	}
+	if !next.Branches[1].NeedsRebase || next.Branches[0].PR == nil || next.Branches[0].PR.Number != 7 {
+		t.Errorf("next's view lost the stack: %+v", next.Branches)
+	}
+	// A catalog that isn't JSON: every worktree is asked, as before.
+	writeFile(t, filepath.Join(ws, "worktrees", "master", ".git", "gh-stack"), "{not json")
+	if _, n := read(); n != 3 {
+		t.Errorf("unreadable catalog: %d views; want 3", n)
+	}
+}
+
 // TestStackLsOne: -w reads only that worktree's stack, --no-detail asks
 // GitHub nothing per branch (#254), and an unknown worktree fails.
 func TestStackLsOne(t *testing.T) {
 	ws, _ := gitWS(t)
+	writeCatalog(t, ws, []string{"feat"})
 	fake := func() *systest.Fake {
 		f := fakeHost()
 		f.Passthrough = []string{"git"}

@@ -1187,7 +1187,7 @@ One project (`-C`): every registered worktree, in registry order (by ID),
 with its branch's pull request. For each distinct worktree branch it runs
 `gh pr list --repo <owner/name> --head=<branch> --state all --limit 20
 --json
-number,title,url,headRefName,isCrossRepository,isDraft,state,reviewDecision,statusCheckRollup`
+number,title,url,headRefName,headRefOid,isCrossRepository,isDraft,state,reviewDecision,statusCheckRollup,mergedAt,mergedBy,additions,deletions`
 on the host with `GH_PROMPT_DISABLED=1`, in `/`, 30 s timeout each (one
 repo-wide query with checks times out at GitHub, HTTP 504, on a busy
 repo). The repo comes from `project.toml`'s `repo` (never a worktree's
@@ -1199,7 +1199,7 @@ The text form is a table `WORKTREE BRANCH PR STATE CHECKS REVIEW TITLE`
 ```json
 [
   {"slug": "master", "branch": "master", "pr": null},
-  {"slug": "feat-login", "branch": "jb/feat-login", "pr": {"number": 2141, "title": "Login", "url": "https://github.com/o/filial/pull/2141", "state": "open", "checks": "pass", "review": "approved", "review_app": "https://app-pr-2141.example.dev"}}
+  {"slug": "feat-login", "branch": "jb/feat-login", "pr": {"number": 2141, "title": "Login", "url": "https://github.com/o/filial/pull/2141", "state": "open", "checks": "pass", "review": "approved", "additions": 120, "deletions": 34, "review_app": "https://app-pr-2141.example.dev"}}
 ]
 ```
 
@@ -1213,6 +1213,7 @@ The text form is a table `WORKTREE BRANCH PR STATE CHECKS REVIEW TITLE`
 | `pr.checks` | string | `fail` if any check concluded failure, error, timed out, cancelled, action required or startup failure; else `pending` if any is not completed (or a status context is pending or expected); else `pass`; `none` with no checks. |
 | `pr.review` | string | `approved`, `changes_requested`, `pending` (review required) or `none`. |
 | `pr.review_app` | string | An open or draft PR's review app: the `environmentUrl` of the newest `ACTIVE` GitHub deployment of the PR's head commit whose latest status is `SUCCESS` (how most hosting services announce one), http or https only; one `gh api graphql` query for all of them. `""` for none, or when GitHub couldn't be read (a warning on stderr). |
+| `pr.additions`, `pr.deletions` | number, number | The lines the PR adds and removes, as GitHub counts them (its `additions` and `deletions`). The dashboard shows them as `+N −M` beside a worktree's PR line. |
 
 ### `pr ls --all`
 

@@ -226,8 +226,9 @@ still wider than the window scrolls its pane.
 - **Detail** (the selected worktree, D170): a head, tabs and cards.
   - **Head:** the name, then pills: `⎇ branch` (left out when the branch
     is the worktree's name), the worktree's state, "restart to apply", the PR
-    line (`PR #2141 ready · checks ✓ · approved`, a link to the PR) and
-    the tests (`✓ tests passed 1h ago`). On the right the actions: the
+    line (`PR #2141 ready · checks ✓ · approved`, a link to the PR) with
+    the lines it adds and removes beside it (`+120 −34`, green and red, as
+    GitHub counts them; left out when both are 0), and the tests (`✓ tests passed 1h ago`). On the right the actions: the
     worktree's (start, or restart and stop; the first one filled), **Open
     app ↗** (the first app link), **Run tests** (`railswitch task test`
     as a job; only with a `test` task), **Terminal ▾** (below) and **⋯**:

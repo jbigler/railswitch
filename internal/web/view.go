@@ -368,6 +368,9 @@ type prView struct {
 	State, StateClass   string
 	Review, ReviewClass string // "" when none, or the PR is closed
 	Text, Line          string // the row's and the detail's wording
+	// Size is the detail's "+N −M" (GitHub's line counts), "" when both
+	// are 0; Added and Removed are its two halves.
+	Size, Added, Removed string
 }
 
 func newPR(p *pr) *prView {
@@ -395,6 +398,10 @@ func newPR(p *pr) *prView {
 		line = append(line, v.Review)
 	}
 	v.Line = strings.Join(line, " · ")
+	if p.Additions != 0 || p.Deletions != 0 {
+		v.Added, v.Removed = fmt.Sprintf("+%d", p.Additions), fmt.Sprintf("−%d", p.Deletions)
+		v.Size = v.Added + " " + v.Removed
+	}
 	return v
 }
 

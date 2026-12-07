@@ -26,6 +26,10 @@ type PR struct {
 	State  string `json:"state"`  // "draft", "open", "merged", "closed"
 	Checks string `json:"checks"` // "pass", "fail", "pending", "none"
 	Review string `json:"review"` // "approved", "changes_requested", "pending", "none"
+	// Additions and Deletions are the lines the PR adds and removes, as
+	// GitHub counts them.
+	Additions int `json:"additions"`
+	Deletions int `json:"deletions"`
 	// ReviewApp is the URL of the PR's review app, "" for none: ReviewApps.
 	ReviewApp string `json:"review_app"`
 	// Merged and MergedBy are when a merged PR merged and who merged it
@@ -151,6 +155,8 @@ type ghPR struct {
 	Checks         []ghCheck `json:"statusCheckRollup"`
 	MergedAt       time.Time `json:"mergedAt"`
 	MergedBy       ghLogin   `json:"mergedBy"`
+	Additions      int       `json:"additions"`
+	Deletions      int       `json:"deletions"`
 }
 
 // NeutralDir is where railswitch runs gh when it names the repo itself:
@@ -175,7 +181,7 @@ func List(ctx context.Context, r sys.Runner, repo string, branches []string) ([]
 		res, err := r.Run(ctx, sys.Cmd{
 			Name: "gh",
 			Args: []string{"pr", "list", "--repo", repo, "--head=" + b, "--state", "all", "--limit", "20",
-				"--json", "number,title,url,headRefName,headRefOid,isCrossRepository,isDraft,state,reviewDecision,statusCheckRollup,mergedAt,mergedBy"},
+				"--json", "number,title,url,headRefName,headRefOid,isCrossRepository,isDraft,state,reviewDecision,statusCheckRollup,mergedAt,mergedBy,additions,deletions"},
 			Dir:     NeutralDir,
 			Env:     append(os.Environ(), "GH_PROMPT_DISABLED=1"),
 			Timeout: 30 * time.Second,
@@ -192,14 +198,15 @@ func List(ctx context.Context, r sys.Runner, repo string, branches []string) ([]
 				continue
 			}
 			out = append(out, PR{
-				Number: p.Number,
-				Title:  p.Title,
-				URL:    p.URL,
-				Branch: p.HeadRefName,
-				Head:   p.HeadRefOid,
-				State:  state(p),
-				Checks: checks(p.Checks),
-				Review: review(p.ReviewDecision),
+				Number:    p.Number,
+				Title:     p.Title,
+				URL:       p.URL,
+				Branch:    p.HeadRefName,
+				Head:      p.HeadRefOid,
+				State:     state(p),
+				Checks:    checks(p.Checks),
+				Review:    review(p.ReviewDecision),
+				Additions: p.Additions, Deletions: p.Deletions,
 				Merged: p.MergedAt, MergedBy: p.MergedBy.Login,
 			})
 		}

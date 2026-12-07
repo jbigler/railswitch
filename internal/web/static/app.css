@@ -278,6 +278,7 @@ label.agent-setup.staged textarea{border-color:var(--accent);background:color-mi
 .stack-head{margin-bottom:2px}
 .br a.pr-line{text-decoration:none}
 .br a.pr-line:hover{text-decoration:underline}
+.pr-size{font-size:12px;font-weight:700;white-space:nowrap}
 .stack-switch{display:inline}
 .stack-switch button{font:inherit;color:var(--blue);background:none;border:0;padding:0;cursor:pointer}
 .stack-switch button:hover{text-decoration:underline}

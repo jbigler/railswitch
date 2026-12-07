@@ -25,14 +25,14 @@ type Stat = prs.DiffStat
 // keeps (D228).
 const Remote = "origin"
 
-// Target is what a branch is counted against: the branch Name, its
-// commit OID, and when Name can be rewritten under the branch (a branch
-// of its stack, or a trunk that is not the project's base), the commits
-// to fall back on, OID not being in the branch's history any more (it
-// needs a restack): Recorded, the commit gh-stack last stacked it on (the
-// catalog's "base", checked to be a commit name), and Remote, Name's
-// commit on Remote. Counted against a rewritten Name's tip, the branch
-// would count Name's old commits, which it still holds, as its own.
+// Target is what a branch is counted against: the branch Name and its
+// commit OID; Rewritable when Name can be rewritten under the branch (a
+// branch of its stack, or a trunk that is not the project's base);
+// Recorded, for a branch in a stack, the commit gh-stack last stacked it
+// on (the catalog's "base", checked to be a commit name); Remote, a
+// Rewritable Name's commit on Remote. Counted against the tip of a Name
+// rewritten under it, or of a trunk a branch under it was squash-merged
+// into, the branch would count the old commits it still holds as its own.
 type Target struct {
 	Name       string
 	OID        string
@@ -75,18 +75,14 @@ func Base(common, branch, projectBase string) (Target, bool) {
 	if !isOID(recorded) {
 		recorded = ""
 	}
-	rewritable := func(name, oid string, next bool) Target {
-		t := Target{Name: name, OID: oid, Rewritable: true}
-		if next { // the recorded base is the tip of the branch right under it
-			t.Recorded = recorded
-		}
-		t.Remote = workspace.RefCommit(common, "refs/remotes/"+Remote+"/"+name)
-		return t
+	rewritable := func(name, oid string) Target {
+		return Target{Name: name, OID: oid, Rewritable: true, Recorded: recorded,
+			Remote: workspace.RefCommit(common, "refs/remotes/"+Remote+"/"+name)}
 	}
 	if in {
 		for i := len(below) - 1; i >= 0; i-- {
 			if c := workspace.RefCommit(common, "refs/heads/"+below[i]); c != "" {
-				return rewritable(below[i], c, i == len(below)-1), true
+				return rewritable(below[i], c), true
 			}
 		}
 		if trunk == "" || trunk == branch {
@@ -94,16 +90,16 @@ func Base(common, branch, projectBase string) (Target, bool) {
 		}
 		if trunk != projectBase {
 			if c := workspace.RefCommit(common, "refs/heads/"+trunk); c != "" {
-				return rewritable(trunk, c, len(below) == 0), true
+				return rewritable(trunk, c), true
 			}
 		}
 		projectBase = trunk
 	}
 	if c := workspace.RefCommit(common, "refs/remotes/"+Remote+"/"+projectBase); c != "" {
-		return Target{Name: Remote + "/" + projectBase, OID: c}, true
+		return Target{Name: Remote + "/" + projectBase, OID: c, Recorded: recorded}, true
 	}
 	if c := workspace.RefCommit(common, "refs/heads/"+projectBase); c != "" {
-		return Target{Name: projectBase, OID: c}, true
+		return Target{Name: projectBase, OID: c, Recorded: recorded}, true
 	}
 	return Target{}, false
 }
@@ -115,54 +111,87 @@ const Timeout = 10 * time.Second
 // and no commit to fall back on is in head's history either.
 var ErrRewritten = errors.New("diffstat: the branch under it was rewritten; no base in its history")
 
-// Count is commit head's changes against t (D237), as GitHub counts a PR:
-// base...head, since their merge base, with `git diff --numstat` in dir
-// with env, which must be a gitshadow's: the repository is the
-// containers' to write. A Rewritable t counts against the first of its
-// tip, Recorded and Remote that is in head's history (D238): what a PR
-// from head shows once restacked. Commit to commit only, never the
-// working tree, and no external diff or textconv runs. A binary file
-// counts as a file without lines.
+// Count is commit head's changes against t (D237, D238), as GitHub counts
+// a PR, base...head, with `git diff --numstat` in dir with env, which
+// must be a gitshadow's: the repository is the containers' to write. The
+// base is the first that holds of:
+//   - t's tip, when it is in head's history (the usual case);
+//   - Recorded, when it is in head's history and its fork point from t's
+//     tip (their merge base) is in Recorded's: the commit head was
+//     stacked on, after the commits the tip lost (a branch under head
+//     rebased, amended, or squash-merged and deleted) and not before ones
+//     it gained (a stale record after a plain git rebase);
+//   - a Rewritable t's Remote, when it is in head's history;
+//   - t's tip, since their merge base, when t is not Rewritable (the
+//     project's base: its new commits are new, not copies);
+//
+// else ErrRewritten. What a PR from head shows once restacked. Commit to
+// commit only, never the working tree, and no external diff or textconv
+// runs. A binary file counts as a file without lines.
 func Count(ctx context.Context, r sys.Runner, dir string, env []string, t Target, head string) (Stat, error) {
-	if !t.Rewritable {
-		s, err := diff(ctx, r, dir, env, t.OID, head)
-		s.Base = t.Name
+	count := func(base, name string, stacked bool) (Stat, error) {
+		s, err := diff(ctx, r, dir, env, base, head)
+		s.Base, s.Stacked = name, stacked
 		return s, err
 	}
-	for _, c := range []struct {
-		oid, name string
-		stacked   bool
-	}{{t.OID, t.Name, false}, {t.Recorded, t.Name, true}, {t.Remote, Remote + "/" + t.Name, false}} {
-		if c.oid == "" {
-			continue
-		}
-		in, err := ancestor(ctx, r, dir, env, c.oid, head)
-		if err != nil {
+	if !t.Rewritable && t.Recorded == "" {
+		return count(t.OID, t.Name, false)
+	}
+	fork, err := mergeBase(ctx, r, dir, env, t.OID, head)
+	if err != nil {
+		return Stat{}, err
+	}
+	if fork == t.OID {
+		return count(t.OID, t.Name, false)
+	}
+	if t.Recorded != "" && fork != "" {
+		if in, err := ancestor(ctx, r, dir, env, t.Recorded, head); err != nil {
 			return Stat{}, err
+		} else if in {
+			if after, err := ancestor(ctx, r, dir, env, fork, t.Recorded); err != nil {
+				return Stat{}, err
+			} else if after {
+				return count(t.Recorded, t.Name, t.Recorded != fork)
+			}
 		}
-		if in {
-			s, err := diff(ctx, r, dir, env, c.oid, head)
-			s.Base, s.Stacked = c.name, c.stacked
-			return s, err
+	}
+	if t.Rewritable && t.Remote != "" {
+		if in, err := ancestor(ctx, r, dir, env, t.Remote, head); err != nil {
+			return Stat{}, err
+		} else if in {
+			return count(t.Remote, Remote+"/"+t.Name, false)
 		}
+	}
+	if !t.Rewritable {
+		return count(t.OID, t.Name, false)
 	}
 	return Stat{}, ErrRewritten
 }
 
-// ancestor reports whether commit a is in commit b's history: their
-// merge base is a (`git merge-base`, which exits 1 when they have none).
-func ancestor(ctx context.Context, r sys.Runner, dir string, env []string, a, b string) (bool, error) {
+// mergeBase is commits a and b's best common ancestor, "" when they have
+// none (`git merge-base` exits 1).
+func mergeBase(ctx context.Context, r sys.Runner, dir string, env []string, a, b string) (string, error) {
 	if !isOID(a) || !isOID(b) {
-		return false, fmt.Errorf("diffstat: not commit names: %q, %q", a, b)
+		return "", fmt.Errorf("diffstat: not commit names: %q, %q", a, b)
 	}
 	res, err := r.Run(ctx, sys.Cmd{Name: "git", Args: []string{"merge-base", a, b}, Dir: dir, Env: env, Timeout: Timeout})
+	out := strings.TrimSpace(string(res.Stdout))
 	if err != nil {
-		if res.ExitCode == 1 && len(bytes.TrimSpace(res.Stdout)) == 0 {
-			return false, nil
+		if res.ExitCode == 1 && out == "" {
+			return "", nil
 		}
-		return false, fmt.Errorf("git merge-base: %w", err)
+		return "", fmt.Errorf("git merge-base: %w", err)
 	}
-	return string(bytes.TrimSpace(res.Stdout)) == a, nil
+	if !isOID(out) {
+		return "", fmt.Errorf("git merge-base: unexpected %q", out)
+	}
+	return out, nil
+}
+
+// ancestor reports whether commit a is in commit b's history.
+func ancestor(ctx context.Context, r sys.Runner, dir string, env []string, a, b string) (bool, error) {
+	m, err := mergeBase(ctx, r, dir, env, a, b)
+	return m == a, err
 }
 
 // diff is commit head's changes against commit base, base...head.

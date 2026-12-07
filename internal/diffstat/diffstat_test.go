@@ -119,20 +119,16 @@ func TestBase(t *testing.T) {
 }
 
 // TestBaseRecorded: the catalog's base for a branch is its Recorded
-// commit when it names a commit, and only against the branch right under
-// it (the recorded commit is that branch's tip then).
+// commit when it names a commit, whatever the branch counts against.
 func TestBaseRecorded(t *testing.T) {
 	_, common := repo(t)
 	oid := strings.Repeat("ab", 20)
 	write(t, filepath.Join(common, "gh-stack"), `{"stacks":[{"trunk":{"branch":"master"},"branches":[{"branch":"jb/a","base":"`+oid+`"},{"branch":"gone","base":"`+oid+`"},{"branch":"jb/b","base":"`+oid+`"},{"branch":"loner","base":"--output=x"}]}]}`)
-	if tg, _ := Base(common, "jb/a", "master"); tg.Recorded != "" {
-		t.Errorf("jb/a on origin/master: recorded %q", tg.Recorded)
+	if tg, _ := Base(common, "jb/a", "master"); tg.Name != "origin/master" || tg.Recorded != oid || tg.Rewritable {
+		t.Errorf("jb/a: %+v; want origin/master, recorded", tg)
 	}
-	if tg, _ := Base(common, "gone", "master"); tg.Name != "jb/a" || tg.Recorded != oid {
-		t.Errorf("gone: %+v; want jb/a, recorded", tg)
-	}
-	if tg, _ := Base(common, "jb/b", "master"); tg.Name != "jb/a" || tg.Recorded != "" {
-		t.Errorf("jb/b over a missing gone: %+v; want jb/a, nothing recorded (gone's tip, not jb/a's)", tg)
+	if tg, _ := Base(common, "jb/b", "master"); tg.Name != "jb/a" || tg.Recorded != oid || !tg.Rewritable {
+		t.Errorf("jb/b over a missing gone: %+v; want jb/a, recorded", tg)
 	}
 	if tg, _ := Base(common, "loner", "master"); tg.Recorded != "" {
 		t.Errorf("a base that is no commit name: %q", tg.Recorded)
@@ -179,6 +175,35 @@ func TestCountRewritten(t *testing.T) {
 	// Not rewritten: the tip, whatever was recorded.
 	if got, err := Count(ctx, sys.Exec{}, dir, env, Target{Name: "jb/a", OID: rev("jb/a"), Rewritable: true, Recorded: rev("master~1")}, rev("jb/a")+""); err != nil || got.Stacked || got.Files != 0 {
 		t.Errorf("head is jb/a itself: %+v %v", got, err)
+	}
+	// jb/a squash-merged into master and deleted here: jb/b counts against
+	// origin/master, from the commit it was stacked on, not since master's
+	// old tip (that would count jb/a's commits).
+	git(t, dir, "switch", "-q", "master")
+	git(t, dir, "merge", "-q", "--squash", "jb/a")
+	git(t, dir, "commit", "-q", "-m", "squash a")
+	git(t, dir, "update-ref", "refs/remotes/origin/master", "master")
+	om := Target{Name: "origin/master", OID: rev("master"), Recorded: oldA}
+	if got, err := count(om); err != nil || got != (Stat{Files: 1, Additions: 1, Base: "origin/master", Stacked: true}) {
+		t.Errorf("under a squash-merged branch: %+v %v", got, err)
+	}
+	om.Recorded = ""
+	if got, err := count(om); err != nil || got.Files != 2 || got.Stacked {
+		t.Errorf("nothing recorded: %+v %v; want since the merge base, as before", got, err)
+	}
+	// A plain git rebase onto newer master: the record is stale, before the
+	// fork point; since the merge base it is.
+	git(t, dir, "switch", "-q", "-c", "solo", "master~1")
+	write(t, filepath.Join(dir, "s.txt"), "s\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "s")
+	stale := rev("master~2")
+	git(t, dir, "switch", "-q", "master")
+	write(t, filepath.Join(dir, "n.txt"), "n\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "n")
+	if got, err := Count(ctx, sys.Exec{}, dir, env, Target{Name: "master", OID: rev("master"), Recorded: stale}, rev("solo")); err != nil || got != (Stat{Files: 1, Additions: 1, Base: "master"}) {
+		t.Errorf("stale record: %+v %v; want solo's own commit since the merge base", got, err)
 	}
 	git(t, dir, "switch", "-q", "jb/b")
 	git(t, dir, "rebase", "-q", "--onto", "jb/a", oldA)

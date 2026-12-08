@@ -137,7 +137,7 @@ a.pal-task{color:var(--text);text-decoration:none}
 .chip.yellow{color:var(--yellow);border-color:var(--yellow)}
 .chip.red{color:var(--red);border-color:var(--red)}
 .set-table td{white-space:normal}
-.set-table input:not([type=checkbox]),.add-row input,.secret-form input:not([type=checkbox]),.toml{padding:3px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
+.set-table input:not([type=checkbox]):not([type=radio]),.add-row input,.secret-form input:not([type=checkbox]):not([type=radio]),.toml{padding:3px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
 .set-table .env-value,.set-table .task-cmd{width:100%}
 .set-table .addr{overflow-wrap:anywhere}
 .set-table tr.staged td{background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
@@ -147,16 +147,26 @@ a.pal-task{color:var(--text);text-decoration:none}
 .add-row label.fresh{display:flex;gap:4px;align-items:center;white-space:nowrap}.add-row label.fresh input{flex:none}
 .secret-form{display:flex;gap:6px;align-items:center}
 .secrets-needed form[data-start-base]{margin-top:8px}
-.secret-form input:not([type=checkbox]){min-width:0;width:10em}
+.secret-form input:not([type=checkbox]):not([type=radio]){min-width:0;width:10em}
 .secret-form button{white-space:nowrap}
 .set-table tr.secret td.mono{overflow-wrap:anywhere}
 .set-table tr.env-new td.mono{overflow-wrap:anywhere}
 .set-table tr.secret td:first-child{white-space:nowrap}
-.add-secret form{display:block}
-.add-secret label{display:block;margin:6px 0}
-.add-secret label.check{display:inline-block;margin-right:12px}
-.add-secret fieldset{border:1px solid var(--border);border-radius:4px;margin:6px 0}
-.add-secret summary{cursor:pointer;color:var(--blue);margin-top:8px}
+.secret-form.secret-fields{display:block}
+.secret-fields>label{display:block;margin:8px 0}
+.secret-fields label.check{display:inline-block;margin:2px 14px 2px 0}
+.secret-fields fieldset{border:1px solid var(--border);border-radius:4px;margin:8px 0;padding:6px 10px}
+.secret-fields legend{padding:0 4px}
+form.secret-form.secret-fields input[name=name],form.secret-form.secret-fields input[name=env],form.secret-form.secret-fields input[type=password]{width:20em;max-width:100%}
+.add-secret{margin-top:10px}
+.add-secret summary{cursor:pointer;color:var(--blue)}
+.set-table td.deliv .mono{white-space:nowrap}
+.set-table td.act .btns{margin-top:0;align-items:center}
+.set-table tr.secret-edit td{background:var(--bg2)}
+.secret-rm{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.secret-kinds{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:8px 0 12px;font-size:.92em}
+.secret-kinds dt{font-weight:600}
+.secret-kinds dd{margin:0}
 .ln:disabled,.ln[aria-disabled=true]{opacity:.5;cursor:not-allowed}
 .set-file{margin:12px 0}
 .toml{display:block;width:100%;min-height:60vh;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;white-space:pre;tab-size:4}
@@ -430,7 +440,7 @@ body[data-pane=list] .grid>.pane,body[data-pane=detail] .grid>.left{display:none
 .grid>.pane{overflow-x:auto}
 .set-table th,.set-table td{padding-left:5px;padding-right:5px}
 .set-table .chip,.secret-form{white-space:normal;flex-wrap:wrap}
-.secret-form input:not([type=checkbox]){width:7em}
+.secret-form input:not([type=checkbox]):not([type=radio]){width:7em}
 .tb a,.tb button{white-space:nowrap}
 }
 

@@ -163,6 +163,8 @@ func New(c Config) *Server {
 	m.HandleFunc("POST /p/{prefix}/settings/preview", s.settingsPreview)
 	m.HandleFunc("POST /p/{prefix}/settings/apply", s.settingsApply)
 	m.HandleFunc("POST /p/{prefix}/settings/secret", s.settingsSecret)
+	m.HandleFunc("POST /p/{prefix}/settings/secret/edit", s.settingsSecretEdit)
+	m.HandleFunc("POST /p/{prefix}/settings/secret/rm", s.settingsSecretRm)
 	m.HandleFunc("POST /p/{prefix}/settings/file", s.settingsFile)
 	m.HandleFunc("POST /p/{prefix}/settings/template/export", s.templateExport)
 	m.HandleFunc("POST /p/{prefix}/settings/template/accept", s.templateAccept)

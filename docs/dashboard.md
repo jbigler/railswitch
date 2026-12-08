@@ -261,7 +261,9 @@ still wider than the window scrolls its pane.
     (`http://logs.localhost/show?name=<container>`) and, for a service
     with a unit of its own (a service agent too; not an on-demand agent
     or deps), `Restart` runs `railswitch restart <service>`, which
-    restarts it alone; a service agent's asks first, as its session ends
+    restarts it alone (reloading its unit first when it is older than the
+    rendered file, D241, so a settings or secret change since the last up
+    takes); a service agent's asks first, as its session ends
     with it; deps, a oneshot that logs to its unit's journal and so never
     to Dozzle, has `Logs` in every state, which starts a job running
     `railswitch logs deps`, shows the journal in Jobs (D186) and scrolls to it, when the job appears and when it ends (D211); while it runs, a small bar of its memory against its limit,
@@ -485,11 +487,21 @@ explanation is behind a disclosure.
   `task.terminal.add` when ticked (the task first: preview judges edits in
   order); the staged card names them. `?task=<name>` fills the add form's name and
   focuses its command: the palette's "new task" opens it.
-- **Secrets:** one row per declared secret: services, delivery (`file` or
-  `env <VAR>`), set (with its date) or not set; never the value. "Set
+- **Secrets:** above the list, what File and Env delivery mean (a file
+  at `/run/secrets/<name>`, kept out of the environment; or an env
+  variable, for an app that reads `ENV`). One row per declared secret:
+  services, delivery (`file` or `env <VAR>`), set (with its date) or not
+  set, `machine` for a machine secret; never the value. "Set
   value" opens one value field under the list for that secret; Save
-  runs `railswitch secret set <name>` as a job; "Add a secret"
-  (name, the services that receive it, an optional env variable, value)
+  runs `railswitch secret set <name>` as a job. "Edit" opens a form under
+  the row: the services that receive it (its own ticked, then the
+  project's others) and the delivery (File, or Env variable with its
+  name; a signing key is a file only); Save runs `railswitch secret edit
+  <name> --file|--env VAR --service <id>…`, which keeps the value.
+  Under it, "Remove secret" asks first, then runs `railswitch secret rm <name>`: the
+  declaration and the value go (D241); if the job fails, reload to see
+  what is left. "Add a secret"
+  (name, the services that receive it, File or Env variable, value)
   runs `railswitch secret add <name> --service <id>… [--env VAR]`. The
   value goes only to the job's stdin; the field clears as soon as you
   press the button. Secrets act at once; they are not staged. An add

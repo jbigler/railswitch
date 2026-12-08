@@ -41,7 +41,7 @@ func TestCompleteCommands(t *testing.T) {
 	if got, want := complete(t, "-"), []string{"--json", "-C", "-w"}; !slices.Equal(got, want) {
 		t.Errorf("global flags: %q; want %q", got, want)
 	}
-	if got, want := complete(t, "-C", "x", "--json", "secret", ""), []string{"add", "ls", "rm", "set"}; !slices.Equal(got, want) {
+	if got, want := complete(t, "-C", "x", "--json", "secret", ""), []string{"add", "clear", "edit", "ls", "rm", "set"}; !slices.Equal(got, want) {
 		t.Errorf("secret after global flags: %q; want %q", got, want)
 	}
 	if got, want := complete(t, "completion", ""), []string{"bash", "fish", "zsh"}; !slices.Equal(got, want) {

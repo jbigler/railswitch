@@ -267,7 +267,9 @@ func TestDashboardContract(t *testing.T) {
 }
 
 // actionNames maps a name the dashboard's tests use to the fixture's.
-var actionNames = map[string]string{"web": "rails", "token": "github_token"}
+// The actions run in order on one workspace: rm takes a secret no later
+// action needs.
+var actionNames = map[string]string{"web": "rails", "token": "github_token", "api_key": "twilio_auth_token", "old_key": "probe_key"}
 
 // actionState are the actions that end as a usage error for the state the
 // fixture lacks, not for their arguments.

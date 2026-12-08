@@ -6,6 +6,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/render"
+	"github.com/jbigler/railswitch/internal/unithash"
 )
 
 func containerOf(m *render.Model, slug, svc string) string {
@@ -39,7 +40,9 @@ func (l *L) Restart(ctx context.Context, slug string) error {
 // the stack keeps running. Only a running long-lived service, a service
 // agent included (D148: it has a unit; its session restarts with it): an
 // on-demand service or agent or a oneshot (deps) is refused, and so is a
-// unit that isn't active (up starts it).
+// unit that isn't active (up starts it). A unit older than its rendered
+// file (a settings apply, secret edit or secret rm since the last up) is
+// reloaded first, so the restart runs the new one (D241).
 func (l *L) RestartService(ctx context.Context, slug, svc string) error {
 	m, _, err := l.load(ctx, slug)
 	if err != nil {
@@ -62,6 +65,15 @@ func (l *L) RestartService(ctx context.Context, slug, svc string) error {
 	}
 	if st.Active != "active" && st.Active != "activating" {
 		return &UsageError{Msg: fmt.Sprintf("restart: %s is not running in %s (%s): railswitch up starts it", svc, slug, st.Active)}
+	}
+	stale, err := l.unitStale(st, containerOf(m, slug, svc), unithash.Key(m.Prefix))
+	if err != nil {
+		return err
+	}
+	if stale {
+		if err := l.systemd().DaemonReload(ctx); err != nil {
+			return err
+		}
 	}
 	return l.systemd().Restart(ctx, unit)
 }

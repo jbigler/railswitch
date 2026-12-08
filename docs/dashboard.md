@@ -1161,7 +1161,12 @@ An agent's terminal (from the Agent card or the menu) shows the Agent
 tab first and shows only there. There the worktree's agent terminal
 takes the Agent card's place and the window's height below the tabs,
 until it is closed; the card comes back then. Every worktree can have its
-own agent terminal open at once. The menu
+own agent terminal open at once. While the worktree's nvim runs and
+`[tools.nvim]` sets `config_repo`, the menu has **Update nvim config**
+after the terminals: it asks first (a restart drops unsaved buffers),
+then runs `railswitch nvim update --restart` as a job shown in Jobs, which
+pulls the shared config and restarts this worktree's nvim when the config
+changed (D245, `docs/nvim.md`). The menu
 ends with **Open window ↗**, the `terminal` action below: a window on the
 desktop, not in the page.
 

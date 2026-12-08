@@ -55,6 +55,9 @@ type row struct {
 	// DefaultAgent is the project's default agent (the overview's), which
 	// the Agent card marks; "": none.
 	DefaultAgent string
+	// NvimUpdate: the project sets nvim's config_repo (the overview's), so
+	// nvim's service row offers Update config (D245).
+	NvimUpdate bool
 }
 
 // Sorting.
@@ -772,6 +775,7 @@ type detailView struct {
 	AgentStopURL                      string       // POST agent=<name>: railswitch agent stop <name> (D176)
 	AgentSetupURL                     string       // POST agent=<name>: railswitch agent setup --again <name> (D188)
 	AgentUpdateURL                    string       // POST agent=<name>: railswitch agent update <name> (D138)
+	NvimUpdateURL                     string       // railswitch nvim update --restart (D245); "": no config_repo, or nvim isn't running
 	RunningAgent                      *agentTerm   // the agent running in this worktree (one at most, D62); nil: none
 	RemoveURL, TasksURL               string       // RemoveURL "" for the base worktree
 	DownURL                           string
@@ -879,6 +883,9 @@ func newDetail(prefix string, r row, repo string) detailView {
 				sv.RestartURL = path + "/restart/" + s.Service
 				if s.Role == "agent" { // its session goes with it
 					sv.Confirm = "Restart " + s.Service + "? Its session ends: what the agent is doing stops, and it starts fresh."
+				}
+				if s.Service == "nvim" && r.NvimUpdate { // pulls, then restarts it (D245)
+					v.NvimUpdateURL = path + "/nvim-update"
 				}
 			}
 		}

@@ -120,6 +120,50 @@ func TestActions(t *testing.T) {
 	}
 }
 
+// TestNvimUpdateAction (D245): Update config runs `nvim update
+// --restart` only for a project with a config_repo (nvim_update) and a
+// worktree whose nvim has a unit; otherwise it is 404 and runs nothing.
+func TestNvimUpdateAction(t *testing.T) {
+	nvim := `{"service":"nvim","role":"tool","state":"active/running","container":"ftest-b-nvim","restartable":true},`
+	ov := func(update bool, svc string) string {
+		o := strings.Replace(ftestOverview("jb/b", "up", "null"), `"services":[{"service":"web","role":"app","state":"active/running","container"`, `"services":[`+svc+`{"service":"web","role":"app","state":"active/running","container"`, 1)
+		if update {
+			o = strings.Replace(o, `{"prefix":"ftest",`, `{"prefix":"ftest","nvim_update":true,`, 1)
+		}
+		return o
+	}
+	want := []string{testExe, "-C", "/ws/ftest", "-w", "b", "nvim", "update", "--restart"}
+	for _, c := range []struct {
+		name   string
+		update bool
+		svc    string
+		code   int
+	}{
+		{"config_repo and nvim", true, nvim, 202},
+		{"no config_repo", false, nvim, 404},
+		{"no nvim", true, "", 404},
+		{"nvim on demand", true, strings.Replace(nvim, `"restartable":true`, `"restartable":false`, 1), 404},
+	} {
+		f := newFixture(t)
+		f.cli.set("--json -C /ws/ftest overview", ov(c.update, c.svc))
+		w := f.do(req("POST", "/p/ftest/b/nvim-update", form()))
+		if w.Code != c.code {
+			t.Errorf("%s: %d %q, want %d", c.name, w.Code, w.Body, c.code)
+			continue
+		}
+		if c.code != 202 {
+			time.Sleep(10 * time.Millisecond)
+			if got := f.run.Argvs(); len(got) != 0 {
+				t.Errorf("%s: ran %q", c.name, got)
+			}
+			continue
+		}
+		if got := f.run.wait(t, 1)[0]; !slices.Equal(got, want) {
+			t.Errorf("%s: argv %q, want %q", c.name, got, want)
+		}
+	}
+}
+
 // TestAcceptedJSON: a fetch gets the job id as JSON.
 func TestAcceptedJSON(t *testing.T) {
 	f := newFixture(t)

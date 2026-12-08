@@ -94,8 +94,16 @@ inside the container persists.
 
 Updates the config inside the worktree's nvim container (it is started if
 needed). It runs `git pull --ff-only`, or with `config_ref`,
-`git fetch origin <ref>` and `git checkout --detach FETCH_HEAD`. It refuses
-when:
+`git fetch origin <ref>` and `git checkout --detach FETCH_HEAD`.
+
+The running server keeps the config it loaded. `--restart` restarts the
+worktree's nvim when the update moved the config's commit (as
+`railswitch restart nvim` does; an unchanged config restarts nothing), so it
+loads the new one (D245). A restart drops unsaved buffers. The volume is
+shared: other worktrees' nvim keep the old config until they restart. The
+dashboard's **Update nvim config** (the worktree's Terminal menu) runs `nvim update --restart`.
+
+It refuses when:
 
 - `config_repo` is not set;
 - the config has local changes (it lists the paths);

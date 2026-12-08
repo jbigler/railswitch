@@ -168,8 +168,11 @@ func (l *L) nvimReady(ctx context.Context, ctr string) error {
 // inside worktree slug's nvim container (D54), starting it when needed:
 // `git pull --ff-only`, or with config_ref a fetch of that ref, checked
 // out detached. It refuses on local changes, and when the clone's origin
-// is not config_repo (the fix is nvim reset-config).
-func (l *L) NvimUpdate(ctx context.Context, slug string) error {
+// is not config_repo (the fix is nvim reset-config). With restart, a
+// config the update changed (HEAD moved) restarts the worktree's nvim
+// alone, as `restart nvim` does, so its server loads it (D245); other
+// worktrees' servers keep the old config until they restart.
+func (l *L) NvimUpdate(ctx context.Context, slug string, restart bool) error {
 	m, err := l.model(ctx)
 	if err != nil {
 		return err
@@ -210,6 +213,10 @@ func (l *L) NvimUpdate(ctx context.Context, slug string) error {
 	if origin = strings.TrimSpace(origin); origin != n.ConfigRepo {
 		return fmt.Errorf("nvim config is from %s, project.toml says %s: railswitch nvim reset-config", origin, n.ConfigRepo)
 	}
+	before, err := git("rev-parse", "HEAD")
+	if err != nil {
+		return err
+	}
 	steps := [][]string{{"pull", "--ff-only"}}
 	if n.ConfigRef != "" {
 		steps = [][]string{{"fetch", "origin", n.ConfigRef}, {"checkout", "--detach", "FETCH_HEAD"}}
@@ -221,6 +228,21 @@ func (l *L) NvimUpdate(ctx context.Context, slug string) error {
 		}
 		fmt.Fprint(l.Out, out)
 	}
+	if !restart {
+		return nil
+	}
+	after, err := git("rev-parse", "HEAD")
+	if err != nil {
+		return err
+	}
+	if before == after {
+		fmt.Fprintln(l.Out, "the nvim config is unchanged: nvim keeps running")
+		return nil
+	}
+	if err := l.RestartService(ctx, slug, nvimService); err != nil {
+		return err
+	}
+	fmt.Fprintf(l.Out, "restarted nvim in %s with the new config\n", slug)
 	return nil
 }
 

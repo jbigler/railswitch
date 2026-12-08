@@ -157,7 +157,7 @@ a.pal-task{color:var(--text);text-decoration:none}
 .secret-fields label.check{display:inline-block;margin:2px 14px 2px 0}
 .secret-fields fieldset{border:1px solid var(--border);border-radius:4px;margin:8px 0;padding:6px 10px}
 .secret-fields legend{padding:0 4px}
-.secret-form.secret-fields input[name=name],.secret-form.secret-fields input[name=env],.secret-form.secret-fields input[type=password]{width:20em;max-width:100%}
+form.secret-form.secret-fields input[name=name],form.secret-form.secret-fields input[name=env],form.secret-form.secret-fields input[type=password]{width:20em;max-width:100%}
 .add-secret{margin-top:10px}
 .add-secret summary{cursor:pointer;color:var(--blue)}
 .set-table td.deliv .mono{white-space:nowrap}

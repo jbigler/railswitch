@@ -139,7 +139,7 @@
 
 <section class="spanel" data-spanel="secrets">
 <h2>Secrets</h2>
-<p class="note">A value goes to podman on stdin and is never shown again. Secrets act at once; they are not staged. Running containers get a new value, or a new delivery, when they restart.</p>
+<p class="note">A value goes to podman on stdin and is never shown again. Secrets act at once; they are not staged. Running containers get a new value when they restart; a change of services or delivery, or a removed secret, reaches them at the worktree's next up (or its Restart).</p>
 <dl class="secret-kinds">
 <dt>File</dt><dd>Mounted read-only at <span class="mono">/run/secrets/&lt;name&gt;</span> in the services that receive it; the app reads the file. The value stays out of the environment, which every child process inherits and error reports and <span class="mono">env</span> dumps show. Prefer it.</dd>
 <dt>Env</dt><dd>The value is an environment variable in those services. Use it when the app reads <span class="mono">ENV["VAR"]</span> and you don't want to change that.</dd>
@@ -158,7 +158,7 @@
 <p class="note">The value stays as it is.</p>
 <div class="btns start"><button class="ln main">Save</button><button type="button" class="ln rm" data-secret-edit-cancel>Cancel</button></div>
 </form>
-<form method="post" action="{{$.SecretURL}}/rm" class="secret-rm" data-job="secret-rm" data-confirm="Remove the secret {{.Name}}? Its [secrets.{{.Name}}] table leaves project.toml and its value leaves podman{{if .Machine}}, unless another project declares this machine secret{{end}}. Services that used it lose it at their next restart."><input type="hidden" name="name" value="{{.Name}}"><button class="ln danger">Remove secret</button> <span class="muted">Its declaration and its value both go.</span></form></td></tr>
+<form method="post" action="{{$.SecretURL}}/rm" class="secret-rm" data-job="secret-rm" data-confirm="Remove the secret {{.Name}}? Its [secrets.{{.Name}}] table leaves project.toml and its value leaves podman{{if .Machine}}, unless another project declares this machine secret{{end}}. Running services keep it until the worktree's next up."><input type="hidden" name="name" value="{{.Name}}"><button class="ln danger">Remove secret</button> <span class="muted">Its declaration and its value both go.</span></form></td></tr>
 {{else}}<tr><td colspan="5" class="muted">No secrets declared.</td></tr>
 {{end}}</tbody>
 </table>

@@ -173,6 +173,28 @@ func TestSecretEdit(t *testing.T) {
 	sameFiles(t, snap, snapshot(t, ws))
 }
 
+// TestSecretEditAgentServices: an agent's service and a tool's take an
+// edit, as the dashboard's form sends them.
+func TestSecretEditAgentServices(t *testing.T) {
+	ws, _ := lockedWS(t)
+	path := filepath.Join(ws, "project.toml")
+	for _, args := range [][]string{
+		{"probe_key", "--env", "PROBE_KEY", "--service", "agent-probe"},
+		{"github_token", "--file", "--service", "nvim", "--service", "agent-probe"},
+	} {
+		code, out, errs := runStdin(t, fakeHost(), "", append([]string{"-C", ws, "secret", "edit"}, args...)...)
+		if code != 0 {
+			t.Fatalf("%q: exit %d\nstdout: %s\nstderr: %s", args, code, out, errs)
+		}
+	}
+	data := readFile(t, path)
+	for _, want := range []string{"[secrets.probe_key]\nservices = [\"agent-probe\"]\nenv = \"PROBE_KEY\"\n", "[secrets.github_token]\nservices = [\"nvim\", \"agent-probe\"]\n"} {
+		if !strings.Contains(data, want) {
+			t.Errorf("project.toml lacks %q:\n%s", want, data)
+		}
+	}
+}
+
 func TestSecretClearUnset(t *testing.T) {
 	ws, _ := lockedWS(t)
 	f := fakeHost()

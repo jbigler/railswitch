@@ -43,7 +43,7 @@ exact original bytes at the end.
 
 - Version pins (`[versions]`) have no edit op: they are changed in the raw
   editor, without a data-impact label.
-- `secret rm` keeps the `[secrets.<name>]` declaration (by design); the
+- `secret rm` keeps the `[secrets.<name>]` declaration (by design; D241 later made `rm` remove it, the old behaviour is `secret clear`, and the page got Edit and Remove); the
   page has no remove button for a secret.
 - A worktree named `settings` is shadowed by the settings page.
 - `--git-signing` secrets are added on the CLI only.

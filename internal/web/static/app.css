@@ -598,16 +598,17 @@ details.more summary{cursor:pointer;color:var(--blue);font-weight:700}
 .fw-acts,.fw-why{grid-column:3;grid-row:1/3}
 .fw-acts{display:flex;gap:4px;align-items:center;justify-content:flex-end}
 .fw-acts .ln{margin:0;white-space:nowrap}
-.fw-why{color:var(--muted);font-size:13px;font-style:italic;text-align:right}
+.fw-why{color:var(--muted);font-size:13px;font-style:italic;text-align:right;max-width:18rem}
 .fw-next{color:var(--muted);font-size:12px;margin-right:4px}
 /* A medium pane stacks a row's buttons at one width; a narrow one puts them under the host. */
 @container spanel (max-width:40rem){
 .fw-acts{flex-direction:column;align-items:stretch;width:max-content;justify-self:end;gap:6px}
 .fw-acts .fw-live .ln{width:100%}
 .fw-acts .fw-next{order:2;text-align:center;margin:0;font-size:11px}
+.fw-why{max-width:10rem}
 }
-@container spanel (max-width:30rem){
-.fw-acts,.fw-why{grid-column:2;grid-row:auto;justify-self:start;text-align:left;margin-top:6px}
+@container spanel (max-width:26rem){
+.fw-acts,.fw-why{grid-column:2;grid-row:auto;justify-self:start;text-align:left;margin-top:6px;max-width:none}
 }
 /* A task's checkboxes name themselves only when its row stacks. */
 .set-table.tasks td.t-opt label span{display:none}

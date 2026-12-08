@@ -138,7 +138,7 @@ width of its own pane, not the window, since the side pane takes 340 px
 even on a wide window (D242). Action buttons wrap instead of pushing a
 table past the pane. A blocked firewall row's two buttons stack, at
 one width, when the tab is narrower than 40rem, and go under the host
-when it is narrower than 30rem. A tab narrower than 40rem stacks each task row too (its name
+when it is narrower than 26rem. A tab narrower than 40rem stacks each task row too (its name
 and button, its command, then where it comes from and its two
 checkboxes, now labelled), and lets an add row wrap.
 

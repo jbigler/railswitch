@@ -23,17 +23,23 @@ func TestSettingsFirewall(t *testing.T) {
 	 {"name":"ftest-main-odd","firewall":"none","profiles":[],"mode":"","rejected":[]}]}`)
 	body = f.do(req("GET", "/p/ftest/settings/blocked", nil)).Body.String()
 	// The project's own name is no host to allow, and the most refused name comes first.
-	if own, proxy := strings.Index(body, "s3.b.ftest.localhost"), strings.Index(body, `class="mono addr">proxy.example.com`); own < 0 || proxy < own || strings.Contains(body, `data-host="s3.b.ftest.localhost"`) {
+	if own, proxy := strings.Index(body, "s3.b.ftest.localhost"), strings.Index(body, `class="fw-host mono">proxy.example.com`); own < 0 || proxy < own || strings.Contains(body, `data-host="s3.b.ftest.localhost"`) {
 		t.Errorf("own name at %d, proxy at %d, or the own name can be allowed:\n%s", own, proxy, body)
 	}
-	contains(t, "blocked", body, `data-fw-allow data-prof="app" data-host="pay.example.com"`, "this project's own service: nothing to allow", ">Allow</button>", "Blocked, or would be under enforce <span class=\"need\">· 3</span>", "goes to the app list", "no host name: add the host by hand",
+	contains(t, "blocked", body, `data-fw-allow data-prof="app" data-host="pay.example.com"`, "this project's own service: nothing to allow", ">Allow permanently</button>", "Blocked, or would be under enforce <span class=\"need\">· 3</span>", "goes to the app list", "no host name: add the host by hand",
 		"a data container: nothing to allow", `<span class="mono">ftest-main-odd</span> has no firewall`,
 		// D184: under enforce, a worktree service's container can allow it now.
 		`action="/p/ftest/b/fw-allow/web" data-post><input type="hidden" name="host" value="api.example.com">`,
+		// D243: a log-mode container has no live allow, so its list entry waits for the next start.
+		`<span class="fw-next">from its next start</span><button type="button" class="ln" data-fw-allow data-prof="app" data-host="pay.example.com"`,
+		`<span class="fw-meta">connection to 1.2.3.4 tcp/443</span>`,
 		// D195: a name the DNS filter refused, with the same buttons.
-		`<td class="muted">DNS</td><td class="muted num">3 tries</td>`, "<li>ftest-b-web: 192.168.1.20 tcp/443 (search.home.example.com)</li>", `data-fw-allow data-prof="app" data-host="proxy.example.com"`,
-		`<input type="hidden" name="host" value="proxy.example.com"><input type="hidden" name="for" value="restart"><button class="ln quiet" title="Allow it in this running container now, until it restarts">Allow until restart</button>`,
-		`<button class="ln quiet" title="Allow it in this running container now, until the time runs out">Allow for</button><select name="for" aria-label="How long"><option value="10m">`)
+		`<span class="fw-meta">DNS lookup refused · 3 tries</span>`, "<li>ftest-b-web: 192.168.1.20 tcp/443 (search.home.example.com)</li>", `data-fw-allow data-prof="app" data-host="proxy.example.com"`,
+		`<input type="hidden" name="host" value="proxy.example.com"><input type="hidden" name="for" value="restart"><button class="ln quiet" title="Open it now in this running container only. Nothing is saved; it ends when the container restarts.">Allow until restart</button>`)
+	// D243: no timed choices; every live allow lasts until the container restarts.
+	if strings.Contains(body, "Allow for") || strings.Contains(body, `value="10m"`) {
+		t.Errorf("a timed live allow is offered:\n%s", body)
+	}
 	// Not in log mode (nothing is blocked), not in a container with no service.
 	if n := strings.Count(body, "fw-allow/"); n != 2 {
 		t.Errorf("%d live allow forms, want 2 (ftest-b-web's two):\n%s", n, body)

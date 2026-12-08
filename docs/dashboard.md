@@ -136,9 +136,9 @@ their two panes; a settings table
 still wider than the window scrolls its pane. A Settings tab fits the
 width of its own pane, not the window, since the side pane takes 340 px
 even on a wide window (D242). Action buttons wrap instead of pushing a
-table past the pane. A tab narrower than 62rem shows each blocked
-firewall row stacked: the host and its tries, the reason, then the
-buttons. A tab narrower than 40rem stacks each task row too (its name
+table past the pane. A blocked firewall row's two buttons stack, at
+one width, when the tab is narrower than 40rem, and go under the host
+when it is narrower than 30rem. A tab narrower than 40rem stacks each task row too (its name
 and button, its command, then where it comes from and its two
 checkboxes, now labelled), and lets an add row wrap.
 
@@ -432,18 +432,23 @@ explanation is behind a disclosure.
   blocked under enforce" or "Blocked, or would be under enforce" by the
   containers' modes, and has one group per container (its name, its
   mode, the list its hosts go to), the most refused name first. A row
-  is a rejected address with its host, or a name the container's DNS
-  filter refused (D195: "DNS" and "<n> tries"). **Allow** stages
-  `firewall.allow.add` (lasting, from each container's next start) when
-  the row has a host and the container has a list; ticking rows and
-  pressing **Allow selected** stages them together. A container under
-  enforce that runs a worktree's service also gets a live allow (D184):
-  **Allow for** with 10 minutes, 1 hour or until it restarts, or, for a
-  refused name, only **Allow until restart**, since a timed allow opens
-  addresses and the DNS filter would still refuse the name.
-  `POST /p/<prefix>/<slug>/fw-allow/<service>` (`host`, `for`: `10m`,
-  `1h` or `restart`) runs `railswitch fw allow [--for <d>] <service>
-  <host>` as a job, in that running container now. One of the project's
+  shows the host (or the address, when it has no host) and, under it,
+  what was blocked: "DNS lookup refused · <n> tries" for a name the
+  container's DNS filter refused (D195), "connection to <address>
+  <proto>/<port>" for a rejected address. A row with a host, in a
+  container with a list, has two buttons (D243). **Allow until
+  restart** opens it now in that running container only:
+  `POST /p/<prefix>/<slug>/fw-allow/<service>` (`host`, `for=restart`)
+  runs `railswitch fw allow <service> <host>` as a job. Only a
+  container under enforce that runs a worktree's service has it.
+  **Allow permanently** stages `firewall.allow.add` (every container on
+  that list gets it from its next start) and, where the row has the
+  live allow, runs it too, so the host works now without a restart.
+  Where it has none, the button says "from its next start". Ticking
+  rows and pressing **Allow selected** does the same for each. The
+  dashboard offers no timed allow: a refused name can't be timed (the
+  DNS filter would still refuse it), and `railswitch fw allow --for`
+  keeps it for addresses. The route still takes `for=10m` and `1h`. One of the project's
   own names (`*.<prefix>.localhost`) is marked "this project's own
   service" and has no button. A data container has nothing to allow; a
   container with no hook is named.

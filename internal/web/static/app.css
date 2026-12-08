@@ -580,33 +580,34 @@ details.more summary{cursor:pointer;color:var(--blue);font-weight:700}
 .fw-hd h3{margin:0}
 .fw-hd .muted{flex:1;min-width:12rem;font-size:13px}
 .fw-hd .ln{margin:0}
-.fw-rows{table-layout:fixed;margin-top:8px}
-.fw-rows .c-pick{width:34px}
-.fw-rows .c-why{width:16rem}
-.fw-rows .c-n{width:6rem}
-.fw-rows .c-act{width:23rem}
-.fw-rows tr.fw-group th{text-align:left;font-weight:400;padding:8px;background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
-.fw-rows tr.fw-group .mono{font-size:13px;font-weight:700;color:var(--text)}
-.fw-rows tbody tr:nth-child(odd):not(.fw-group) td{background:color-mix(in srgb,var(--bg2) 60%,var(--bg))}
-.fw-rows td.addr{overflow-wrap:anywhere}
-.fw-rows tr.fw-group .mono{overflow-wrap:anywhere}
-.fw-live{flex-wrap:wrap}
 /* Settings tabs size to their pane, not the window: the side pane takes
    340px, so a wide window can still give a tab little room (#306). */
 .spanel{container:spanel/inline-size}
-/* Below the width the fixed columns need, each blocked row stacks: the
-   host and its tries, the reason under it, then the buttons. */
-@container spanel (max-width:62rem){
-.fw-rows,.fw-rows tbody,.fw-rows tr.fw-group,.fw-rows tr.fw-group th{display:block}
-.fw-rows colgroup{display:none}
-.fw-rows tr:not(.fw-group){display:grid;grid-template-columns:34px minmax(0,1fr) auto;grid-template-areas:"pick host n" ". why why" ". act act";align-items:center;border-bottom:1px solid var(--sel)}
-.fw-rows tbody tr:nth-child(odd):not(.fw-group){background:color-mix(in srgb,var(--bg2) 60%,var(--bg))}
-.fw-rows tbody tr:not(.fw-group) td{background:none;border-bottom:0}
-.fw-rows td.pick{grid-area:pick}
-.fw-rows td.addr{grid-area:host}
-.fw-rows td:nth-child(3){grid-area:why;padding-top:0;padding-bottom:0}
-.fw-rows td.num{grid-area:n}
-.fw-rows td.act{grid-area:act;text-align:left}
+/* The blocked list (D243): a group per container, then a row per host: the
+   host, a muted line under it saying what was blocked, the buttons right. */
+.fw-grp-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin-top:14px;padding:8px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:6px 6px 0 0}
+.fw-grp-hd .mono{font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.fw-grp-hd .muted{font-size:13px}
+.fw-list{list-style:none;margin:0;padding:0;border:1px solid var(--border);border-top:0;border-radius:0 0 6px 6px}
+.fw-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px}
+.fw-row+.fw-row{border-top:1px solid var(--sel)}
+.fw-row .pick{grid-row:1;align-self:end;display:flex}
+.fw-row .pick input{margin:0 0 2px}
+.fw-host{grid-column:2;align-self:end;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.fw-meta{grid-column:2;align-self:start;color:var(--muted);font-size:13px}
+.fw-acts,.fw-why{grid-column:3;grid-row:1/3}
+.fw-acts{display:flex;gap:4px;align-items:center;justify-content:flex-end}
+.fw-acts .ln{margin:0;white-space:nowrap}
+.fw-why{color:var(--muted);font-size:13px;font-style:italic;text-align:right}
+.fw-next{color:var(--muted);font-size:12px;margin-right:4px}
+/* A medium pane stacks a row's buttons at one width; a narrow one puts them under the host. */
+@container spanel (max-width:40rem){
+.fw-acts{flex-direction:column;align-items:stretch;width:max-content;justify-self:end;gap:6px}
+.fw-acts .fw-live .ln{width:100%}
+.fw-acts .fw-next{order:2;text-align:center;margin:0;font-size:11px}
+}
+@container spanel (max-width:30rem){
+.fw-acts,.fw-why{grid-column:2;grid-row:auto;justify-self:start;text-align:left;margin-top:6px}
 }
 /* A task's checkboxes name themselves only when its row stacks. */
 .set-table.tasks td.t-opt label span{display:none}
@@ -637,9 +638,8 @@ details.more summary{cursor:pointer;color:var(--blue);font-weight:700}
 .secret-set input[type=password]{flex:1;width:auto}
 .add-secret summary.ln{display:inline-block;list-style:none;color:var(--blue);margin-top:8px}
 @media (max-width:800px){.cmd-row{grid-template-columns:minmax(0,1fr)}}
-.fw-live select{padding:3px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
 /* Every table in a Settings tab stripes its rows; :where keeps a staged or removed row's own colour on top. */
-.spanel :where(.set-table:not(.fw-rows) tbody tr:nth-child(even)) td{background:color-mix(in srgb,var(--bg2) 60%,var(--bg))}
+.spanel :where(.set-table tbody tr:nth-child(even)) td{background:color-mix(in srgb,var(--bg2) 60%,var(--bg))}
 
 /* The Whiteboard tab (D218): outside the detail the event stream redraws, filled when the tab shows. */
 #board{display:none;margin:16px 20px} /* the margin .wt .terms has */

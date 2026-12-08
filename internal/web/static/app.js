@@ -1021,6 +1021,15 @@ document.addEventListener("click", (e) => {
   if (stab) showStab(stab.dataset.stab);
 });
 
+// allowPermanently stages host into prof's allow list and, where the row's
+// container can take a live allow, opens it there now too (D243), so it
+// works before any restart: the list reaches containers at their next start.
+function allowPermanently(row, prof, host) {
+  stage({ op: "firewall.allow.add", key: prof, value: host }, false);
+  const live = row && $("form.fw-live", row);
+  if (live) live.requestSubmit();
+}
+
 // loadBlocked swaps in the Firewall card's "Would be blocked", which the
 // server reads after the page: it inspects every container.
 async function loadBlocked() {
@@ -1317,7 +1326,7 @@ if (view.startsWith("settings")) {
       return;
     }
     if (t.closest("[data-fw-allow-selected]")) {
-      for (const box of $$(".fw-pick:checked")) stage({ op: "firewall.allow.add", key: box.dataset.prof, value: box.dataset.host }, false);
+      for (const box of $$(".fw-pick:checked")) allowPermanently(box.closest(".fw-row"), box.dataset.prof, box.dataset.host);
       return;
     }
     const undo = t.closest("[data-undo]");
@@ -1340,7 +1349,7 @@ if (view.startsWith("settings")) {
       return stage({ op: "firewall.allow.remove", key: row.dataset.prof, value: row.dataset.host }, false);
     }
     const fwAllow = t.closest("[data-fw-allow]");
-    if (fwAllow) return stage({ op: "firewall.allow.add", key: fwAllow.dataset.prof, value: fwAllow.dataset.host }, false);
+    if (fwAllow) return allowPermanently(fwAllow.closest(".fw-row"), fwAllow.dataset.prof, fwAllow.dataset.host);
     // Hiding or removing a task takes it out of fresh_tasks and
     // terminal_tasks too: a name there with no task is a render error.
     const unfresh = (row) => {

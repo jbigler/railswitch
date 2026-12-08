@@ -261,7 +261,9 @@ still wider than the window scrolls its pane.
     (`http://logs.localhost/show?name=<container>`) and, for a service
     with a unit of its own (a service agent too; not an on-demand agent
     or deps), `Restart` runs `railswitch restart <service>`, which
-    restarts it alone; a service agent's asks first, as its session ends
+    restarts it alone (reloading its unit first when it is older than the
+    rendered file, D241, so a settings or secret change since the last up
+    takes); a service agent's asks first, as its session ends
     with it; deps, a oneshot that logs to its unit's journal and so never
     to Dozzle, has `Logs` in every state, which starts a job running
     `railswitch logs deps`, shows the journal in Jobs (D186) and scrolls to it, when the job appears and when it ends (D211); while it runs, a small bar of its memory against its limit,

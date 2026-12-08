@@ -256,12 +256,8 @@ func (l *L) up(ctx context.Context, slug string, route, agent bool) error {
 		// systemd never flags a changed Quadlet file (NeedDaemonReload
 		// stays no): the loaded service's own hash, against the file's.
 		if ctr := strings.TrimSuffix(u, ".service"); !reload && slices.Contains(names.Containers, ctr) {
-			if loaded := unithash.FromExec(st.ExecStart, key); loaded != "" {
-				want, err := l.renderedHash(ctr+".container", key)
-				if err != nil {
-					return err
-				}
-				reload = loaded != want
+			if reload, err = l.unitStale(st, ctr, key); err != nil {
+				return err
 			}
 		}
 		if st.Active != "active" {
@@ -593,6 +589,26 @@ func (l *L) staleContainer(ctx context.Context, ctr, unitFile, key string) (bool
 }
 
 // renderedHash is the key label stamped in the rendered unitFile.
+// unitStale reports whether systemd's loaded unit of container ctr is
+// older than its rendered Quadlet file, so a start or restart needs a
+// daemon-reload first: not loaded, flagged, or its ExecStart's unit hash
+// (key) differs from the file's. systemd never flags a changed Quadlet
+// file (NeedDaemonReload stays no), so the hash is the test.
+func (l *L) unitStale(st podman.UnitState, ctr, key string) (bool, error) {
+	if st.Load != "loaded" || st.NeedReload {
+		return true, nil
+	}
+	loaded := unithash.FromExec(st.ExecStart, key)
+	if loaded == "" {
+		return false, nil
+	}
+	want, err := l.renderedHash(ctr+".container", key)
+	if err != nil {
+		return false, err
+	}
+	return loaded != want, nil
+}
+
 func (l *L) renderedHash(unitFile, key string) (string, error) {
 	data, err := os.ReadFile(filepath.Join(l.WS.Dirs.Quadlet, unitFile))
 	if err != nil {

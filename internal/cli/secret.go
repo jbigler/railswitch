@@ -693,9 +693,9 @@ func secretEdit(ctx context.Context, e *env, args []string) int {
 }
 
 // stale names the running containers whose units a secret edit changed:
-// they keep the old setup until up restarts them.
+// they keep the old setup until a restart, which reloads the unit first.
 func stale(e *env, running []string) {
 	if len(running) > 0 {
-		fmt.Fprintf(e.stdout, "running containers keep the old setup until railswitch up restarts them: %s\n", strings.Join(running, ", "))
+		fmt.Fprintf(e.stdout, "running containers keep the old setup until restarted (railswitch restart <service>, or railswitch up): %s\n", strings.Join(running, ", "))
 	}
 }

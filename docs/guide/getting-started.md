@@ -194,7 +194,8 @@ railswitch secret rm rails_master_key                    # removes the declarati
 ```
 
 `edit` keeps the value. After an `edit` or an `rm`, running containers
-keep the old setup until `railswitch up` restarts them.
+keep the old setup until they restart (`railswitch restart <service>`,
+the dashboard's Restart, or `railswitch up`).
 
 Values live in podman's secret store, never in a file railswitch writes,
 an environment file or a command line. The dashboard's Settings page sets

@@ -133,7 +133,14 @@ that worktree's detail, with `← worktrees` above it back to the list (the
 browser's back button works too). Clicking a worktree opens its detail;
 ↑↓ moves the selection without leaving the list. The other pages stack
 their two panes; a settings table
-still wider than the window scrolls its pane.
+still wider than the window scrolls its pane. A Settings tab fits the
+width of its own pane, not the window, since the side pane takes 340 px
+even on a wide window (D242). Action buttons wrap instead of pushing a
+table past the pane. A tab narrower than 62rem shows each blocked
+firewall row stacked: the host and its tries, the reason, then the
+buttons. A tab narrower than 40rem stacks each task row too (its name
+and button, its command, then where it comes from and its two
+checkboxes, now labelled), and lets an add row wrap.
 
 - **Header** (D170): it stays at the top of the window as the page
   scrolls (D205). "RailSwitch", then the labelled **project** group:

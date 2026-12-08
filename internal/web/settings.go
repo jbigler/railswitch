@@ -192,7 +192,15 @@ type linkRowView struct {
 
 type secretView struct {
 	Name, Services, Delivery, When string
-	Set                            bool
+	Env                            string // the env variable; "" for a file
+	Set, Machine, Signing          bool
+	Choices                        []secretChoice // the edit form's services
+}
+
+// secretChoice is one service in a secret's edit form.
+type secretChoice struct {
+	Name    string
+	Checked bool
 }
 
 // stagedView is the staged-changes panel.
@@ -419,13 +427,6 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		v.SecretsError = err.Error()
 	}
-	for _, sec := range secrets {
-		sv := secretView{Name: sec.Name, Services: strings.Join(sec.Services, ", "), Delivery: sec.Delivery, Set: sec.Set}
-		if sec.Created != nil {
-			sv.When, _, _ = strings.Cut(*sec.Created, "T")
-		}
-		v.Secrets = append(v.Secrets, sv)
-	}
 	if ov, err := s.overviewOf(r.Context(), p.Prefix, p.Workspace); err == nil {
 		for _, wt := range ov.Worktrees {
 			for _, svc := range wt.Services {
@@ -434,6 +435,28 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+	}
+	for _, sec := range secrets {
+		sv := secretView{Name: sec.Name, Services: strings.Join(sec.Services, ", "), Delivery: sec.Delivery, Set: sec.Set,
+			Machine: sec.Scope == "machine", Signing: sec.Signing}
+		if env, ok := strings.CutPrefix(sec.Delivery, "env "); ok {
+			sv.Env = env
+		}
+		if sec.Created != nil {
+			sv.When, _, _ = strings.Cut(*sec.Created, "T")
+		}
+		// Its own services first and ticked: the page's list, read from
+		// the overview, can lack one (an on-demand agent), and the edit
+		// replaces the list.
+		for _, svc := range sec.Services {
+			sv.Choices = append(sv.Choices, secretChoice{Name: svc, Checked: true})
+		}
+		for _, svc := range v.Services {
+			if !slices.Contains(sec.Services, svc) {
+				sv.Choices = append(sv.Choices, secretChoice{Name: svc})
+			}
+		}
+		v.Secrets = append(v.Secrets, sv)
 	}
 	s.html(w, http.StatusOK, "settings", v)
 }
@@ -516,7 +539,8 @@ func (s *Server) settingsApply(w http.ResponseWriter, r *http.Request) {
 }
 
 // settingsSecret runs `secret set <name>`, or with add `secret add <name>
-// --service <id>… [--env VAR]`, with the value on stdin.
+// --service <id>… [--env VAR]`, with the value on stdin. The add form's
+// delivery "file" leaves env out; "env" needs one.
 func (s *Server) settingsSecret(w http.ResponseWriter, r *http.Request) {
 	p, _, ok := s.lookup(w, r)
 	if !ok {
@@ -550,15 +574,76 @@ func (s *Server) settingsSecret(w http.ResponseWriter, r *http.Request) {
 			}
 			argv = append(argv, "--service", svc)
 		}
-		if env := r.PostFormValue("env"); env != "" {
+		// delivery "file" ignores env; without delivery, env decides.
+		if env := r.PostFormValue("env"); env != "" && r.PostFormValue("delivery") != "file" {
 			if badName(env) {
 				http.Error(w, "bad env variable name", http.StatusUnprocessableEntity)
 				return
 			}
 			argv = append(argv, "--env", env)
+		} else if r.PostFormValue("delivery") == "env" {
+			http.Error(w, "name the env variable", http.StatusUnprocessableEntity)
+			return
 		}
 	}
 	s.start(w, r, jobs.Spec{Project: p.Prefix, Label: label, Dir: p.Workspace, Argv: argv}, []byte(value), settingsURL(p.Prefix))
+}
+
+// settingsSecretEdit runs `secret edit <name> --file|--env VAR --service
+// <id>…`: the delivery and the services, never the value (D241).
+func (s *Server) settingsSecretEdit(w http.ResponseWriter, r *http.Request) {
+	p, _, ok := s.lookup(w, r)
+	if !ok {
+		return
+	}
+	name := r.PostFormValue("name")
+	if badName(name) {
+		http.Error(w, "bad secret name", http.StatusUnprocessableEntity)
+		return
+	}
+	argv := []string{s.c.Exe, "-C", p.Workspace, "secret", "edit", name}
+	switch r.PostFormValue("delivery") {
+	case "file":
+		argv = append(argv, "--file")
+	case "env":
+		env := r.PostFormValue("env")
+		if badName(env) {
+			http.Error(w, "name the env variable", http.StatusUnprocessableEntity)
+			return
+		}
+		argv = append(argv, "--env", env)
+	default:
+		http.Error(w, "pick file or env", http.StatusUnprocessableEntity)
+		return
+	}
+	services := r.PostForm["services"]
+	if len(services) == 0 {
+		http.Error(w, "pick at least one service", http.StatusUnprocessableEntity)
+		return
+	}
+	for _, svc := range services {
+		if badName(svc) {
+			http.Error(w, "bad service name", http.StatusUnprocessableEntity)
+			return
+		}
+		argv = append(argv, "--service", svc)
+	}
+	s.start(w, r, jobs.Spec{Project: p.Prefix, Label: "secret edit " + name, Dir: p.Workspace, Argv: argv}, nil, settingsURL(p.Prefix))
+}
+
+// settingsSecretRm runs `secret rm <name>`: the declaration and the value.
+func (s *Server) settingsSecretRm(w http.ResponseWriter, r *http.Request) {
+	p, _, ok := s.lookup(w, r)
+	if !ok {
+		return
+	}
+	name := r.PostFormValue("name")
+	if badName(name) {
+		http.Error(w, "bad secret name", http.StatusUnprocessableEntity)
+		return
+	}
+	argv := []string{s.c.Exe, "-C", p.Workspace, "secret", "rm", name}
+	s.start(w, r, jobs.Spec{Project: p.Prefix, Label: "secret rm " + name, Dir: p.Workspace, Argv: argv}, nil, settingsURL(p.Prefix))
 }
 
 type settingsFileView struct {

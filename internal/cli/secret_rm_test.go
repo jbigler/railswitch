@@ -145,6 +145,14 @@ func TestSecretEdit(t *testing.T) {
 		t.Fatalf("stdout: %s", out)
 	}
 
+	// What already holds rewrites nothing, comments and layout included.
+	editProject(t, ws, "services = [\"rails\", \"deps\"]\n", "services = [  # who\n  \"rails\",\n  \"deps\",\n]\n")
+	kept := readFile(t, path)
+	code, out, errs = runStdin(t, fakeHost(), "", "-C", ws, "secret", "edit", "twilio_auth_token", "--env", "TWILIO_TOKEN", "--service", "rails", "--service", "deps")
+	if code != 0 || !strings.Contains(out, "nothing changed") || readFile(t, path) != kept {
+		t.Fatalf("unchanged: exit %d\nstdout: %s\nstderr: %s\n%s", code, out, errs, readFile(t, path))
+	}
+
 	// Refusals change nothing.
 	snap := snapshot(t, ws)
 	for _, c := range []struct {

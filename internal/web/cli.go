@@ -312,7 +312,9 @@ type secretRow struct {
 	Set      bool     `json:"set"`
 	Created  *string  `json:"created"`
 	Services []string `json:"services"`
-	Up       bool     `json:"up"` // up refuses to start while it is unset
+	Up       bool     `json:"up"`          // up refuses to start while it is unset
+	Scope    string   `json:"scope"`       // "project" or "machine"
+	Signing  bool     `json:"git_signing"` // a signing key: file delivery only
 }
 
 // detectDoc is `project detect`: the pack and options a repository

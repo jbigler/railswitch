@@ -636,16 +636,20 @@ func secretEdit(ctx context.Context, e *env, args []string) int {
 			return e.usageErr("secret edit: no service %s (services: %s)", id, strings.Join(ids, ", "))
 		}
 	}
+	// Only what differs is edited, so a form that sends every field
+	// rewrites no line it leaves as it was.
 	var env *string
 	next := sec
 	switch {
-	case *file:
+	case *file && sec.Env != "":
 		env, next.Env = new(string), ""
-	case *envVar != "":
+	case *envVar != "" && *envVar != sec.Env:
 		env, next.Env = envVar, *envVar
 	}
-	if len(services) > 0 {
+	if len(services) > 0 && !slices.Equal(services, sec.Services) {
 		next.Services = services
+	} else {
+		services = nil
 	}
 	p := podman.Podman{R: e.run}
 	// Receivers before and after: both run the old units until up.

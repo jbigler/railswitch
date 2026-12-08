@@ -1271,6 +1271,16 @@ if (view === "") {
   });
 }
 
+// A secret form's env variable is used, and needed, only with the env
+// delivery.
+function secretDelivery(f) {
+  const env = f.elements.env;
+  if (!env || !f.elements.delivery) return;
+  const on = f.elements.delivery.value === "env";
+  env.disabled = !on;
+  env.required = on;
+}
+
 // Add buttons wait for their required fields.
 function addReady(f) {
   $("button", f).disabled = $$("input[required]", f).some((i) => !i.value.trim());
@@ -1291,6 +1301,19 @@ if (view.startsWith("settings")) {
       const f = $("form.secret-set");
       f.reset();
       f.hidden = true;
+      return;
+    }
+    const secretEdit = t.closest("[data-secret-edit]");
+    if (secretEdit) {
+      const row = $$("tr[data-secret-edit-row]").find((r) => r.dataset.secretEditRow === secretEdit.dataset.secretEdit);
+      if (row) row.hidden = !row.hidden;
+      return;
+    }
+    if (t.closest("[data-secret-edit-cancel]")) {
+      const f = t.closest("form");
+      f.reset();
+      secretDelivery(f);
+      f.closest("tr").hidden = true;
       return;
     }
     if (t.closest("[data-fw-allow-selected]")) {
@@ -1391,6 +1414,11 @@ if (view.startsWith("settings")) {
     }
   });
 
+  $$("form.secret-fields").forEach(secretDelivery);
+  document.addEventListener("change", (e) => {
+    if (e.target.name === "delivery") secretDelivery(e.target.form);
+  });
+
   document.addEventListener("input", (e) => {
     const f = e.target.closest("form[data-stage]");
     if (f) addReady(f);
@@ -1417,8 +1445,16 @@ if (view.startsWith("settings")) {
       startJob(f.action, data, applied);
     } else if (f.matches("form[data-job]")) {
       e.preventDefault();
+      if (f.dataset.confirm && !confirm(f.dataset.confirm)) return;
       const data = new URLSearchParams(new FormData(f));
-      if (f.dataset.job === "file") {
+      if (f.dataset.job === "secret-edit" || f.dataset.job === "secret-rm") {
+        const removing = f.dataset.job === "secret-rm";
+        startJob(f.action, data, (state) => {
+          if (state === "ok") location.reload();
+          else if (removing) toast("The secret was not fully removed: reload to see what is left. Its output is below.", true);
+          else toast("The secret was not changed. Its output is below.", true);
+        });
+      } else if (f.dataset.job === "file") {
         data.set("text", f.elements.text.value); // as typed: FormData would send CRLF
         $("#file-conflict").hidden = true;
         startJob(f.action, data, fileSaved);
@@ -1429,6 +1465,7 @@ if (view.startsWith("settings")) {
         });
       } else {
         f.reset(); // the value leaves the page at once
+        secretDelivery(f);
         if (f.classList.contains("secret-set")) f.hidden = true;
         startJob(f.action, data, secretDone);
       }

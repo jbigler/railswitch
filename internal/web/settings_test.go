@@ -121,7 +121,9 @@ func TestSettingsPageRenders(t *testing.T) {
 		`data-label="Flipper" data-hidden="false"`, `<td class="muted">project</td>`,
 		`data-label="Mailer previews" data-hidden="true"`, `<td class="muted">pack web@1</td>`,
 		"{worktree.host}/flipper", "<code>{worktree.host}</code>, <code>{worktree.slug}</code>",
-		`<span class="green">set 2026-10-25</span>`, `<span class="yellow">not set</span>`, "env API_KEY", "web, db",
+		`<span class="green">set 2026-10-25</span>`, `<span class="yellow">not set</span>`, `env <span class="mono">API_KEY</span>`, "web, db",
+		`data-secret-edit="api_key"`, `action="/p/ftest/settings/secret/edit"`, `action="/p/ftest/settings/secret/rm" data-job="secret-rm" data-confirm="Remove the secret token?`,
+		`<input name="env" class="mono" autocomplete="off" value="API_KEY"`,
 		`name="services" value="web"`, `name="services" value="db"`,
 		`data-preview="/p/ftest/settings/preview"`, `action="/p/ftest/settings/secret"`, `href="/p/ftest/settings/file"`,
 		"Nothing staged.",
@@ -421,6 +423,71 @@ func TestSettingsSecretNoLeak(t *testing.T) {
 	}
 }
 
+// TestSettingsSecretEditRm: Edit runs secret edit with the delivery and
+// every ticked service, Remove runs secret rm; neither has a value or a
+// stdin.
+func TestSettingsSecretEditRm(t *testing.T) {
+	f := settingsFixture(t)
+	for i, c := range []struct {
+		path string
+		form kv
+		argv []string
+	}{
+		{"edit", kv{"name", "api_key", "delivery", "file", "env", "API_KEY", "services", "web", "services", "db"},
+			[]string{testExe, "-C", "/ws/ftest", "secret", "edit", "api_key", "--file", "--service", "web", "--service", "db"}},
+		{"edit", kv{"name", "token", "delivery", "env", "env", "TOKEN", "services", "web"},
+			[]string{testExe, "-C", "/ws/ftest", "secret", "edit", "token", "--env", "TOKEN", "--service", "web"}},
+		{"rm", kv{"name", "old_key"}, []string{testExe, "-C", "/ws/ftest", "secret", "rm", "old_key"}},
+	} {
+		r := req("POST", "/p/ftest/settings/secret/"+c.path, form(c.form...))
+		r.Header.Set("Accept", "application/json")
+		if w := f.do(r); w.Code != 202 {
+			t.Fatalf("%v: %d %s", c.argv, w.Code, w.Body)
+		}
+		if got := f.run.wait(t, i+1)[i]; !slices.Equal(got, c.argv) {
+			t.Errorf("argv %q, want %q", got, c.argv)
+		}
+		if in := f.run.Stdins()[i]; len(in) != 0 {
+			t.Errorf("stdin %q, want none", in)
+		}
+		f.ended(t)
+	}
+	for _, c := range []struct {
+		name, path string
+		form       kv
+	}{
+		{"no delivery", "edit", kv{"name", "token", "services", "web"}},
+		{"env without a name", "edit", kv{"name", "token", "delivery", "env", "services", "web"}},
+		{"flag env", "edit", kv{"name", "token", "delivery", "env", "env", "--x", "services", "web"}},
+		{"no services", "edit", kv{"name", "token", "delivery", "file"}},
+		{"flag service", "edit", kv{"name", "token", "delivery", "file", "services", "--machine"}},
+		{"flag name", "edit", kv{"name", "--x", "delivery", "file", "services", "web"}},
+		{"flag name", "rm", kv{"name", "--x"}},
+		{"no name", "rm", kv{}},
+	} {
+		if w := f.do(req("POST", "/p/ftest/settings/secret/"+c.path, form(c.form...))); w.Code != 422 {
+			t.Errorf("%s %s: %d %s", c.path, c.name, w.Code, w.Body)
+		}
+	}
+	// The add form's delivery: file leaves the env out, env needs one.
+	r := req("POST", "/p/ftest/settings/secret", form("add", "1", "name", "k", "services", "web", "delivery", "file", "env", "K", "value", "v"))
+	r.Header.Set("Accept", "application/json")
+	if w := f.do(r); w.Code != 202 {
+		t.Fatalf("add file: %d %s", w.Code, w.Body)
+	}
+	if got, want := f.run.wait(t, 4)[3], []string{testExe, "-C", "/ws/ftest", "secret", "add", "k", "--service", "web"}; !slices.Equal(got, want) {
+		t.Errorf("argv %q, want %q", got, want)
+	}
+	f.ended(t)
+	if w := f.do(req("POST", "/p/ftest/settings/secret", form("add", "1", "name", "k", "services", "web", "delivery", "env", "value", "v"))); w.Code != 422 {
+		t.Errorf("add env without a name: %d", w.Code)
+	}
+	time.Sleep(10 * time.Millisecond)
+	if n := len(f.run.Argvs()); n != 4 {
+		t.Errorf("%d jobs, want 4", n)
+	}
+}
+
 // kv is form's key, value list.
 type kv []string
 
@@ -429,7 +496,7 @@ type kv []string
 func TestSettingsGuard(t *testing.T) {
 	f := settingsFixture(t)
 	posts := map[string]*http.Request{}
-	for _, path := range []string{"/p/ftest/settings/preview", "/p/ftest/settings/apply", "/p/ftest/settings/secret", "/p/ftest/settings/file"} {
+	for _, path := range []string{"/p/ftest/settings/preview", "/p/ftest/settings/apply", "/p/ftest/settings/secret", "/p/ftest/settings/secret/edit", "/p/ftest/settings/secret/rm", "/p/ftest/settings/file"} {
 		posts[path] = req("POST", path, form("name", "token", "value", "v", "edits", "[]", "hash", testHash, "text", "x"))
 	}
 	for path, r := range posts {

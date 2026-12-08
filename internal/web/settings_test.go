@@ -655,3 +655,49 @@ func TestPackName(t *testing.T) {
 		}
 	}
 }
+
+// TestSettingsNvim (D246): the nvim tab edits [tools.nvim]'s repo and ref
+// when the project has nvim, and points at project.toml when it hasn't;
+// a staged nvim.set reads as what it changes.
+func TestSettingsNvim(t *testing.T) {
+	f := settingsFixture(t)
+	body := f.do(req("GET", "/p/ftest/settings", nil)).Body.String()
+	for _, want := range []string{`<button type="button" data-stab="nvim">nvim</button>`, `data-spanel="nvim"`, "This project has no nvim", "[tools.nvim]"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no nvim: page lacks %q", want)
+		}
+	}
+	if strings.Contains(body, `class="mono nvim-key"`) {
+		t.Errorf("no nvim: the page has nvim's fields")
+	}
+
+	f = newFixture(t)
+	f.cli.set("--json -C /ws/ftest project show", strings.Replace(projectShowJSON, `"file":`, `"nvim":{"config_repo":"https://github.com/u/cfg.git","config_ref":""},"file":`, 1))
+	f.cli.set("--json -C /ws/ftest secret ls", secretsJSON)
+	f.cli.set(previewKey, `{"hash":"`+testHash+`","diff":"","edits":[{"index":0,"impact":"none","reasons":[],"error":""},{"index":1,"impact":"none","reasons":[],"error":""}],"restart":[]}`)
+	body = f.do(req("GET", "/p/ftest/settings", nil)).Body.String()
+	for _, want := range []string{
+		`id="nvim-repo" class="mono nvim-key" data-key="config_repo" data-orig="https://github.com/u/cfg.git" value="https://github.com/u/cfg.git"`,
+		`id="nvim-ref" class="mono nvim-key" data-key="config_ref" data-orig="" value=""`,
+		"railswitch nvim reset-config", "Update nvim config",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("nvim: page lacks %q", want)
+		}
+	}
+	if strings.Contains(body, "This project has no nvim") {
+		t.Errorf("nvim: says the project has none")
+	}
+	noCSPViolation(t, "settings", body)
+
+	list := `[{"op":"nvim.set","key":"config_repo","value":"https://github.com/u/new.git"},{"op":"nvim.set","key":"config_ref","value":"v2"}]`
+	body = f.do(jsonPost("/p/ftest/settings/preview", list)).Body.String()
+	for _, want := range []string{`nvim config repo: &#34;https://github.com/u/cfg.git&#34; → &#34;https://github.com/u/new.git&#34;`, `nvim config branch or tag: &#34;v2&#34;`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("staged lacks %q: %s", want, body)
+		}
+	}
+	if in, _ := f.cli.stdinOf(previewKey); string(in) != list {
+		t.Errorf("preview stdin %s, want %s", in, list)
+	}
+}

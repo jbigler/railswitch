@@ -11,6 +11,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/placeholder"
+	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/tomlfile"
 )
 
@@ -314,6 +315,15 @@ func (p *Project) Validate() error {
 	if n := p.Tools.Nvim; n != nil {
 		v.oneLine("tools.nvim.config_repo", n.ConfigRepo)
 		v.oneLine("tools.nvim.config_ref", n.ConfigRef)
+		// both reach git as arguments (the entrypoint's clone, nvim
+		// update's fetch): no option, no remote helper (D246)
+		for _, kv := range [][2]string{{"config_repo", n.ConfigRepo}, {"config_ref", n.ConfigRef}} {
+			if kv[1] != "" {
+				if err := sys.GitArg(kv[0], kv[1]); err != nil {
+					v.add("tools.nvim."+kv[0], "%v", err)
+				}
+			}
+		}
 	}
 	v.env("env", p.Env)
 	v.env("share.env", p.Share.Env)

@@ -147,6 +147,7 @@ func New(c Config) *Server {
 	m.HandleFunc("POST /p/{prefix}/{slug}/stack/checkout", s.stackCheckout)
 	m.HandleFunc("POST /p/{prefix}/{slug}/restart/{service}", s.restartService)
 	m.HandleFunc("POST /p/{prefix}/{slug}/logs/{service}", s.serviceLogs)
+	m.HandleFunc("POST /p/{prefix}/{slug}/nvim-update", s.nvimUpdate)
 	m.HandleFunc("POST /p/{prefix}/{slug}/fw-allow/{service}", s.fwAllowLive)
 	m.HandleFunc("POST /p/{prefix}/{slug}/agent-default/{verb}", s.agentDefault)
 	m.HandleFunc("POST /p/{prefix}/{slug}/snapshots/{verb}", s.snapshotAction)
@@ -707,6 +708,29 @@ func (s *Server) restartService(w http.ResponseWriter, r *http.Request) {
 	s.start(w, r, jobs.Spec{
 		Project: p.Prefix, Slug: wt.Slug, Label: "restart " + svc, Dir: p.Workspace,
 		Argv: []string{s.c.Exe, "-C", p.Workspace, "-w", wt.Slug, "restart", svc},
+	}, nil, worktreePath(p, wt.Slug))
+}
+
+// nvimUpdate pulls the project's nvim config and restarts the worktree's
+// nvim when it changed (`nvim update --restart`, D245): only for a
+// project that sets config_repo and a worktree whose nvim runs.
+func (s *Server) nvimUpdate(w http.ResponseWriter, r *http.Request) {
+	p, wt, ok := s.lookup(w, r)
+	if !ok {
+		return
+	}
+	ov, err := s.overviewOf(r.Context(), p.Prefix, p.Workspace)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if !ov.NvimUpdate || !slices.ContainsFunc(wt.Services, func(x service) bool { return x.Service == "nvim" && x.Restartable }) {
+		http.Error(w, "no nvim config to update", http.StatusNotFound)
+		return
+	}
+	s.start(w, r, jobs.Spec{
+		Project: p.Prefix, Slug: wt.Slug, Label: "update nvim config", Dir: p.Workspace,
+		Argv: []string{s.c.Exe, "-C", p.Workspace, "-w", wt.Slug, "nvim", "update", "--restart"},
 	}, nil, worktreePath(p, wt.Slug))
 }
 

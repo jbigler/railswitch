@@ -102,6 +102,7 @@ var completionFlags = map[string][]string{
 	"logs":                   {"-f"},
 	"nvim":                   {"--new-term"},
 	"nvim reset-config":      {"--yes"},
+	"nvim update":            {"--restart"},
 	"notes rm":               {"--if-hash="},
 	"notes inbox accept":     {"--as=", "--hash="},
 	"notes write":            {"--if-hash="},

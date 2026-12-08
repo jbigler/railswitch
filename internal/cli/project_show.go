@@ -37,6 +37,14 @@ type projectDoc struct {
 	Env        []envPair     `json:"env"`
 	Links      []linkRow     `json:"links"`
 	Tasks      []render.Task `json:"tasks"` // render.MergeTasks, hidden pack tasks too (D156)
+	// Nvim is [tools.nvim] (D54, D246); nil: the project has no nvim.
+	Nvim *nvimRow `json:"nvim"`
+}
+
+// nvimRow is [tools.nvim]: the config repo and ref ("" for none).
+type nvimRow struct {
+	ConfigRepo string `json:"config_repo"`
+	ConfigRef  string `json:"config_ref"`
 }
 
 // firewallRow is [firewall] (D119): the mode set ("" for the default),
@@ -226,6 +234,9 @@ func buildProjectDoc(w *workspace.Workspace, data []byte) projectDoc {
 		d.Firewall.Allow[prof] = append([]string{}, p.Firewall.Allow[prof]...)
 	}
 	d.Tasks = render.MergeTasks(st.Pack.Tasks, p.Tasks, p.FreshTasks, p.TerminalTasks)
+	if n := p.Tools.Nvim; n != nil {
+		d.Nvim = &nvimRow{ConfigRepo: n.ConfigRepo, ConfigRef: n.ConfigRef}
+	}
 	d.Hooks = hooksRow{Deps: append([]string{}, p.Hooks.Deps...), Start: append([]string{}, p.Hooks.Start...), Create: append([]string{}, p.Hooks.Create...)}
 	d.Agents = []agentRow{}
 	def, _ := lifecycle.DefaultAgent(p, st)

@@ -12,6 +12,11 @@ config_ref  = "v2"                                       # optional: a branch or
 `project new --tool nvim` writes an empty `[tools.nvim]` table. The old
 `[tools] nvim = true` is refused; write the table instead.
 
+Once the table is there, the dashboard's Settings → nvim tab edits
+`config_repo` and `config_ref` (D246). Both reach git as arguments, so a
+value that starts with `-` or names a remote helper (`ext::…`) is
+refused, from the tab and in `project.toml` alike.
+
 ## Tools in the image
 
 Besides Neovim (built from source on the project's base image, so it
@@ -94,8 +99,16 @@ inside the container persists.
 
 Updates the config inside the worktree's nvim container (it is started if
 needed). It runs `git pull --ff-only`, or with `config_ref`,
-`git fetch origin <ref>` and `git checkout --detach FETCH_HEAD`. It refuses
-when:
+`git fetch origin <ref>` and `git checkout --detach FETCH_HEAD`.
+
+The running server keeps the config it loaded. `--restart` restarts the
+worktree's nvim when the update moved the config's commit (as
+`railswitch restart nvim` does; an unchanged config restarts nothing), so it
+loads the new one (D245). A restart drops unsaved buffers. The volume is
+shared: other worktrees' nvim keep the old config until they restart. The
+dashboard's **Update nvim config** (the worktree's Terminal menu) runs `nvim update --restart`.
+
+It refuses when:
 
 - `config_repo` is not set;
 - the config has local changes (it lists the paths);

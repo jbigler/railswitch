@@ -983,7 +983,7 @@ func (s *Server) rows(prefix string, k sortKey, sel string) ([]row, string) {
 	rows := make([]row, 0, len(p.ov.Worktrees))
 	found := false
 	for _, wt := range p.ov.Worktrees {
-		rows = append(rows, row{WT: wt, PR: p.prs[wt.Slug], Stacked: p.stacks[wt.Slug], StackAvail: p.stackAvail, Now: s.c.Now(), DefaultAgent: p.ov.DefaultAgent})
+		rows = append(rows, row{WT: wt, PR: p.prs[wt.Slug], Stacked: p.stacks[wt.Slug], StackAvail: p.stackAvail, Now: s.c.Now(), DefaultAgent: p.ov.DefaultAgent, NvimUpdate: p.ov.NvimUpdate})
 		found = found || wt.Slug == sel
 	}
 	sortRows(rows, k)

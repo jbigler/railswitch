@@ -16,7 +16,7 @@ import (
 	"github.com/jbigler/railswitch/internal/naming"
 )
 
-const nvimUsage = "usage: railswitch nvim [--new-term] [<file>[:<line>[:<col>]]] | railswitch nvim update | railswitch nvim reset-config [--yes]"
+const nvimUsage = "usage: railswitch nvim [--new-term] [<file>[:<line>[:<col>]]] | railswitch nvim update [--restart] | railswitch nvim reset-config [--yes]"
 
 // lookPath finds a host program for lifecycle (the host's nvim); tests
 // replace it.
@@ -24,8 +24,9 @@ var lookPath = exec.LookPath
 
 // railswitch nvim [--new-term] [<file>[:<line>[:<col>]]]: attach to the
 // worktree's nvim server (C4), first opening file there (nvimTarget),
-// or with --new-term in a new terminal tab or window; nvim update:
-// update the shared config from [tools.nvim] config_repo; nvim
+// or with --new-term in a new terminal tab or window; nvim update
+// [--restart]: update the shared config from [tools.nvim] config_repo,
+// with --restart restarting the worktree's nvim when it changed; nvim
 // reset-config [--yes]: empty the shared config volume (D54).
 func cmdNvim(ctx context.Context, e *env, args []string) int {
 	sub := ""
@@ -34,14 +35,19 @@ func cmdNvim(ctx context.Context, e *env, args []string) int {
 	}
 	switch sub {
 	case "update":
-		if len(args) != 0 {
+		fs := e.flags("nvim update")
+		restart := fs.Bool("restart", false, "restart the worktree's nvim when the config changed")
+		if code, ok := parse(fs, args); !ok {
+			return code
+		}
+		if fs.NArg() != 0 {
 			return e.usageErr("%s", nvimUsage)
 		}
 		l, slug, code := e.lifecycle(ctx, "nvim update")
 		if code != 0 {
 			return code
 		}
-		if err := l.NvimUpdate(ctx, slug); err != nil {
+		if err := l.NvimUpdate(ctx, slug, *restart); err != nil {
 			return e.fail(err)
 		}
 		return 0

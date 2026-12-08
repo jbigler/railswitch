@@ -89,6 +89,7 @@ var synopses = map[string]string{
 	"machine":                "machine",
 	"nvim":                   "nvim [--new-term] [<file>[:<line>[:<col>]]]",
 	"nvim reset-config":      "nvim reset-config [--yes]",
+	"nvim update":            "nvim update [--restart]",
 	"overview":               "overview",
 	"pack eject":             "pack eject <ref> [--as <name>]",
 	"pack export":            "pack export <ref> --to <dir>",

@@ -1099,6 +1099,7 @@ row.
   "workspace": "/home/u/workspace/filial",
   "review_pending": false,
   "repo_url": "https://github.com/acme/filial",
+  "nvim_update": true,
   "signer_warnings": [{"ref": "acme:django@1", "library": "github.com/acme/stack-library", "fingerprint": "SHA256:…"}],
   "worktrees": [
     {
@@ -1123,6 +1124,7 @@ row.
 | `default_agent` | string | The agent run when none is named (D140): the one marked `default = true`, else the only one whose package is the built-in default; `""` for none. |
 | `review_pending` | boolean | A package update waits for review (D97): a package whose content changed under the ref `stack.lock` pins runs its accepted copy from the store, or `stack.lock` is out of date. [`lock --review`](#lock---review) shows it. |
 | `repo_url` | string | The project's repository on GitHub, `https://github.com/<owner>/<name>`, from `project.toml`'s `repo` (https, scp-style or ssh://); `""` when it isn't a GitHub repo. The dashboard's header links it (#253). |
+| `nvim_update` | boolean | `project.toml` sets `[tools.nvim]` `config_repo`, so [`nvim update`](nvim.md#railswitch-nvim-update) has a config to pull (D245). The dashboard's Terminal menu offers **Update nvim config** only then. |
 | `signer_warnings` | array | One `{ref, library, fingerprint}` per library package the project's `stack.lock` pins whose lock `signer` is no longer trusted for its library in `signers.toml` (distrusted with `signer rm`, or revoked) (D102): `ref` as `project.toml` names it (`acme:django@1`), `library` the library's id, `fingerprint` the lock's signer. The project keeps running it. `[]` when none (never null); a `signers.toml` that can't be read trusts nothing. |
 | `template` | object or null | The template the project started from, as `project.toml` `[template]` records it: `ref`, `sha256` (lowercase hex, no prefix). `null` when it records none. |
 | `template_update` | boolean | `template.ref` resolves to content with another hash than `template.sha256` (a library fetch changed it, D111). [`template check`](#template-check) shows the diff; nothing is applied. `false` without a template or when the ref doesn't resolve. |
@@ -1512,7 +1514,10 @@ commands in order, absent or `[]` to remove it; D126), `agent.setup`
 (`key`: an agent's name; `values`: its setup commands in order, absent or
 `[]` to remove them; D133; no other op takes `values`), `agent.default`
 (`key`: the agent that becomes the default: `default = true` on its
-table, the key removed from every other agent's; D215); strict: an unknown field or op is an error), writes nothing and judges each edit
+table, the key removed from every other agent's; D215), `nvim.set`
+(`key`: `config_repo` or `config_ref`; `value`: the new value, absent or
+`""` to remove the key; `[tools.nvim]` must be in `project.toml`, as a
+table with plain keys: the edit never turns nvim on; D246); strict: an unknown field or op is an error), writes nothing and judges each edit
 against the project with the edits before it applied. Without `--json` it
 prints a short summary and the diff. Exit 0 even when an edit is blocked.
 
@@ -1603,6 +1608,7 @@ What the settings page reads: the project's choices, env and links.
 | `links[]` | array | The project's `[[links]]` (`from: "project"`), then the packages': pack, options in key order, tools (`pack <ref>`, `option <ref>`, `tool <name>`). URLs keep their `{placeholders}`. |
 | `links[].hidden` | bool | The label is in `hide_links`. |
 | `tasks[]` | array | As `task ls`, by name, with the pack tasks the project hides too: `source: "hidden"`, `command: ""`, `pack` their command (D156). `[]` for none. |
+| `nvim` | object or null | `[tools.nvim]` (D54): `config_repo` and `config_ref`, each `""` when unset. `null` when the project has no nvim. Settings' nvim tab edits it (D246). |
 
 `project write --if-hash <h>` reads the whole `project.toml` on stdin,
 refuses on a hash mismatch, parse, validation or resolve error (exit 1,

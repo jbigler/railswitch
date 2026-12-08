@@ -20,6 +20,7 @@
 ["-C","/ws/ftest","-w","b","fw","allow","web","pay.example.com"]
 ["-C","/ws/ftest","-w","b","logs","deps"]
 ["-C","/ws/ftest","-w","b","nvim","--new-term"]
+["-C","/ws/ftest","-w","b","nvim","update","--restart"]
 ["-C","/ws/ftest","-w","b","pr","agent","2141","--queue"]
 ["-C","/ws/ftest","-w","b","pr","agent","7","--thread","PRRT_open"]
 ["-C","/ws/ftest","-w","b","pr","comment","7"]

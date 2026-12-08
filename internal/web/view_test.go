@@ -480,6 +480,36 @@ func TestDetailActions(t *testing.T) {
 			t.Errorf("detail lacks %q", want)
 		}
 	}
+	if strings.Contains(html, "nvim-update") {
+		t.Errorf("Update config without nvim")
+	}
+
+	// the Terminal menu has Update nvim config only when the project sets config_repo
+	// and nvim runs (D245)
+	nvim := service{Service: "nvim", Role: "tool", State: "active/running", Container: "ftest-feat-login-nvim", Restartable: true}
+	for _, c := range []struct {
+		update  bool
+		state   string
+		wantURL string
+	}{
+		{true, "active/running", "/p/ftest/feat-login/nvim-update"},
+		{false, "active/running", ""},
+		{true, "inactive/dead", ""},
+	} {
+		r.NvimUpdate, nvim.State = c.update, c.state
+		r.WT.Services = []service{nvim}
+		d := newDetail("ftest", r, "")
+		if got := d.NvimUpdateURL; got != c.wantURL {
+			t.Errorf("nvim_update %v, %s: UpdateURL %q; want %q", c.update, c.state, got, c.wantURL)
+		}
+		html, err := render("detail", d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if has := strings.Contains(html, `action="/p/ftest/feat-login/nvim-update" data-post data-show-job data-confirm="Pull the nvim config`); has != (c.wantURL != "") {
+			t.Errorf("nvim_update %v, %s: form shown %v", c.update, c.state, has)
+		}
+	}
 }
 
 // TestReviewAppLink: a PR with a review app links it next to PR, on a

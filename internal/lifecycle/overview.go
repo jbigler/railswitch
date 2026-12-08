@@ -82,6 +82,9 @@ type Overview struct {
 	// (https://github.com/<owner>/<name>, from project.toml's repo); ""
 	// when the repo is not on GitHub (#253).
 	RepoURL string `json:"repo_url"`
+	// NvimUpdate: project.toml sets [tools.nvim] config_repo, so
+	// `nvim update` has a config to pull (D245).
+	NvimUpdate bool `json:"nvim_update"`
 }
 
 // OverviewTemplate is a project's [template].
@@ -168,6 +171,9 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 	}
 	ov := Overview{Prefix: m.Prefix, Workspace: m.Inputs.Workspace, Worktrees: []OverviewWorktree{}, ReviewPending: l.WS.ReviewPending(), SignerWarnings: l.WS.SignerWarnings(l.trust()), DefaultsChanged: []string{}}
 	ov.DefaultAgent, _ = defaultAgent(m)
+	if n := m.Inputs.Project.Tools.Nvim; n != nil && n.ConfigRepo != "" {
+		ov.NvimUpdate = true
+	}
 	if repo, err := prs.Repo(m.Inputs.Project.Project.Repo); err == nil {
 		ov.RepoURL = "https://github.com/" + repo
 	}

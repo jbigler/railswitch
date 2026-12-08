@@ -127,7 +127,7 @@ func TestNvimUpdateRefusesDirty(t *testing.T) {
 	e := setup(t)
 	e.nvimActive()
 	e.f.On(gitArgv("status", "--porcelain"), sys.Result{Stdout: []byte(" M init.lua\n")}, nil)
-	err := e.l.NvimUpdate(ctx, "feat")
+	err := e.l.NvimUpdate(ctx, "feat", false)
 	if err == nil || !strings.Contains(err.Error(), "init.lua") {
 		t.Fatalf("NvimUpdate = %v; want an error naming init.lua", err)
 	}
@@ -140,7 +140,7 @@ func TestNvimUpdateRefusesOrigin(t *testing.T) {
 	e := setup(t)
 	e.nvimActive()
 	e.f.On(gitArgv("remote", "get-url", "origin"), sys.Result{Stdout: []byte("https://x/old\n")}, nil)
-	err := e.l.NvimUpdate(ctx, "feat")
+	err := e.l.NvimUpdate(ctx, "feat", false)
 	for _, want := range []string{"https://x/old", nvimRepo, "nvim reset-config"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("NvimUpdate = %v; want an error containing %q", err, want)
@@ -155,13 +155,43 @@ func TestNvimUpdatePull(t *testing.T) {
 	e := setup(t)
 	e.nvimActive()
 	e.f.On(gitArgv("remote", "get-url", "origin"), sys.Result{Stdout: []byte(nvimRepo + "\n")}, nil)
-	if err := e.l.NvimUpdate(ctx, "feat"); err != nil {
+	if err := e.l.NvimUpdate(ctx, "feat", false); err != nil {
 		t.Fatal(err)
 	}
 	wantInOrder(t, e.calls(), joined(gitArgv("status", "--porcelain")), joined(gitArgv("remote", "get-url", "origin")), joined(gitArgv("pull", "--ff-only")))
 	for _, c := range e.f.Cmds {
 		if c.Name == "podman" && slices.Contains(c.Args, "git") && c.Timeout != 5*time.Minute {
 			t.Errorf("%v: timeout %v; want 5m", c.Args, c.Timeout)
+		}
+	}
+}
+
+// TestNvimUpdateRestart (D245): with restart, a pull that moves HEAD
+// restarts the worktree's nvim alone; one that leaves it restarts nothing.
+func TestNvimUpdateRestart(t *testing.T) {
+	for _, moved := range []bool{true, false} {
+		e := setup(t)
+		e.nvimActive()
+		e.f.On(gitArgv("remote", "get-url", "origin"), sys.Result{Stdout: []byte(nvimRepo + "\n")}, nil)
+		e.f.On(gitArgv("rev-parse", "HEAD"), sys.Result{Stdout: []byte("aaa\n")}, nil)
+		if moved {
+			e.f.Before = func(argv []string) {
+				if slices.Contains(argv, "pull") {
+					e.f.On(gitArgv("rev-parse", "HEAD"), sys.Result{Stdout: []byte("bbb\n")}, nil)
+				}
+			}
+		}
+		if err := e.l.NvimUpdate(ctx, "feat", true); err != nil {
+			t.Fatal(err)
+		}
+		calls := e.calls()
+		want := 0
+		if moved {
+			want = 1
+			wantInOrder(t, calls, joined(gitArgv("pull", "--ff-only")), "systemctl --user restart "+nvimUnit)
+		}
+		if n := count(calls, "systemctl --user restart"); n != want {
+			t.Errorf("moved %v: %d restarts; want %d\n%s", moved, n, want, dump(calls))
 		}
 	}
 }
@@ -173,7 +203,7 @@ func TestNvimUpdateRef(t *testing.T) {
 	})
 	e.nvimActive()
 	e.f.On(gitArgv("remote", "get-url", "origin"), sys.Result{Stdout: []byte(nvimRepo + "\n")}, nil)
-	if err := e.l.NvimUpdate(ctx, "feat"); err != nil {
+	if err := e.l.NvimUpdate(ctx, "feat", false); err != nil {
 		t.Fatal(err)
 	}
 	calls := e.calls()
@@ -186,7 +216,7 @@ func TestNvimUpdateRef(t *testing.T) {
 func TestNvimUpdateNoRepo(t *testing.T) {
 	e := setup(t)
 	e.editProject(t, func(s string) string { return strings.Replace(s, "config_repo = \""+nvimRepo+"\"\n", "", 1) })
-	if err := e.l.NvimUpdate(ctx, "feat"); err == nil || !strings.Contains(err.Error(), "config_repo") {
+	if err := e.l.NvimUpdate(ctx, "feat", false); err == nil || !strings.Contains(err.Error(), "config_repo") {
 		t.Fatalf("NvimUpdate = %v; want an error naming config_repo", err)
 	}
 }

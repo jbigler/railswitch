@@ -1084,6 +1084,11 @@ function syncLeft() {
     $("select", row).value = e ? e.ref : row.dataset.ref;
     row.classList.toggle("staged", !!e);
   });
+  $$("input.nvim-key").forEach((input) => {
+    const e = stagedFor("nvim " + input.dataset.key);
+    if (document.activeElement !== input) input.value = e ? e.value || "" : input.dataset.orig;
+    input.classList.toggle("staged", !!e);
+  });
   $$("tr.env").forEach((row) => {
     const e = stagedFor("env " + row.dataset.name);
     const input = $(".env-value", row);
@@ -1386,6 +1391,10 @@ if (view.startsWith("settings")) {
     if (t.classList.contains("fw-pick")) {
       $("[data-fw-allow-selected]").disabled = !$(".fw-pick:checked");
       return;
+    }
+    if (t.classList.contains("nvim-key")) {
+      const v = t.value.trim();
+      return stage({ op: "nvim.set", key: t.dataset.key, value: v }, v === t.dataset.orig);
     }
     if (t.classList.contains("env-value")) {
       const row = t.closest("tr");

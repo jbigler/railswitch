@@ -253,6 +253,34 @@ func TestPreviewTasks(t *testing.T) {
 	}
 }
 
+// TestPreviewNvim (D246): a new config repo changes nvim's env, so a
+// running nvim restarts; an option or a remote helper as the repo, or an
+// unknown key, is blocked.
+func TestPreviewNvim(t *testing.T) {
+	e := filialEnv(t, nil)
+	e.Running = func(unit string) bool { return unit == "filial-master-rails.service" }
+	p := preview(t, e,
+		Edit{Op: "nvim.set", Key: "config_repo", Value: "https://github.com/u/new.git"},
+		Edit{Op: "nvim.set", Key: "config_ref", Value: "v2"},
+		Edit{Op: "nvim.set", Key: "config_repo", Value: "--upload-pack=x"},
+		Edit{Op: "nvim.set", Key: "config_ref", Value: "ext::sh"},
+		Edit{Op: "nvim.set", Key: "memory", Value: "1g"},
+	)
+	for i := range 2 {
+		if r := p.Edits[i]; r.Impact == ImpactBlocked {
+			t.Errorf("edit %d: %+v", i, r)
+		}
+	}
+	for i, sub := range map[int]string{2: "config_repo", 3: "config_ref", 4: "unknown key"} {
+		if r := p.Edits[i]; r.Impact != ImpactBlocked || !strings.Contains(r.Error, sub) {
+			t.Errorf("edit %d: %+v, want blocked naming %q", i, r, sub)
+		}
+	}
+	if !slices.Equal(p.Restart, []string{"master"}) {
+		t.Errorf("Restart = %v, want the running master, whose nvim unit changes", p.Restart)
+	}
+}
+
 func TestPreviewEnvCheckAndRestart(t *testing.T) {
 	e := filialEnv(t, nil)
 	e.Running = func(unit string) bool { return unit == "filial-master-rails.service" }

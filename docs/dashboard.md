@@ -496,7 +496,7 @@ explanation is behind a disclosure.
   project's others) and the delivery (File, or Env variable with its
   name; a signing key is a file only); Save runs `railswitch secret edit
   <name> --file|--env VAR --service <id>…`, which keeps the value.
-  "Remove" asks first, then runs `railswitch secret rm <name>`: the
+  Under it, "Remove secret" asks first, then runs `railswitch secret rm <name>`: the
   declaration and the value go (D241); if the job fails, reload to see
   what is left. "Add a secret"
   (name, the services that receive it, File or Env variable, value)

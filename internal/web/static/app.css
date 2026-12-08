@@ -163,6 +163,7 @@ a.pal-task{color:var(--text);text-decoration:none}
 .set-table td.deliv .mono{white-space:nowrap}
 .set-table td.act .btns{margin-top:0;align-items:center}
 .set-table tr.secret-edit td{background:var(--bg2)}
+.secret-rm{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
 .secret-kinds{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:8px 0 12px;font-size:.92em}
 .secret-kinds dt{font-weight:600}
 .secret-kinds dd{margin:0}

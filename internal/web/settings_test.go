@@ -122,7 +122,7 @@ func TestSettingsPageRenders(t *testing.T) {
 		`data-label="Mailer previews" data-hidden="true"`, `<td class="muted">pack web@1</td>`,
 		"{worktree.host}/flipper", "<code>{worktree.host}</code>, <code>{worktree.slug}</code>",
 		`<span class="green">set 2026-10-25</span>`, `<span class="yellow">not set</span>`, `env <span class="mono">API_KEY</span>`, "web, db",
-		`data-secret-edit="api_key"`, `action="/p/ftest/settings/secret/edit"`, `action="/p/ftest/settings/secret/rm" data-job="secret-rm" data-confirm="Remove the secret token?`,
+		`data-secret-edit="api_key"`, `action="/p/ftest/settings/secret/edit"`, `action="/p/ftest/settings/secret/rm" class="secret-rm" data-job="secret-rm" data-confirm="Remove the secret token?`,
 		`<input name="env" class="mono" autocomplete="off" value="API_KEY"`,
 		`name="services" value="web"`, `name="services" value="db"`,
 		`data-preview="/p/ftest/settings/preview"`, `action="/p/ftest/settings/secret"`, `href="/p/ftest/settings/file"`,

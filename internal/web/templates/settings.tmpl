@@ -149,15 +149,16 @@
 <thead><tr><th>Name</th><th>Services</th><th>Delivery</th><th>Value</th><th></th></tr></thead>
 <tbody>
 {{range .Secrets}}<tr class="secret"><td class="mono">{{.Name}}{{if .Machine}} <span class="muted" title="railswitch_{{.Name}}, shared by every project that declares it">machine</span>{{end}}</td><td class="mono">{{.Services}}</td><td class="deliv">{{if .Env}}env <span class="mono">{{.Env}}</span>{{else}}file{{end}}</td><td class="when">{{if .Set}}<span class="green">set {{.When}}</span>{{else}}<span class="yellow">not set</span>{{end}}</td>
-<td class="act"><div class="btns"><button type="button" class="ln" data-secret-set="{{.Name}}">Set value</button><button type="button" class="ln" data-secret-edit="{{.Name}}">Edit</button><form method="post" action="{{$.SecretURL}}/rm" data-job="secret-rm" data-confirm="Remove the secret {{.Name}}? Its [secrets.{{.Name}}] table leaves project.toml and its value leaves podman{{if .Machine}}, unless another project declares this machine secret{{end}}. Services that used it lose it at their next restart."><input type="hidden" name="name" value="{{.Name}}"><button class="ln danger">Remove</button></form></div></td></tr>
+<td class="act"><div class="btns"><button type="button" class="ln" data-secret-set="{{.Name}}">Set value</button><button type="button" class="ln" data-secret-edit="{{.Name}}" title="Services, delivery, or remove it">Edit</button></div></td></tr>
 <tr class="secret-edit" data-secret-edit-row="{{.Name}}" hidden><td colspan="5">
 <form method="post" action="{{$.SecretURL}}/edit" class="secret-form secret-fields" data-job="secret-edit">
 <input type="hidden" name="name" value="{{.Name}}">
 <fieldset><legend>Services that receive {{.Name}}</legend>{{range .Choices}}<label class="check"><input type="checkbox" name="services" value="{{.Name}}"{{if .Checked}} checked{{end}}> <span class="mono">{{.Name}}</span></label>{{end}}</fieldset>
 <fieldset><legend>Delivery</legend><label class="check"><input type="radio" name="delivery" value="file"{{if not .Env}} checked{{end}}> File <span class="mono muted">/run/secrets/{{.Name}}</span></label>{{if .Signing}}<span class="muted">A signing key is always a file.</span>{{else}}<label class="check"><input type="radio" name="delivery" value="env"{{if .Env}} checked{{end}}> Env variable</label> <input name="env" class="mono" autocomplete="off" value="{{.Env}}" placeholder="VAR_NAME" aria-label="Env variable">{{end}}</fieldset>
 <p class="note">The value stays as it is.</p>
-<div class="btns"><button class="ln main">Save</button><button type="button" class="ln rm" data-secret-edit-cancel>Cancel</button></div>
-</form></td></tr>
+<div class="btns start"><button class="ln main">Save</button><button type="button" class="ln rm" data-secret-edit-cancel>Cancel</button></div>
+</form>
+<form method="post" action="{{$.SecretURL}}/rm" class="secret-rm" data-job="secret-rm" data-confirm="Remove the secret {{.Name}}? Its [secrets.{{.Name}}] table leaves project.toml and its value leaves podman{{if .Machine}}, unless another project declares this machine secret{{end}}. Services that used it lose it at their next restart."><input type="hidden" name="name" value="{{.Name}}"><button class="ln danger">Remove secret</button> <span class="muted">Its declaration and its value both go.</span></form></td></tr>
 {{else}}<tr><td colspan="5" class="muted">No secrets declared.</td></tr>
 {{end}}</tbody>
 </table>

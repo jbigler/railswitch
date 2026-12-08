@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -25,14 +26,17 @@ import (
 
 const secretUsage = `usage: railswitch secret add <name> --service <id>... [--env VAR] [--machine] [--git-signing]
        railswitch secret set <name> [--restart]
+       railswitch secret edit <name> [--env VAR | --file] [--service <id>...]
        railswitch secret ls
+       railswitch secret clear <name>
        railswitch secret rm <name>`
 
 // maxSecretValue is podman's limit on a secret's size.
 const maxSecretValue = 512000
 
-// railswitch secret add|set|ls|rm: project secrets stored as podman
-// secrets (D33). A value only ever travels on podman's stdin.
+// railswitch secret add|set|edit|ls|clear|rm: project secrets stored as
+// podman secrets (D33). A value only ever travels on podman's stdin. clear
+// removes a value and keeps the declaration; rm removes both (D241).
 func cmdSecret(ctx context.Context, e *env, args []string) int {
 	if len(args) == 0 {
 		return e.usageErr("%s", secretUsage)
@@ -44,6 +48,10 @@ func cmdSecret(ctx context.Context, e *env, args []string) int {
 		return secretSet(ctx, e, args[1:])
 	case "ls":
 		return secretLs(ctx, e, args[1:])
+	case "edit":
+		return secretEdit(ctx, e, args[1:])
+	case "clear":
+		return secretClear(ctx, e, args[1:])
 	case "rm":
 		return secretRm(ctx, e, args[1:])
 	}
@@ -458,6 +466,43 @@ func secretLs(ctx context.Context, e *env, args []string) int {
 	return 0
 }
 
+// secretClear removes a secret's podman value; its declaration stays, so
+// up refuses until secret set stores a new one.
+func secretClear(ctx context.Context, e *env, args []string) int {
+	name, code, ok := parseNamed(e, e.flags("secret clear"), args, secretUsage)
+	if !ok {
+		return code
+	}
+	w, err := workspace.Load(ctx, e.dir, e.slug)
+	if err != nil {
+		return e.fail(err)
+	}
+	sec, code, ok := e.declared(w, "clear", name)
+	if !ok {
+		return code
+	}
+	p := podman.Podman{R: e.run}
+	pname := render.SecretName(w.Project.Project.Prefix, name, sec)
+	exists, err := p.SecretExists(ctx, pname)
+	if err != nil {
+		return e.fail(err)
+	}
+	if !exists {
+		fmt.Fprintf(e.stdout, "secret %s is not set: nothing to clear\n", name)
+		return 0
+	}
+	if err := p.SecretRemove(ctx, pname); err != nil {
+		return e.fail(errors.Join(fmt.Errorf("secret %s", name), err))
+	}
+	fmt.Fprintf(e.stdout, "removed podman secret %s; [secrets.%s] stays in project.toml, so up refuses until railswitch secret set %s\n", pname, name, name)
+	return 0
+}
+
+// secretRm removes a secret's declaration from project.toml, renders, then
+// removes its podman value. The value goes last: a failed edit or render
+// leaves both as they were, and a failed removal leaves only an unused
+// podman secret, named in the error. A machine secret another registered
+// project declares keeps its value.
 func secretRm(ctx context.Context, e *env, args []string) int {
 	name, code, ok := parseNamed(e, e.flags("secret rm"), args, secretUsage)
 	if !ok {
@@ -471,10 +516,182 @@ func secretRm(ctx context.Context, e *env, args []string) int {
 	if !ok {
 		return code
 	}
-	pname := render.SecretName(w.Project.Project.Prefix, name, sec)
-	if err := (podman.Podman{R: e.run}).SecretRemove(ctx, pname); err != nil {
-		return e.fail(errors.Join(fmt.Errorf("secret %s", name), err))
+	m, err := e.model(ctx, w)
+	if err != nil {
+		return e.fail(err)
 	}
-	fmt.Fprintf(e.stdout, "removed podman secret %s; [secrets.%s] stays in project.toml, so up refuses until railswitch secret set %s\n", pname, name, name)
+	p := podman.Podman{R: e.run}
+	running, err := runningReceivers(ctx, p, m, sec)
+	if err != nil {
+		return e.fail(err)
+	}
+	var sharers []string // other projects that declare this machine secret
+	if sec.Scope == "machine" {
+		if sharers, err = machineSharers(w, name); err != nil {
+			return e.fail(err)
+		}
+	}
+	// The model without the secret refuses a removal render would refuse,
+	// before anything is written.
+	cand := *w.Project
+	cand.Secrets = maps.Clone(w.Project.Secrets)
+	delete(cand.Secrets, name)
+	if err := cand.Validate(); err != nil {
+		return e.fail(err)
+	}
+	w.Project = &cand
+	if _, err := e.model(ctx, w); err != nil {
+		return e.fail(err)
+	}
+	changes, err := withProjectEdit(w.Root, nil, func(proj, data string) (string, error) {
+		return config.RemoveSecretText(proj, data, name)
+	})
+	if err != nil {
+		return e.fail(err)
+	}
+	if err := e.commit(ctx, w.Root, changes, nil); err != nil {
+		return e.fail(err)
+	}
+	fmt.Fprintf(e.stdout, "removed [secrets.%s] from project.toml\n", name)
+	pname := render.SecretName(w.Project.Project.Prefix, name, sec)
+	switch exists, err := p.SecretExists(ctx, pname); {
+	case err != nil:
+		return e.fail(fmt.Errorf("secret %s: %w\npodman secret %s may still hold its value: podman secret rm %s", name, err, pname, pname))
+	case len(sharers) > 0:
+		fmt.Fprintf(e.stdout, "kept podman secret %s: %s still declare it\n", pname, strings.Join(sharers, ", "))
+	case !exists:
+	default:
+		if err := p.SecretRemove(ctx, pname); err != nil {
+			return e.fail(fmt.Errorf("secret %s: %w\npodman secret %s still holds its value: podman secret rm %s", name, err, pname, pname))
+		}
+		fmt.Fprintf(e.stdout, "removed podman secret %s\n", pname)
+	}
+	stale(e, running)
 	return 0
+}
+
+// machineSharers are the other registered projects that declare the
+// machine secret name; one whose project.toml can't be read counts, named
+// with why.
+func machineSharers(w *workspace.Workspace, name string) ([]string, error) {
+	reg, err := machine.Open(w.Dirs.Data)
+	if err != nil {
+		return nil, err
+	}
+	defer reg.Close() // before any render, which opens it again
+	var sharers []string
+	for _, pe := range reg.Projects {
+		if pe.Prefix == w.Project.Project.Prefix {
+			continue
+		}
+		proj, err := config.Load(filepath.Join(pe.Workspace, "project.toml"))
+		if err != nil {
+			sharers = append(sharers, pe.Prefix+" (its project.toml can't be read)")
+			continue
+		}
+		if s, ok := proj.Secrets[name]; ok && s.Scope == "machine" {
+			sharers = append(sharers, pe.Prefix)
+		}
+	}
+	return sharers, nil
+}
+
+// secretEdit changes a secret's delivery (--env VAR or --file) and the
+// services that receive it. The podman secret's name depends only on its
+// scope and name, so the value stays as it is.
+func secretEdit(ctx context.Context, e *env, args []string) int {
+	fs := e.flags("secret edit")
+	var services stringList
+	fs.Var(&services, "service", "service `id` that receives the secret (repeatable; replaces the list)")
+	envVar := fs.String("env", "", "deliver as env `VAR`")
+	file := fs.Bool("file", false, "deliver as the file /run/secrets/<name>")
+	name, code, ok := parseNamed(e, fs, args, secretUsage)
+	if !ok {
+		return code
+	}
+	if *envVar != "" && *file {
+		return e.usageErr("secret edit: --env and --file are exclusive")
+	}
+	if *envVar == "" && !*file && len(services) == 0 {
+		return e.usageErr("secret edit: give --env VAR, --file or --service")
+	}
+	w, err := workspace.Load(ctx, e.dir, e.slug)
+	if err != nil {
+		return e.fail(err)
+	}
+	sec, code, ok := e.declared(w, "edit", name)
+	if !ok {
+		return code
+	}
+	m, err := e.model(ctx, w)
+	if err != nil {
+		return e.fail(err)
+	}
+	ids := make([]string, len(m.Services))
+	for i, s := range m.Services {
+		ids[i] = s.ID
+	}
+	for _, id := range services {
+		if !slices.Contains(ids, id) {
+			return e.usageErr("secret edit: no service %s (services: %s)", id, strings.Join(ids, ", "))
+		}
+	}
+	var env *string
+	next := sec
+	switch {
+	case *file:
+		env, next.Env = new(string), ""
+	case *envVar != "":
+		env, next.Env = envVar, *envVar
+	}
+	if len(services) > 0 {
+		next.Services = services
+	}
+	p := podman.Podman{R: e.run}
+	// Receivers before and after: both run the old units until up.
+	running, err := runningReceivers(ctx, p, m, config.Secret{Services: slices.Concat(sec.Services, next.Services)})
+	if err != nil {
+		return e.fail(err)
+	}
+	running = slices.Compact(slices.Sorted(slices.Values(running)))
+	// The model with the edit refuses what render would (an env var
+	// collision, D33) before anything is written.
+	cand := *w.Project
+	cand.Secrets = maps.Clone(w.Project.Secrets)
+	cand.Secrets[name] = next
+	if err := cand.Validate(); err != nil {
+		return e.fail(err)
+	}
+	w.Project = &cand
+	if _, err := e.model(ctx, w); err != nil {
+		return e.fail(err)
+	}
+	changes, err := withProjectEdit(w.Root, nil, func(proj, data string) (string, error) {
+		return config.EditSecretText(proj, data, name, env, []string(services))
+	})
+	if err != nil {
+		return e.fail(err)
+	}
+	if len(changes) == 0 {
+		fmt.Fprintf(e.stdout, "[secrets.%s] already says so: nothing changed\n", name)
+		return 0
+	}
+	if err := e.commit(ctx, w.Root, changes, nil); err != nil {
+		return e.fail(err)
+	}
+	delivery := "the file /run/secrets/" + name
+	if next.Env != "" {
+		delivery = "env " + next.Env
+	}
+	fmt.Fprintf(e.stdout, "[secrets.%s]: %s, to %s\n", name, delivery, strings.Join(next.Services, ", "))
+	stale(e, running)
+	return 0
+}
+
+// stale names the running containers whose units a secret edit changed:
+// they keep the old setup until up restarts them.
+func stale(e *env, running []string) {
+	if len(running) > 0 {
+		fmt.Fprintf(e.stdout, "running containers keep the old setup until railswitch up restarts them: %s\n", strings.Join(running, ", "))
+	}
 }

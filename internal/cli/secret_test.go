@@ -279,11 +279,11 @@ func TestMachineScope(t *testing.T) {
 		t.Fatalf("calls = %q", calls)
 	}
 	f = fakeHost()
-	if code, _, errs := runStdin(t, f, "", "-C", ws, "secret", "rm", "github_token"); code != 0 {
-		t.Fatalf("rm: exit %d: %s", code, errs)
+	if code, _, errs := runStdin(t, f, "", "-C", ws, "secret", "clear", "github_token"); code != 0 {
+		t.Fatalf("clear: exit %d: %s", code, errs)
 	}
-	if calls, _ := secretCalls(f); len(calls) != 1 || !slices.Equal(calls[0], []string{"podman", "secret", "rm", "railswitch_github_token"}) {
-		t.Fatalf("rm calls = %q", calls)
+	if calls, _ := secretCalls(f); len(calls) != 2 || !slices.Equal(calls[1], []string{"podman", "secret", "rm", "railswitch_github_token"}) {
+		t.Fatalf("clear calls = %q", calls)
 	}
 }
 

@@ -483,6 +483,108 @@ func AddSecret(path, name string, s Secret) error {
 	return editFile(path, func(data string) (string, error) { return AddSecretText(path, data, name, s) })
 }
 
+// RemoveSecretText removes the [secrets.<name>] table from path, from its
+// header through its last key; comments around it stay, and so does a
+// comment on its last key's line. A secret not declared is an error.
+func RemoveSecretText(path, data, name string) (string, error) {
+	return editText(path, data, plainSecrets, func(p *Project, d *doc) (string, error) {
+		if _, ok := p.Secrets[name]; !ok {
+			return "", fmt.Errorf("%s: secret %s is not declared", path, name)
+		}
+		table := []string{"secrets", name}
+		start, end := -1, -1
+		for _, s := range d.stmts {
+			switch {
+			case s.header && slices.Equal(s.path, table):
+				start, end = s.start, s.end
+			case s.header:
+				if start >= 0 {
+					return cutBlock(d.data, start, end), nil
+				}
+			case start >= 0:
+				end = s.end
+			}
+		}
+		if start < 0 {
+			return "", fmt.Errorf("%s: secret %s has no [secrets.%s] table: edit project.toml directly", path, name, name)
+		}
+		return cutBlock(d.data, start, end), nil
+	})
+}
+
+// cutBlock returns data without [start, end). The blank line before the
+// block goes with it, unless it is all that separates its neighbours.
+func cutBlock(data string, start, end int) string {
+	rest := data[end:]
+	if strings.HasSuffix(data[:start], "\n\n") && (rest == "" || strings.HasPrefix(rest, "\n")) {
+		start--
+	}
+	return data[:start] + rest
+}
+
+// EditSecretText changes secret name's delivery and services in place;
+// its other keys and comments stay. A nil env leaves the delivery as it
+// is; an empty one removes env (the file /run/secrets/<name>). Nil
+// services leave them as they are.
+func EditSecretText(path, data, name string, env *string, services []string) (string, error) {
+	return editText(path, data, plainSecrets, func(p *Project, d *doc) (string, error) {
+		if _, ok := p.Secrets[name]; !ok {
+			return "", fmt.Errorf("%s: secret %s is not declared", path, name)
+		}
+		table := []string{"secrets", name}
+		out := d.data
+		set := func(key, value string) error {
+			nd, err := parseDoc(out)
+			if err != nil {
+				return err
+			}
+			st := nd.find(table, key)
+			switch {
+			case st != nil && value == "":
+				out = nd.removeStmt(st)
+			case st != nil:
+				out = nd.setValue(st, value)
+			case value != "":
+				out = nd.insertKey(table, key, value)
+			}
+			return nil
+		}
+		if services != nil {
+			if err := set("services", stringArray(services)); err != nil {
+				return "", err
+			}
+		}
+		if env != nil {
+			v := ""
+			if *env != "" {
+				v = QuoteString(*env)
+			}
+			if err := set("env", v); err != nil {
+				return "", err
+			}
+		}
+		return out, nil
+	})
+}
+
+// plainSecrets refuses a [secrets] shape the secret edits can't make by
+// line: a secret must be a [secrets.<name>] table of plain keys.
+func plainSecrets(d *doc) error {
+	for _, s := range d.stmts {
+		if len(s.path) == 0 || s.path[0] != "secrets" {
+			continue
+		}
+		plain := len(s.path) == 2 && !s.array
+		if !s.header {
+			plain = len(s.table) == 2 && len(s.key) == 1
+		}
+		if !plain {
+			return &BlockedError{d.line(s.start), "a secret is not a plain [secrets.<name>] table with plain keys (an inline table or a dotted key)"}
+		}
+	}
+	return nil
+}
+
 // AddAgentText appends an [agents.<name>] table holding a's use and, when set,
 // run at the end of path. An agent name already declared is an error.
 func AddAgentText(path, data, name string, a Agent) (string, error) {

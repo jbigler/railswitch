@@ -178,6 +178,24 @@ railswitch secret add rails_master_key --service rails --env RAILS_MASTER_KEY
 railswitch secret set rails_master_key
 ```
 
+A secret reaches only the services you list, in one of two ways:
+
+- **File** (the default): mounted read-only at `/run/secrets/<name>`.
+  The app reads the file; the value stays out of the environment that
+  every child process inherits and that error reports and `env` dumps
+  show.
+- **Env** (`--env VAR`): the value is the environment variable `VAR`.
+  Use it when the app reads `ENV["VAR"]` and you don't want to change it.
+
+```bash
+railswitch secret edit rails_master_key --file          # or --env VAR, --service id...
+railswitch secret clear rails_master_key                 # removes the value; up asks for it again
+railswitch secret rm rails_master_key                    # removes the declaration and the value
+```
+
+`edit` keeps the value. After an `edit` or an `rm`, running containers
+keep the old setup until `railswitch up` restarts them.
+
 Values live in podman's secret store, never in a file railswitch writes,
 an environment file or a command line. The dashboard's Settings page sets
 them too.

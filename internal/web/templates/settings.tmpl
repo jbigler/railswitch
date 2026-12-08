@@ -113,27 +113,21 @@
 <section class="spanel" data-spanel="tasks" id="tasks">
 <h2>Tasks</h2>
 <p class="note">Commands you run from the <kbd>:</kbd> palette or <code>railswitch task &lt;name&gt;</code>. A pack task you change becomes the project's.</p>
-<details class="more"><summary>More</summary><p class="note">The project's <code>[tasks]</code> over the pack's, run in the app with <code>sh -c</code> in <code>/app</code>. Hide keeps a pack task from the list (<code>name = ""</code>); Restore brings it back. A task with New container ticked (<code>fresh_tasks</code>) always runs in a throwaway container of the app image, never the running app: for a watcher such as retest. A task with Terminal ticked (<code>terminal_tasks</code>) opens in a terminal panel from the <kbd>:</kbd> palette, not as a job: for anything you watch or type into.</p></details>
-<table class="set-table tasks">
-<thead><tr><th>Name</th><th>Command</th><th>From</th><th title="Runs in a new container, never the running app">New container</th><th title="The dashboard opens it in a terminal panel, not as a job">Terminal</th><th></th></tr></thead>
-<tbody>
-{{range .Project.Tasks}}<tr class="task" data-name="{{.Name}}" data-source="{{.Source}}" data-command="{{.Command}}" data-fresh="{{.Fresh}}" data-terminal="{{.Terminal}}" data-stock="{{.Pack}}">
-<td class="mono t-name">{{.Name}}</td>
-<td class="t-cmd">{{if eq .Source "hidden"}}<span class="mono muted">{{.Pack}}</span>{{else}}<input class="mono task-cmd" value="{{.Command}}" autocomplete="off" spellcheck="false" aria-label="Command of {{.Name}}">{{end}}</td>
-<td class="muted t-from">{{if eq .Source "hidden"}}pack, hidden{{else if and (eq .Source "project") .Pack}}project, over the pack's{{else}}{{.Source}}{{end}}</td>
-<td class="t-opt">{{if ne .Source "hidden"}}<label><input type="checkbox" class="task-fresh"{{if .Fresh}} checked{{end}} aria-label="Run {{.Name}} in a new container"><span aria-hidden="true"> New container</span></label>{{end}}</td>
-<td class="t-opt">{{if ne .Source "hidden"}}<label><input type="checkbox" class="task-terminal"{{if .Terminal}} checked{{end}} aria-label="Open {{.Name}} in a terminal"><span aria-hidden="true"> Terminal</span></label>{{end}}</td>
-<td class="act">{{if eq .Source "hidden"}}<button type="button" class="ln rm" data-task-restore>Restore</button>{{else if eq .Source "pack"}}<button type="button" class="ln rm" data-task-hide>Hide</button>{{else if .Pack}}<button type="button" class="ln rm" data-task-remove title="{{.Pack}}">Back to the pack's</button>{{else}}<button type="button" class="ln rm" data-task-remove>Remove</button>{{end}}</td>
-</tr>
-{{else}}<tr><td colspan="6" class="muted">No tasks.</td></tr>
-{{end}}</tbody>
-</table>
+<details class="more"><summary>More</summary><p class="note">The project's <code>[tasks]</code> over the pack's, run in the app with <code>sh -c</code> in <code>/app</code>. Hide keeps a pack task from the list (<code>name = ""</code>); Show brings it back. A task with New container ticked (<code>fresh_tasks</code>) always runs in a throwaway container of the app image, never the running app: for a watcher such as retest. A task with Terminal ticked (<code>terminal_tasks</code>) opens in a terminal panel from the <kbd>:</kbd> palette, not as a job: for anything you watch or type into.</p></details>
+{{$pack := .Project.Pack.Name}}<ul class="srows tasks">
+{{range .Project.Tasks}}<li class="srow task" data-name="{{.Name}}" data-source="{{.Source}}" data-command="{{.Command}}" data-fresh="{{.Fresh}}" data-terminal="{{.Terminal}}" data-stock="{{.Pack}}">
+<div class="srow-name"><span class="mono">{{.Name}}</span> <span class="srow-src">{{if eq .Source "hidden"}}{{$pack}} pack task, hidden{{else if and (eq .Source "project") .Pack}}project, replaces the {{$pack}} pack's{{else if eq .Source "pack"}}from the {{$pack}} pack{{else}}project{{end}}</span></div>
+<div class="srow-acts">{{if eq .Source "hidden"}}<button type="button" class="ln quiet" data-task-restore title="Drop the project's {{.Name}} = &#34;&#34;, so the {{$pack}} pack's task shows again">Show</button>{{else if eq .Source "pack"}}<button type="button" class="ln quiet" data-task-hide title="Add {{.Name}} = &#34;&#34; to the project, which hides the {{$pack}} pack's task">Hide</button>{{else if .Pack}}<button type="button" class="ln quiet" data-task-remove title="Drop the project's command, so the {{$pack}} pack's applies: {{.Pack}}">Use {{$pack}} pack's command</button>{{else}}<button type="button" class="ln quiet" data-task-remove>Remove</button>{{end}}</div>
+<div class="srow-body t-line">{{if eq .Source "hidden"}}<span class="mono muted t-ro">{{.Pack}}</span>{{else}}<input class="mono task-cmd" value="{{.Command}}" autocomplete="off" spellcheck="false" aria-label="Command of {{.Name}}"><span class="t-opts"><label title="Runs in a new container, never the running app"><input type="checkbox" class="task-fresh"{{if .Fresh}} checked{{end}} aria-label="Run {{.Name}} in a new container"> New container</label><label title="The dashboard opens it in a terminal panel, not as a job"><input type="checkbox" class="task-terminal"{{if .Terminal}} checked{{end}} aria-label="Open {{.Name}} in a terminal"> Terminal</label></span>{{end}}</div>
+</li>
+{{else}}<li class="srow muted">No tasks.</li>
+{{end}}</ul>
 <form class="add-row" data-stage="task">
 <input name="name" placeholder="name" class="mono" autocomplete="off" spellcheck="false" required aria-label="Task name" value="{{.NewTask}}">
 <input name="value" placeholder="e.g. bin/rails db:seed" class="mono" autocomplete="off" spellcheck="false" required aria-label="Task command"{{if .NewTask}} autofocus{{end}}>
-<label class="fresh"><input type="checkbox" name="fresh"> New container</label>
+<span class="t-opts"><label class="fresh"><input type="checkbox" name="fresh"> New container</label>
 <label class="fresh"><input type="checkbox" name="terminal"> Terminal</label>
-<button class="ln" disabled>Add</button>
+<button class="ln" disabled>Add</button></span>
 </form>
 </section>
 
@@ -145,28 +139,25 @@
 <dt>Env</dt><dd>The value is an environment variable in those services. Use it when the app reads <span class="mono">ENV["VAR"]</span> and you don't want to change that.</dd>
 </dl>
 {{if .SecretsError}}<p class="red">{{.SecretsError}}</p>
-{{end}}<table class="set-table">
-<thead><tr><th>Name</th><th>Services</th><th>Delivery</th><th>Value</th><th></th></tr></thead>
-<tbody>
-{{range .Secrets}}<tr class="secret"><td class="mono">{{.Name}}{{if .Machine}} <span class="muted" title="railswitch_{{.Name}}, shared by every project that declares it">machine</span>{{end}}</td><td class="mono">{{.Services}}</td><td class="deliv">{{if .Env}}env <span class="mono">{{.Env}}</span>{{else}}file{{end}}</td><td class="when">{{if .Set}}<span class="green">set {{.When}}</span>{{else}}<span class="yellow">not set</span>{{end}}</td>
-<td class="act"><div class="btns"><button type="button" class="ln" data-secret-set="{{.Name}}">Set value</button><button type="button" class="ln" data-secret-edit="{{.Name}}" title="Services, delivery, or remove it">Edit</button></div></td></tr>
-<tr class="secret-edit" data-secret-edit-row="{{.Name}}" hidden><td colspan="5">
-<form method="post" action="{{$.SecretURL}}/edit" class="secret-form secret-fields" data-job="secret-edit">
+{{end}}<ul class="srows secrets">
+{{range .Secrets}}<li class="srow secret" data-secret="{{.Name}}">
+<div class="srow-name"><span class="mono">{{.Name}}</span>{{if .Machine}} <span class="chip" title="railswitch_{{.Name}}, shared by every project that declares it">machine</span>{{end}}</div>
+<div class="srow-meta">to <span class="mono">{{.Services}}</span> · {{if .Env}}env <span class="mono">{{.Env}}</span>{{else}}file <span class="mono">/run/secrets/{{.Name}}</span>{{end}} · {{if .Set}}<span class="green">set {{.When}}</span>{{else}}<span class="yellow">not set</span>{{end}}</div>
+<div class="srow-acts"><button type="button" class="ln" data-secret-set="{{.Name}}">Set value</button><button type="button" class="ln" data-secret-edit="{{.Name}}" title="Services, delivery, or remove it">Edit</button></div>
+<div class="srow-body" data-secret-set-row hidden><form method="post" action="{{$.SecretURL}}" class="secret-form secret-set" data-job="secret"><input type="hidden" name="name" value="{{.Name}}"><label>New value for <span class="mono">{{.Name}}</span> <input type="password" name="value" required autocomplete="off"></label><span class="btns"><button class="ln main">Save</button><button type="button" class="ln" data-secret-cancel>Cancel</button></span></form></div>
+<div class="srow-body" data-secret-edit-row="{{.Name}}" hidden><div class="secret-panel">
+<form method="post" action="{{$.SecretURL}}/edit" class="secret-form secret-fields" data-job="secret-edit" id="secret-edit-{{.Name}}">
 <input type="hidden" name="name" value="{{.Name}}">
 <fieldset><legend>Services that receive {{.Name}}</legend>{{range .Choices}}<label class="check"><input type="checkbox" name="services" value="{{.Name}}"{{if .Checked}} checked{{end}}> <span class="mono">{{.Name}}</span></label>{{end}}</fieldset>
-<fieldset><legend>Delivery</legend><label class="check"><input type="radio" name="delivery" value="file"{{if not .Env}} checked{{end}}> File <span class="mono muted">/run/secrets/{{.Name}}</span></label>{{if .Signing}}<span class="muted">A signing key is always a file.</span>{{else}}<label class="check"><input type="radio" name="delivery" value="env"{{if .Env}} checked{{end}}> Env variable</label> <input name="env" class="mono" autocomplete="off" value="{{.Env}}" placeholder="VAR_NAME" aria-label="Env variable">{{end}}</fieldset>
+<fieldset><legend>Delivery</legend><div class="deliv-grid"><label class="check"><input type="radio" name="delivery" value="file"{{if not .Env}} checked{{end}}> File</label><span class="mono muted">/run/secrets/{{.Name}}</span>{{if .Signing}}<span></span><span class="muted">A signing key is always a file.</span>{{else}}<label class="check"><input type="radio" name="delivery" value="env"{{if .Env}} checked{{end}}> Env variable</label><input name="env" class="mono" autocomplete="off" value="{{.Env}}" placeholder="VAR_NAME" aria-label="Env variable">{{end}}</div></fieldset>
 <p class="note">The value stays as it is.</p>
-<div class="btns start"><button class="ln main">Save</button><button type="button" class="ln" data-secret-edit-cancel>Cancel</button></div>
 </form>
-<form method="post" action="{{$.SecretURL}}/rm" class="secret-rm" data-job="secret-rm" data-confirm="Remove the secret {{.Name}}? Its [secrets.{{.Name}}] table leaves project.toml and its value leaves podman{{if .Machine}}, unless another project declares this machine secret{{end}}. Running services keep it until they restart."><input type="hidden" name="name" value="{{.Name}}"><button class="ln danger">Remove secret</button> <span class="muted">Its declaration and its value both go.</span></form></td></tr>
-{{else}}<tr><td colspan="5" class="muted">No secrets declared.</td></tr>
-{{end}}</tbody>
-</table>
-<form method="post" action="{{.SecretURL}}" class="secret-form secret-set" data-job="secret" hidden>
-<input type="hidden" name="name">
-<label>New value for <span class="mono" data-secret-name></span> <input type="password" name="value" required autocomplete="off"></label>
-<button class="ln main">Save</button><button type="button" class="ln" data-secret-cancel>Cancel</button>
-</form>
+<form method="post" action="{{$.SecretURL}}/rm" class="secret-rm" data-job="secret-rm" id="secret-rm-{{.Name}}" data-confirm="Remove the secret {{.Name}}? Its [secrets.{{.Name}}] table leaves project.toml and its value leaves podman{{if .Machine}}, unless another project declares this machine secret{{end}}. Running services keep it until they restart."><input type="hidden" name="name" value="{{.Name}}"></form>
+<div class="secret-btns"><span class="btns start"><button class="ln main" form="secret-edit-{{.Name}}">Save</button><button type="button" class="ln" data-secret-edit-cancel>Cancel</button></span><button class="ln danger" form="secret-rm-{{.Name}}" title="Its declaration and its value both go">Remove secret</button></div>
+</div></div>
+</li>
+{{else}}<li class="srow muted">No secrets declared.</li>
+{{end}}</ul>
 <details class="add-secret">
 <summary class="ln">Add a secret</summary>
 <form method="post" action="{{.SecretURL}}" class="secret-form secret-fields" data-job="secret">

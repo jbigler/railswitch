@@ -324,6 +324,33 @@ func TestToolsNvimTable(t *testing.T) {
 	}
 }
 
+// TestToolsNvimGitArgs (D246): config_repo and config_ref reach git as
+// arguments, so an option or a remote helper is refused.
+func TestToolsNvimGitArgs(t *testing.T) {
+	for _, c := range []struct {
+		repo, ref, want string
+	}{
+		{"https://github.com/u/cfg", "v2", ""},
+		{"git@github.com:u/cfg.git", "", ""},
+		{"--upload-pack=touch /tmp/x", "", "config_repo"},
+		{"ext::sh -c touch% /tmp/x", "", "remote helper"},
+		{"https://github.com/u/cfg", "--upload-pack=x", "config_ref"},
+	} {
+		p := &Project{Schema: SchemaVersion, Project: Meta{Name: "d", Prefix: "demo", Repo: "https://github.com/acme/demo"}, Stack: StackRef{Pack: "rails@1", App: "rails"}}
+		p.Tools.Nvim = &NvimTool{ConfigRepo: c.repo, ConfigRef: c.ref}
+		err := p.Validate()
+		if c.want == "" {
+			if err != nil && strings.Contains(err.Error(), "tools.nvim") {
+				t.Errorf("%q %q: %v", c.repo, c.ref, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), "tools.nvim") || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q %q: %v; want an error naming %s", c.repo, c.ref, err, c.want)
+		}
+	}
+}
+
 func TestGitSigningValidate(t *testing.T) {
 	for _, c := range []struct {
 		name string

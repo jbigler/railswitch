@@ -1043,3 +1043,46 @@ func (d *doc) insertTop(line string) string {
 	}
 	return insertAt(d.data, at, line)
 }
+
+// NvimKeys are the [tools.nvim] keys SetNvim edits (D54).
+var NvimKeys = []string{"config_repo", "config_ref"}
+
+// SetNvim sets [tools.nvim] key (one of NvimKeys) to value; "" removes
+// the key (D246). The table must be there as a [tools.nvim] header with
+// plain keys: a project without nvim is an error (this edit never turns
+// it on), and an inline table or a dotted key is blocked.
+func SetNvim(data, key, value string) (string, error) {
+	if !slices.Contains(NvimKeys, key) {
+		return "", fmt.Errorf("tools.nvim.%s: unknown key (keys: %s)", key, strings.Join(NvimKeys, ", "))
+	}
+	d, err := parseDoc(data)
+	if err != nil {
+		return "", fmt.Errorf("project.toml: %w", err)
+	}
+	table := []string{"tools", "nvim"}
+	header := false
+	for _, s := range d.stmts {
+		if len(s.path) == 0 || s.path[0] != "tools" {
+			continue
+		}
+		plain := s.header && !s.array && slices.Equal(s.path, table) ||
+			!s.header && slices.Equal(s.table, table) && len(s.key) == 1
+		if !plain {
+			return "", &BlockedError{d.line(s.start), "tools is not a plain [tools.nvim] table with plain keys (an inline table, a dotted key or another table form)"}
+		}
+		header = header || s.header
+	}
+	if !header {
+		return "", errors.New("project.toml has no [tools.nvim]: the project has no nvim")
+	}
+	s := d.find(table, key)
+	switch {
+	case value == "" && s == nil:
+		return data, nil
+	case value == "":
+		return d.removeStmt(s), nil
+	case s != nil:
+		return d.setValue(s, QuoteString(value)), nil
+	}
+	return d.insertKey(table, key, QuoteString(value)), nil
+}

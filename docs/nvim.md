@@ -12,6 +12,11 @@ config_ref  = "v2"                                       # optional: a branch or
 `project new --tool nvim` writes an empty `[tools.nvim]` table. The old
 `[tools] nvim = true` is refused; write the table instead.
 
+Once the table is there, the dashboard's Settings → nvim tab edits
+`config_repo` and `config_ref` (D246). Both reach git as arguments, so a
+value that starts with `-` or names a remote helper (`ext::…`) is
+refused, from the tab and in `project.toml` alike.
+
 ## Tools in the image
 
 Besides Neovim (built from source on the project's base image, so it

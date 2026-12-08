@@ -65,6 +65,9 @@ var ops = map[string]opSpec{
 	"agent.setup": {required: []string{"key"}},
 	// key is the agent that becomes the project's default (D215).
 	"agent.default": {required: []string{"key"}},
+	// key is config.NvimKeys' config_repo or config_ref; value "" removes
+	// it (D246).
+	"nvim.set": {required: []string{"key"}, optional: []string{"value"}},
 }
 
 func (e Edit) fields() map[string]string {
@@ -150,6 +153,8 @@ func ApplyText(data string, e Edit) (string, error) {
 		return config.SetAgentSetup(data, e.Key, e.Values)
 	case "agent.default":
 		return config.SetDefaultAgent(data, e.Key)
+	case "nvim.set":
+		return config.SetNvim(data, e.Key, e.Value)
 	}
 	return "", fmt.Errorf("unknown op %q", e.Op)
 }

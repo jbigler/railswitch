@@ -33,6 +33,8 @@ test("target: a later edit of the same thing replaces the earlier", () => {
   assert.equal(target({ op: "task.terminal.add", name: "x" }), target({ op: "task.terminal.remove", name: "x" }));
   assert.notEqual(target({ op: "env.set", name: "A" }), target({ op: "env.set", name: "B" }));
   assert.equal(target({ op: "firewall.allow.add", key: "app", value: "h" }), "fw app h");
+  assert.equal(target({ op: "nvim.set", key: "config_repo", value: "a" }), target({ op: "nvim.set", key: "config_repo" }));
+  assert.notEqual(target({ op: "nvim.set", key: "config_repo" }), target({ op: "nvim.set", key: "config_ref" }));
 });
 
 test("hookLines: one command per line, blanks dropped", () => {

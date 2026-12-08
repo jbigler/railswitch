@@ -393,7 +393,7 @@ The title row has **Save as template** and **Edit project.toml** on its
 right. Under it, one line names the project, its repository, base branch
 and prefix (read-only: the prefix names every container, volume, network
 and hostname). Then come the tabs, the same bar as a worktree's: Pack,
-Firewall, Commands, Environment, Links, Tasks and Secrets. One section
+Firewall, Commands, Environment, Links, Tasks, Secrets and nvim. One section
 shows at a time; the page opens on the tab its address names (`#tasks`,
 `#firewall`; `#hooks` and `#agent-setup` open Commands), else the one
 last shown in this browser tab, else Pack. The staged panel stays
@@ -525,6 +525,15 @@ explanation is behind a disclosure.
   press the button. Secrets act at once; they are not staged. An add
   whose value podman does not store leaves no declaration, so it can be
   sent again.
+- **nvim** (`#nvim`, D246): with `project show`'s `nvim` set, two fields,
+  Config repo (`[tools.nvim] config_repo`) and Branch or tag
+  (`config_ref`), each staged as `nvim.set` when it changes; emptied, it
+  stages the key's removal. Under them: the repo's host is allowed
+  through nvim's firewall; **Update nvim config** in a worktree's
+  Terminal menu takes new commits; a changed repo reaches an existing
+  config only after `railswitch nvim reset-config`. Without `[tools.nvim]`
+  the tab says the project has no nvim and links **Edit project.toml**;
+  the tab doesn't turn nvim on or off.
 - **Save as template** (the title row's button, which opens its form): a name (`[a-z][a-z0-9-]*`) and a version (a
   whole number from 1) run `railswitch template export --name <n>
   --version <N>` as a project-level job. It writes

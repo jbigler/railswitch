@@ -34,7 +34,7 @@ type edit struct {
 	Values []string `json:"values,omitempty"`
 }
 
-var editOps = []string{"pack", "firewall.mode", "firewall.allow.add", "firewall.allow.remove", "option", "env.set", "env.unset", "link.add", "link.remove", "link.hide", "link.show", "task.set", "task.unset", "task.fresh.add", "task.fresh.remove", "task.terminal.add", "task.terminal.remove", "hooks.set", "agent.setup", "agent.default"}
+var editOps = []string{"pack", "firewall.mode", "firewall.allow.add", "firewall.allow.remove", "option", "env.set", "env.unset", "link.add", "link.remove", "link.hide", "link.show", "task.set", "task.unset", "task.fresh.add", "task.fresh.remove", "task.terminal.add", "task.terminal.remove", "hooks.set", "agent.setup", "agent.default", "nvim.set"}
 
 // maxEdits is the largest edit list or project.toml the page posts.
 const maxEdits = 1 << 20
@@ -71,7 +71,7 @@ func parseEdits(b []byte) ([]edit, []byte, error) {
 func (settingsView) Tabs() tabsView {
 	return tabsView{Label: "Settings sections", Stab: true, Tabs: []tabView{
 		{Key: "pack", Label: "Pack"}, {Key: "firewall", Label: "Firewall", BadgeID: "fw-count"}, {Key: "commands", Label: "Commands"},
-		{Key: "env", Label: "Environment"}, {Key: "links", Label: "Links"}, {Key: "tasks", Label: "Tasks"}, {Key: "secrets", Label: "Secrets"},
+		{Key: "env", Label: "Environment"}, {Key: "links", Label: "Links"}, {Key: "tasks", Label: "Tasks"}, {Key: "secrets", Label: "Secrets"}, {Key: "nvim", Label: "nvim"},
 	}}
 }
 
@@ -341,6 +341,19 @@ func editTitle(show projectShow, e edit) string {
 		return "Task " + e.Name + ": removed"
 	case "agent.default":
 		return "Default agent: " + e.Key
+	case "nvim.set":
+		old := ""
+		if n := show.Nvim; n != nil {
+			old = map[string]string{"config_repo": n.ConfigRepo, "config_ref": n.ConfigRef}[e.Key]
+		}
+		label := map[string]string{"config_repo": "nvim config repo", "config_ref": "nvim config branch or tag"}[e.Key]
+		switch {
+		case e.Value == "":
+			return label + ": removed"
+		case old == "":
+			return fmt.Sprintf("%s: %q", label, e.Value)
+		}
+		return fmt.Sprintf("%s: %q → %q", label, old, e.Value)
 	case "agent.setup":
 		switch n := len(e.Values); n {
 		case 0:

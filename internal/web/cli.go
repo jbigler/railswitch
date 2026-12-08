@@ -241,6 +241,13 @@ type projectShow struct {
 	AddChoices []string      `json:"add_choices"`
 	Used       []string      `json:"used"` // the stack's pack, option and agent refs
 	File       string        `json:"file"`
+	Nvim       *nvimShow     `json:"nvim"` // [tools.nvim]; nil: no nvim (D246)
+}
+
+// nvimShow is [tools.nvim]: the config repo and its branch or tag.
+type nvimShow struct {
+	ConfigRepo string `json:"config_repo"`
+	ConfigRef  string `json:"config_ref"`
 }
 
 // agentShow is one of project show's agents: its setup commands (D133).

@@ -811,3 +811,45 @@ func TestCheckFloor(t *testing.T) {
 func setImageBase(path, value string) error {
 	return editFile(path, func(data string) (string, error) { return SetImageBaseText(path, data, value) })
 }
+
+// TestSetNvim (D246): it sets, replaces and removes a [tools.nvim] key in
+// place; a header-only table gets the key; a project without nvim, an
+// inline table or a dotted key is refused, and an unknown key too.
+func TestSetNvim(t *testing.T) {
+	const base = "schema = 1\n\n[tools.nvim]\nconfig_repo = \"https://x/a.git\" # mine\n\n[env]\nA = \"1\"\n"
+	got, err := SetNvim(base, "config_repo", "https://x/b.git")
+	if err != nil || got != strings.Replace(base, "a.git", "b.git", 1) {
+		t.Fatalf("replace: %q, %v", got, err)
+	}
+	got, err = SetNvim(base, "config_ref", "v2")
+	if err != nil || got != strings.Replace(base, "# mine\n", "# mine\nconfig_ref = \"v2\"\n", 1) {
+		t.Fatalf("add: %q, %v", got, err)
+	}
+	got, err = SetNvim(base, "config_repo", "")
+	if err != nil || got != "schema = 1\n\n[tools.nvim]\n\n[env]\nA = \"1\"\n" {
+		t.Fatalf("remove: %q, %v", got, err)
+	}
+	if got, err = SetNvim(base, "config_ref", ""); err != nil || got != base {
+		t.Fatalf("remove absent: %q, %v", got, err)
+	}
+	empty := "schema = 1\n\n[tools.nvim]\n\n[env]\nA = \"1\"\n"
+	got, err = SetNvim(empty, "config_repo", "https://x/a.git")
+	if err != nil || got != "schema = 1\n\n[tools.nvim]\nconfig_repo = \"https://x/a.git\"\n\n[env]\nA = \"1\"\n" {
+		t.Fatalf("header only: %q, %v", got, err)
+	}
+	if _, err := SetNvim("schema = 1\n", "config_repo", "https://x/a.git"); err == nil || !strings.Contains(err.Error(), "no [tools.nvim]") {
+		t.Errorf("no nvim: %v", err)
+	}
+	var b *BlockedError
+	for _, doc := range []string{
+		"[tools]\nnvim = { config_repo = \"https://x/a.git\" }\n",
+		"[tools.nvim]\n[tools]\nnvim.config_ref = \"v1\"\n",
+	} {
+		if _, err := SetNvim(doc, "config_repo", "https://x/b.git"); !errors.As(err, &b) {
+			t.Errorf("%q: %v; want blocked", doc, err)
+		}
+	}
+	if _, err := SetNvim(base, "memory", "1g"); err == nil || !strings.Contains(err.Error(), "unknown key") {
+		t.Errorf("unknown key: %v", err)
+	}
+}

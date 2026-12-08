@@ -170,6 +170,21 @@
 </form>
 </details>
 </section>
+
+<section class="spanel" data-spanel="nvim" id="nvim">
+<h2>nvim</h2>
+{{with .Project.Nvim}}<p class="note">nvim's config is a git repository, cloned into a volume that every worktree's nvim shares the first time nvim starts.</p>
+<div class="nvim-grid">
+<label for="nvim-repo">Config repo</label><input id="nvim-repo" class="mono nvim-key" data-key="config_repo" data-orig="{{.ConfigRepo}}" value="{{.ConfigRepo}}" placeholder="https://github.com/you/nvim-config.git" autocomplete="off" spellcheck="false">
+<label for="nvim-ref">Branch or tag</label><input id="nvim-ref" class="mono nvim-key" data-key="config_ref" data-orig="{{.ConfigRef}}" value="{{.ConfigRef}}" placeholder="the repo's default branch" autocomplete="off" spellcheck="false">
+</div>
+<ul class="note nvim-notes">
+<li>The repo's host is allowed through nvim's firewall. A private repo on github.com uses the <span class="mono">github_token</span> secret given to nvim.</li>
+<li>To take new commits, use <b>Update nvim config</b> in a worktree's <b>Terminal ▾</b> menu.</li>
+<li>An existing config stays as it is when the repo changes: run <code>railswitch nvim reset-config</code> to clone the new one at the next start.</li>
+</ul>
+{{else}}<p class="note">This project has no nvim. Add a <code>[tools.nvim]</code> table with <a href="{{$.FileURL}}">Edit project.toml</a> to turn it on.</p>
+{{end}}</section>
 {{end}}</section>
 <section class="pane">
 {{template "staged" .Staged}}

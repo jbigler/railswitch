@@ -133,7 +133,14 @@ that worktree's detail, with `← worktrees` above it back to the list (the
 browser's back button works too). Clicking a worktree opens its detail;
 ↑↓ moves the selection without leaving the list. The other pages stack
 their two panes; a settings table
-still wider than the window scrolls its pane.
+still wider than the window scrolls its pane. A Settings tab fits the
+width of its own pane, not the window, since the side pane takes 340 px
+even on a wide window (D242). Action buttons wrap instead of pushing a
+table past the pane. A blocked firewall row's two buttons stack, at
+one width, when the tab is narrower than 40rem, and go under the host
+when it is narrower than 26rem. Tasks and Secrets are lists of the same
+kind of row (D244): a secret's two buttons stack the same way, a task's
+checkboxes wrap under its command together, and an add row wraps.
 
 - **Header** (D170): it stays at the top of the window as the page
   scrolls (D205). "RailSwitch", then the labelled **project** group:
@@ -425,18 +432,23 @@ explanation is behind a disclosure.
   blocked under enforce" or "Blocked, or would be under enforce" by the
   containers' modes, and has one group per container (its name, its
   mode, the list its hosts go to), the most refused name first. A row
-  is a rejected address with its host, or a name the container's DNS
-  filter refused (D195: "DNS" and "<n> tries"). **Allow** stages
-  `firewall.allow.add` (lasting, from each container's next start) when
-  the row has a host and the container has a list; ticking rows and
-  pressing **Allow selected** stages them together. A container under
-  enforce that runs a worktree's service also gets a live allow (D184):
-  **Allow for** with 10 minutes, 1 hour or until it restarts, or, for a
-  refused name, only **Allow until restart**, since a timed allow opens
-  addresses and the DNS filter would still refuse the name.
-  `POST /p/<prefix>/<slug>/fw-allow/<service>` (`host`, `for`: `10m`,
-  `1h` or `restart`) runs `railswitch fw allow [--for <d>] <service>
-  <host>` as a job, in that running container now. One of the project's
+  shows the host (or the address, when it has no host) and, under it,
+  what was blocked: "DNS lookup refused · <n> tries" for a name the
+  container's DNS filter refused (D195), "connection to <address>
+  <proto>/<port>" for a rejected address. A row with a host, in a
+  container with a list, has two buttons (D243). **Allow until
+  restart** opens it now in that running container only:
+  `POST /p/<prefix>/<slug>/fw-allow/<service>` (`host`, `for=restart`)
+  runs `railswitch fw allow <service> <host>` as a job. Only a
+  container under enforce that runs a worktree's service has it.
+  **Allow permanently** stages `firewall.allow.add` (every container on
+  that list gets it from its next start) and, where the row has the
+  live allow, runs it too, so the host works now without a restart.
+  Where it has none, the button says "from its next start". Ticking
+  rows and pressing **Allow selected** does the same for each. The
+  dashboard offers no timed allow: a refused name can't be timed (the
+  DNS filter would still refuse it), and `railswitch fw allow --for`
+  keeps it for addresses. The route still takes `for=10m` and `1h`. One of the project's
   own names (`*.<prefix>.localhost`) is marked "this project's own
   service" and has no button. A data container has nothing to allow; a
   container with no hook is named.
@@ -468,14 +480,19 @@ explanation is behind a disclosure.
   project's own `[[links]]` only. The add form needs both a label and an
   address. Use `{worktree.host}`, `{worktree.slug}` or `{branch}`; they
   are filled in per worktree.
-- **Tasks** (`#tasks`, D156): `project show`'s `tasks`, each with its
-  command and where it comes from: `pack`, `project`, `project, over the
-  pack's`, or `pack, hidden`. Editing a command stages `task.set` when you
+- **Tasks** (`#tasks`, D156): `project show`'s `tasks`, one row each
+  (D244): the name in bold with where it comes from beside it ("from
+  the <pack> pack", "project", "project, replaces the <pack> pack's",
+  "<pack> pack task, hidden"; `<pack>` is the pack's name from its ref,
+  `local:acme-rails@1` is "acme-rails"), its button on the right,
+  and under it the command and its New container and Terminal
+  checkboxes. Editing a command stages `task.set` when you
   leave the field (a pack task you change becomes the project's; an
   emptied box stages nothing). A pack task has Hide (`task.set` with an
-  empty value: `name = ""`); a project task has Remove, or "Back to the
-  pack's" when it overrides one (`task.unset`); a hidden pack task has
-  Restore (`task.unset`). New container (`fresh_tasks`, D171) runs the
+  empty value: `name = ""`); a project task has Remove, or "Use <pack>
+  pack's command" when it replaces one (`task.unset`); a hidden pack task
+  has Show (`task.unset`). Show and "Use <pack> pack's command" do the
+  same: they drop the project's entry for the name. New container (`fresh_tasks`, D171) runs the
   task in a throwaway container of the app image, never the running app:
   ticking it stages `task.fresh.add`, clearing it `task.fresh.remove`;
   Hide and Remove clear it too, since a `fresh_tasks` name with no task is
@@ -489,16 +506,17 @@ explanation is behind a disclosure.
   focuses its command: the palette's "new task" opens it.
 - **Secrets:** above the list, what File and Env delivery mean (a file
   at `/run/secrets/<name>`, kept out of the environment; or an env
-  variable, for an app that reads `ENV`). One row per declared secret:
-  services, delivery (`file` or `env <VAR>`), set (with its date) or not
-  set, `machine` for a machine secret; never the value. "Set
-  value" opens one value field under the list for that secret; Save
-  runs `railswitch secret set <name>` as a job. "Edit" opens a form under
-  the row: the services that receive it (its own ticked, then the
+  variable, for an app that reads `ENV`). One row per declared secret
+  (D244): the name in bold (`machine` beside a machine secret), under it
+  "to <services> · file /run/secrets/<name>" or "env <VAR>", "· set
+  <date>" or "· not set"; never the value. "Set value" and "Edit" open
+  inside the row, one at a time; Cancel closes either and clears its
+  form. Set value's Save runs `railswitch secret set <name>` as a job.
+  Edit holds the services that receive it (its own ticked, then the
   project's others) and the delivery (File, or Env variable with its
   name; a signing key is a file only); Save runs `railswitch secret edit
   <name> --file|--env VAR --service <id>…`, which keeps the value.
-  Under it, "Remove secret" asks first, then runs `railswitch secret rm <name>`: the
+  Beside Save and Cancel, "Remove secret" asks first, then runs `railswitch secret rm <name>`: the
   declaration and the value go (D241); if the job fails, reload to see
   what is left. "Add a secret"
   (name, the services that receive it, File or Env variable, value)

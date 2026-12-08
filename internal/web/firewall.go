@@ -60,15 +60,23 @@ type fwBlockedGroup struct {
 
 type fwBlockedRow struct {
 	Addr, Host, Profile string
-	Reason              string // "DNS", or the address and port rejected
+	Reason              string // what was blocked: the refused lookup, or the connection
 	Count               int    // a refused name's lookups; 0 for an address
 	Slug, Service       string // the worktree service the container runs; "": none (e.g. exec's)
-	// Refused: a name the DNS filter refused (D195). fw allow --for opens
-	// addresses only, so only "until it restarts" makes the name resolve.
-	Refused bool
 	// Own: one of the project's own *.<prefix>.localhost names, which no
 	// allow list is for.
 	Own bool
+}
+
+// Tries is how often a refused name was looked up, as the row says it.
+func (r fwBlockedRow) Tries() string {
+	switch r.Count {
+	case 0:
+		return ""
+	case 1:
+		return "1 try"
+	}
+	return fmt.Sprintf("%d tries", r.Count)
 }
 
 // CanList reports whether the row's host can go into an allow list.
@@ -173,10 +181,10 @@ func (s *Server) settingsBlocked(w http.ResponseWriter, r *http.Request) {
 		// A name its DNS filter refused (D195): no address, but a host to
 		// allow like any other.
 		for _, x := range c.Refused {
-			add(fwBlockedRow{Host: x.Name, Reason: "DNS", Count: x.Count, Refused: true})
+			add(fwBlockedRow{Host: x.Name, Reason: "DNS lookup refused", Count: x.Count})
 		}
 		for _, x := range c.Rejected {
-			add(fwBlockedRow{Addr: x.Addr, Host: x.Host, Reason: strings.TrimSpace(x.Addr + " " + x.Proto + "/" + x.Port)})
+			add(fwBlockedRow{Addr: x.Addr, Host: x.Host, Reason: "connection to " + strings.TrimSpace(x.Addr+" "+x.Proto+"/"+x.Port)})
 		}
 		if len(g.Rows) == 0 {
 			continue

@@ -1021,6 +1021,15 @@ document.addEventListener("click", (e) => {
   if (stab) showStab(stab.dataset.stab);
 });
 
+// allowPermanently stages host into prof's allow list and, where the row's
+// container can take a live allow, opens it there now too (D243), so it
+// works before any restart: the list reaches containers at their next start.
+function allowPermanently(row, prof, host) {
+  stage({ op: "firewall.allow.add", key: prof, value: host }, false);
+  const live = row && $("form.fw-live", row);
+  if (live) live.requestSubmit();
+}
+
 // loadBlocked swaps in the Firewall card's "Would be blocked", which the
 // server reads after the page: it inspects every container.
 async function loadBlocked() {
@@ -1115,7 +1124,7 @@ function syncLeft() {
   }
   // A task row shows its staged command; struck through when it goes
   // (removed, or hidden: set to ""), highlighted when it changes or comes back.
-  $$("tr.task").forEach((row) => {
+  $$(".srow.task").forEach((row) => {
     const e = stagedFor("task " + row.dataset.name);
     const input = $(".task-cmd", row);
     const gone = !!e && ((e.op === "task.set" && e.value === "") || (e.op === "task.unset" && row.dataset.source !== "hidden"));
@@ -1281,6 +1290,19 @@ function secretDelivery(f) {
   env.required = on;
 }
 
+// secretClose closes a secret row's open panels except keep, resetting their
+// forms: a typed value leaves the page.
+function secretClose(row, keep) {
+  for (const body of $$(".srow-body", row)) {
+    if (body === keep) continue;
+    for (const f of $$("form", body)) {
+      f.reset();
+      secretDelivery(f);
+    }
+    body.hidden = true;
+  }
+}
+
 // Add buttons wait for their required fields.
 function addReady(f) {
   $("button", f).disabled = $$("input[required]", f).some((i) => !i.value.trim());
@@ -1289,35 +1311,28 @@ function addReady(f) {
 if (view.startsWith("settings")) {
   document.addEventListener("click", (e) => {
     const t = e.target;
+    // A secret's Set value and Edit open inside its row, one at a time.
     const secretSet = t.closest("[data-secret-set]");
     if (secretSet) {
-      const f = $("form.secret-set");
-      f.hidden = false;
-      f.elements.name.value = secretSet.dataset.secretSet;
-      $("[data-secret-name]", f).textContent = secretSet.dataset.secretSet;
-      return f.elements.value.focus();
-    }
-    if (t.closest("[data-secret-cancel]")) {
-      const f = $("form.secret-set");
-      f.reset();
-      f.hidden = true;
+      const row = secretSet.closest(".srow");
+      const body = $("[data-secret-set-row]", row);
+      secretClose(row, body);
+      body.hidden = !body.hidden;
+      if (!body.hidden) $("input[name=value]", body).focus();
       return;
     }
+    if (t.closest("[data-secret-cancel]")) return secretClose(t.closest(".srow"));
     const secretEdit = t.closest("[data-secret-edit]");
     if (secretEdit) {
-      const row = $$("tr[data-secret-edit-row]").find((r) => r.dataset.secretEditRow === secretEdit.dataset.secretEdit);
-      if (row) row.hidden = !row.hidden;
+      const row = secretEdit.closest(".srow");
+      const body = $("[data-secret-edit-row]", row);
+      secretClose(row, body);
+      body.hidden = !body.hidden;
       return;
     }
-    if (t.closest("[data-secret-edit-cancel]")) {
-      const f = t.closest("form");
-      f.reset();
-      secretDelivery(f);
-      f.closest("tr").hidden = true;
-      return;
-    }
+    if (t.closest("[data-secret-edit-cancel]")) return secretClose(t.closest(".srow"));
     if (t.closest("[data-fw-allow-selected]")) {
-      for (const box of $$(".fw-pick:checked")) stage({ op: "firewall.allow.add", key: box.dataset.prof, value: box.dataset.host }, false);
+      for (const box of $$(".fw-pick:checked")) allowPermanently(box.closest(".fw-row"), box.dataset.prof, box.dataset.host);
       return;
     }
     const undo = t.closest("[data-undo]");
@@ -1340,7 +1355,7 @@ if (view.startsWith("settings")) {
       return stage({ op: "firewall.allow.remove", key: row.dataset.prof, value: row.dataset.host }, false);
     }
     const fwAllow = t.closest("[data-fw-allow]");
-    if (fwAllow) return stage({ op: "firewall.allow.add", key: fwAllow.dataset.prof, value: fwAllow.dataset.host }, false);
+    if (fwAllow) return allowPermanently(fwAllow.closest(".fw-row"), fwAllow.dataset.prof, fwAllow.dataset.host);
     // Hiding or removing a task takes it out of fresh_tasks and
     // terminal_tasks too: a name there with no task is a render error.
     const unfresh = (row) => {
@@ -1349,12 +1364,12 @@ if (view.startsWith("settings")) {
     };
     const taskHide = t.closest("[data-task-hide]");
     if (taskHide) {
-      unfresh(taskHide.closest("tr"));
-      return stage({ op: "task.set", name: taskHide.closest("tr").dataset.name, value: "" }, false);
+      unfresh(taskHide.closest(".task"));
+      return stage({ op: "task.set", name: taskHide.closest(".task").dataset.name, value: "" }, false);
     }
     const taskRm = t.closest("[data-task-remove], [data-task-restore]");
     if (taskRm) {
-      const row = taskRm.closest("tr");
+      const row = taskRm.closest(".task");
       if (t.closest("[data-task-remove]") && !row.dataset.stock) unfresh(row); // back to the pack's keeps the task
       return stage({ op: "task.unset", name: row.dataset.name }, false);
     }
@@ -1377,16 +1392,16 @@ if (view.startsWith("settings")) {
       return stage({ op: "env.set", name: row.dataset.name, value: t.value }, t.value === row.dataset.value);
     }
     if (t.classList.contains("task-cmd")) {
-      const row = t.closest("tr");
+      const row = t.closest(".task");
       // An emptied box is no edit: Hide or Remove says that.
       return stage({ op: "task.set", name: row.dataset.name, value: t.value.trim() }, t.value.trim() === row.dataset.command || !t.value.trim());
     }
     if (t.classList.contains("task-fresh")) {
-      const row = t.closest("tr");
+      const row = t.closest(".task");
       return stage({ op: t.checked ? "task.fresh.add" : "task.fresh.remove", name: row.dataset.name }, t.checked === (row.dataset.fresh === "true"));
     }
     if (t.classList.contains("task-terminal")) {
-      const row = t.closest("tr");
+      const row = t.closest(".task");
       return stage({ op: t.checked ? "task.terminal.add" : "task.terminal.remove", name: row.dataset.name }, t.checked === (row.dataset.terminal === "true"));
     }
     if (t.classList.contains("agent-default-sel")) {
@@ -1466,7 +1481,7 @@ if (view.startsWith("settings")) {
       } else {
         f.reset(); // the value leaves the page at once
         secretDelivery(f);
-        if (f.classList.contains("secret-set")) f.hidden = true;
+        if (f.classList.contains("secret-set")) f.closest(".srow-body").hidden = true;
         startJob(f.action, data, secretDone);
       }
     }

@@ -270,6 +270,22 @@ type packRow struct {
 	Choices []string `json:"choices"`
 }
 
+// Name is the pack's name as the Tasks tab says it: its ref without the
+// source or the version ("local:acme-rails@1" is "acme-rails").
+func (p packRow) Name() string {
+	n := p.Ref
+	if i := strings.LastIndexAny(n, ":/"); i >= 0 {
+		n = n[i+1:]
+	}
+	if i := strings.IndexByte(n, '@'); i >= 0 {
+		n = n[:i]
+	}
+	if n == "" {
+		return "app" // no ref: "the app pack"
+	}
+	return n
+}
+
 type optionRow struct {
 	Key     string   `json:"key"`
 	Slot    bool     `json:"slot"`

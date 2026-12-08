@@ -122,7 +122,11 @@ func TestSettingsPageRenders(t *testing.T) {
 		`data-label="Mailer previews" data-hidden="true"`, `<td class="muted">pack web@1</td>`,
 		"{worktree.host}/flipper", "<code>{worktree.host}</code>, <code>{worktree.slug}</code>",
 		`<span class="green">set 2026-10-25</span>`, `<span class="yellow">not set</span>`, `env <span class="mono">API_KEY</span>`, "web, db",
-		`data-secret-edit="api_key"`, `action="/p/ftest/settings/secret/edit"`, `action="/p/ftest/settings/secret/rm" class="secret-rm" data-job="secret-rm" data-confirm="Remove the secret token?`,
+		`data-secret-edit="api_key"`, `action="/p/ftest/settings/secret/edit"`, `action="/p/ftest/settings/secret/rm" class="secret-rm" data-job="secret-rm" id="secret-rm-token" data-confirm="Remove the secret token?`,
+		`<button class="ln danger" form="secret-rm-token"`, `<button class="ln main" form="secret-edit-api_key">Save</button>`,
+		`to <span class="mono">web, db</span> · file <span class="mono">/run/secrets/token</span> · <span class="yellow">not set</span>`,
+		// Set value opens in the secret's own row.
+		`<div class="srow-body" data-secret-set-row hidden><form method="post" action="/p/ftest/settings/secret" class="secret-form secret-set" data-job="secret"><input type="hidden" name="name" value="token">`,
 		`<input name="env" class="mono" autocomplete="off" value="API_KEY"`,
 		`name="services" value="web"`, `name="services" value="db"`,
 		`data-preview="/p/ftest/settings/preview"`, `action="/p/ftest/settings/secret"`, `href="/p/ftest/settings/file"`,
@@ -162,12 +166,13 @@ func TestSettingsPageRenders(t *testing.T) {
 // task edits stage like any other and title by what they do.
 func TestSettingsTasks(t *testing.T) {
 	f := settingsFixture(t)
+	f.cli.set("--json -C /ws/ftest project show", strings.Replace(projectShowJSON, `"options":[`, `"pack":{"ref":"local:filial-rails@1","choices":["local:filial-rails@1"]},"options":[`, 1))
 	body := f.do(req("GET", "/p/ftest/settings?task=db:seed", nil)).Body.String()
 	for _, want := range []string{
 		`<section class="spanel" data-spanel="tasks" id="tasks">`, `<button type="button" data-stab="tasks">Tasks</button>`,
-		`data-name="console" data-source="hidden" data-command=""`, `<span class="mono muted">bin/rails console</span>`, "pack, hidden", "data-task-restore",
-		`data-name="lint" data-source="project"`, `value="bin/rubocop"`, `<button type="button" class="ln rm" data-task-remove>Remove</button>`,
-		`data-name="test" data-source="project"`, "project, over the pack's", `data-task-remove title="bin/rails test">Back to the pack's</button>`,
+		`data-name="console" data-source="hidden" data-command=""`, `<span class="mono muted t-ro">bin/rails console</span>`, "filial-rails pack task, hidden", "data-task-restore", ">Show</button>",
+		`data-name="lint" data-source="project"`, `value="bin/rubocop"`, `<button type="button" class="ln quiet" data-task-remove>Remove</button>`,
+		`data-name="test" data-source="project"`, "project, replaces the filial-rails pack's", `bin/rails test">Use filial-rails pack's command</button>`, "from the filial-rails pack",
 		`data-name="test:system" data-source="pack"`, "data-task-hide",
 		`<input type="checkbox" class="task-fresh" checked aria-label="Run lint in a new container">`, `<input type="checkbox" class="task-fresh" aria-label="Run test in a new container">`,
 		`<input type="checkbox" class="task-terminal" checked aria-label="Open lint in a terminal">`, `<input type="checkbox" class="task-terminal" aria-label="Open test in a terminal">`,
@@ -639,5 +644,14 @@ func TestStaleMarker(t *testing.T) {
 	}
 	if body := f.do(req("GET", "/p/ftest/main", nil)).Body.String(); strings.Contains(body[strings.Index(body, `id="detail"`):], "restart to apply") {
 		t.Error("detail of main has the marker")
+	}
+}
+
+// The Tasks tab names the pack by its ref without the source or version.
+func TestPackName(t *testing.T) {
+	for ref, want := range map[string]string{"rails@1": "rails", "local:filial-rails@1": "filial-rails", "lib:acme/django@2": "django", "": "app"} {
+		if got := (packRow{Ref: ref}).Name(); got != want {
+			t.Errorf("%q: %q, want %q", ref, got, want)
+		}
 	}
 }

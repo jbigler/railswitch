@@ -137,7 +137,7 @@ a.pal-task{color:var(--text);text-decoration:none}
 .chip.yellow{color:var(--yellow);border-color:var(--yellow)}
 .chip.red{color:var(--red);border-color:var(--red)}
 .set-table td{white-space:normal}
-.set-table input:not([type=checkbox]):not([type=radio]),.add-row input,.secret-form input:not([type=checkbox]):not([type=radio]),.toml{padding:3px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
+.set-table input:not([type=checkbox]):not([type=radio]),.srow .task-cmd,.add-row input,.secret-form input:not([type=checkbox]):not([type=radio]),.toml{padding:3px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
 .set-table .env-value,.set-table .task-cmd{width:100%}
 .set-table .addr{overflow-wrap:anywhere}
 .set-table tr.staged td{background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
@@ -149,21 +149,16 @@ a.pal-task{color:var(--text);text-decoration:none}
 .secrets-needed form[data-start-base]{margin-top:8px}
 .secret-form input:not([type=checkbox]):not([type=radio]){min-width:0;width:10em}
 .secret-form button{white-space:nowrap}
-.set-table tr.secret td.mono{overflow-wrap:anywhere}
 .set-table tr.env-new td.mono{overflow-wrap:anywhere}
-.set-table tr.secret td:first-child{white-space:nowrap}
 .secret-form.secret-fields{display:block}
 .secret-fields>label{display:block;margin:8px 0}
 .secret-fields label.check{display:inline-block;margin:2px 14px 2px 0}
-.secret-fields fieldset{border:1px solid var(--border);border-radius:4px;margin:8px 0;padding:6px 10px}
+.secret-fields fieldset{border:1px solid var(--border);border-radius:4px;margin:8px 0;padding:6px 10px;min-inline-size:0}
 .secret-fields legend{padding:0 4px}
 form.secret-form.secret-fields input[name=name],form.secret-form.secret-fields input[name=env],form.secret-form.secret-fields input[type=password]{width:20em;max-width:100%}
 .add-secret{margin-top:10px}
 .add-secret summary{cursor:pointer;color:var(--blue)}
-.set-table td.deliv .mono{white-space:nowrap}
 .set-table td.act .btns{margin-top:0;align-items:center}
-.set-table tr.secret-edit td{background:var(--bg2)}
-.secret-rm{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
 .secret-kinds{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:8px 0 12px;font-size:.92em}
 .secret-kinds dt{font-weight:600}
 .secret-kinds dd{margin:0}
@@ -563,7 +558,11 @@ details.more summary{cursor:pointer;color:var(--blue);font-weight:700}
 .sopt.staged select{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
 .ln.rm{background:none;border-color:transparent;color:var(--muted);font-weight:600}
 .ln.rm:hover{color:var(--red);border-color:var(--border)}
-.set-table td.act{text-align:right;white-space:nowrap}
+/* An action cell keeps each button whole but wraps between them, so a
+   narrow tab stacks its buttons instead of pushing the table past the pane. */
+.set-table td.act{text-align:right;white-space:normal}
+.set-table td.act .ln{white-space:nowrap}
+.set-table td.act .btns{flex-wrap:wrap;justify-content:flex-end}
 .set-table td.act .ln{margin:0}
 .set-table td.when,.set-table td.num{white-space:nowrap}
 .set-table td.num{text-align:right}
@@ -576,24 +575,86 @@ details.more summary{cursor:pointer;color:var(--blue);font-weight:700}
 .fw-hd h3{margin:0}
 .fw-hd .muted{flex:1;min-width:12rem;font-size:13px}
 .fw-hd .ln{margin:0}
-.fw-rows{table-layout:fixed;margin-top:8px}
-.fw-rows .c-pick{width:34px}
-.fw-rows .c-why{width:16rem}
-.fw-rows .c-n{width:6rem}
-.fw-rows .c-act{width:23rem}
-.fw-rows tr.fw-group th{text-align:left;font-weight:400;padding:8px;background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
-.fw-rows tr.fw-group .mono{font-size:13px;font-weight:700;color:var(--text)}
-.fw-rows tbody tr:nth-child(odd):not(.fw-group) td{background:color-mix(in srgb,var(--bg2) 60%,var(--bg))}
-.fw-rows td.addr{overflow-wrap:anywhere}
-@media (max-width:800px){.fw-rows{table-layout:auto}}
-.secret-set{margin:8px 0;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:4px}
-.secret-set label{display:flex;flex:1;align-items:center;gap:8px}
-.secret-set input[type=password]{flex:1;width:auto}
+/* Settings tabs size to their pane, not the window: the side pane takes
+   340px, so a wide window can still give a tab little room (#306). */
+.spanel{container:spanel/inline-size}
+/* The blocked list (D243): a group per container, then a row per host: the
+   host, a muted line under it saying what was blocked, the buttons right. */
+.fw-grp-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin-top:14px;padding:8px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:6px 6px 0 0}
+.fw-grp-hd .mono{font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.fw-grp-hd .muted{font-size:13px}
+.fw-list{list-style:none;margin:0;padding:0;border:1px solid var(--border);border-top:0;border-radius:0 0 6px 6px}
+.fw-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px}
+.fw-row+.fw-row{border-top:1px solid var(--sel)}
+.fw-row .pick{grid-row:1;align-self:end;display:flex}
+.fw-row .pick input{margin:0 0 2px}
+.fw-host{grid-column:2;align-self:end;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.fw-meta{grid-column:2;align-self:start;color:var(--muted);font-size:13px}
+.fw-acts,.fw-why{grid-column:3;grid-row:1/3}
+.fw-acts{display:flex;gap:4px;align-items:center;justify-content:flex-end}
+.fw-acts .ln{margin:0;white-space:nowrap}
+.fw-why{color:var(--muted);font-size:13px;font-style:italic;text-align:right;max-width:18rem}
+.fw-next{color:var(--muted);font-size:12px;margin-right:4px}
+/* A medium pane stacks a row's buttons at one width; a narrow one puts them under the host. */
+@container spanel (max-width:40rem){
+.fw-acts{flex-direction:column;align-items:stretch;width:max-content;justify-self:end;gap:6px}
+.fw-acts .fw-live .ln{width:100%}
+.fw-acts .fw-next{order:2;text-align:center;margin:0;font-size:11px}
+.fw-why{max-width:10rem}
+}
+@container spanel (max-width:26rem){
+.fw-acts,.fw-why{grid-column:2;grid-row:auto;justify-self:start;text-align:left;margin-top:6px;max-width:none}
+}
+/* Tasks and Secrets are lists of rows like the blocked list's (D243): the
+   name bold, a muted line or the row's inputs under it, the buttons right. */
+.srows{list-style:none;margin:10px 0 0;padding:0;border:1px solid var(--border);border-radius:6px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 12px}
+.srow+.srow{border-top:1px solid var(--sel)}
+.srow.staged{background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
+.srow.removed .srow-name .mono{text-decoration:line-through;color:var(--muted)}
+.srow-name{grid-column:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.srow-name .mono{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.srow-src{font-size:12px;color:var(--muted)}
+.srow-meta{grid-column:1;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.srow-meta .mono{font-size:12px}
+.srow-acts{grid-column:2;grid-row:1/3;display:flex;gap:4px;align-items:center;justify-content:flex-end}
+.srow-acts .ln{margin:0;white-space:nowrap}
+.srow-body{grid-column:1/-1;margin-top:4px}
+.srows.tasks .srow-acts{grid-row:1}
+.t-line{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.t-line .task-cmd{flex:1 1 16rem;min-width:0}
+.t-ro{flex:1 1 16rem}
+.t-opts{display:inline-flex;flex-wrap:nowrap;gap:14px;align-items:center}
+.t-opts label{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.spanel .add-row .t-opts .ln{margin:0}
+.secret-set{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:6px}
+.secret-set label{display:flex;flex:1 1 16rem;align-items:center;gap:8px;min-width:0}
+.secret-set input[type=password]{flex:1;width:auto;min-width:0}
+.secret-set .btns{margin:0;flex-wrap:nowrap}
+.secret-panel{padding:8px 12px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:6px}
+.secret-panel fieldset:first-of-type{margin-top:0}
+.deliv-grid{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 10px;align-items:center}
+.deliv-grid label.check{margin:0}
+.deliv-grid .mono{overflow-wrap:anywhere}
+form.secret-form.secret-fields .deliv-grid input[name=env]{width:14em;max-width:100%}
+.secret-btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-top:6px}
+.secret-btns .btns{margin:0}
+.secret-btns .ln{margin:0}
+@container spanel (max-width:40rem){
+.set-table th,.set-table td{padding-left:5px;padding-right:5px}
+.set-table td.when{white-space:normal}
+.add-row{flex-wrap:wrap}
+.add-row input{flex-basis:9rem}
+/* A medium pane stacks a row's buttons at one width, as the blocked list does. */
+.srow-acts{flex-direction:column;align-items:stretch;width:max-content;justify-self:end;gap:6px}
+}
+@container spanel (max-width:26rem){
+.srows.secrets .srow-acts{grid-column:1;grid-row:auto;flex-direction:row;width:auto;justify-self:start}
+}
 .add-secret summary.ln{display:inline-block;list-style:none;color:var(--blue);margin-top:8px}
 @media (max-width:800px){.cmd-row{grid-template-columns:minmax(0,1fr)}}
-.fw-live select{padding:3px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
 /* Every table in a Settings tab stripes its rows; :where keeps a staged or removed row's own colour on top. */
-.spanel :where(.set-table:not(.fw-rows) tbody tr:nth-child(even)) td{background:color-mix(in srgb,var(--bg2) 60%,var(--bg))}
+.spanel :where(.set-table tbody tr:nth-child(even)) td{background:color-mix(in srgb,var(--bg2) 60%,var(--bg))}
 
 /* The Whiteboard tab (D218): outside the detail the event stream redraws, filled when the tab shows. */
 #board{display:none;margin:16px 20px} /* the margin .wt .terms has */

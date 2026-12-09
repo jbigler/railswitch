@@ -17,6 +17,8 @@ only. A local dashboard at `http://railswitch.localhost:7700/` is where you
 create and configure projects; the `railswitch` command is for starting,
 stopping and one-off commands.
 
+<img width="1819" height="930" alt="image" src="https://github.com/user-attachments/assets/eec948b9-6667-4645-9a48-b548348810dc" />
+
 ## What it does
 
 - **One environment per worktree.** `wt add feature-x` makes a git

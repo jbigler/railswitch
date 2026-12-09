@@ -21,6 +21,8 @@ The page has a tab for each of these:
   `{worktree.host}` filled in) and **Tasks**.
 - **Secrets:** set or replace a value; it's sent on stdin, never in a URL
   or a file.
+- **nvim:** the editor's config repository and its branch or tag, when the
+  project has nvim ([The editor](editor.md)).
 
 **Edit project.toml**, beside the title, opens the whole file in an
 editor, for anything without a control. It's checked before it's saved.

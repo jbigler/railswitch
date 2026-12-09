@@ -18,13 +18,25 @@ The config repository is cloned into a volume the first time nvim starts.
 Without one, nvim starts with an empty config you can build inside it. The
 config and plugins are shared by the project's worktrees.
 
+Once the table is there, the **nvim** tab in Settings edits the config
+repository and its branch or tag. A changed repository reaches the config
+volume only after `railswitch nvim reset-config`; the tab doesn't turn nvim
+on or off.
+
 ## Using it
 
 ```bash
 railswitch nvim                  # this worktree's editor, in this terminal
 railswitch nvim update           # git pull your config, refused on local changes
+railswitch nvim update --restart # the same, then restart nvim if the config moved
 railswitch nvim reset-config     # empty the config volume (asks first)
 ```
+
+A running nvim keeps the config it loaded. `--restart` restarts it when the
+update brought new commits, so it loads them; unsaved buffers are lost. The
+dashboard's **Update nvim config**, in a worktree's Terminal menu, runs
+`nvim update --restart`. Other worktrees' nvim pick up the new config the
+next time they restart.
 
 `railswitch nvim` attaches with your host's `nvim --remote-ui` when
 there is one, else inside the container; nvim listens on a loopback port

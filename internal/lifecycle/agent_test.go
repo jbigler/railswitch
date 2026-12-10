@@ -740,8 +740,10 @@ func TestAgentServiceRunningAttaches(t *testing.T) {
 	}
 }
 
-// agent update rebuilds only the named agent's image, without the cache;
-// the images it builds on exist and are not rebuilt (D138).
+// agent update rebuilds only the named agent's image; the images it builds
+// on exist and are not rebuilt (D138). claude's Containerfile ADDs its
+// release record, so it keeps the cache; one that ADDs no URL is rebuilt
+// without it (D250).
 func TestAgentUpdate(t *testing.T) {
 	e := setup(t)
 	e.f.On([]string{"podman", "image", "inspect"}, sys.Result{Stdout: []byte("sha256:same\n")}, nil)
@@ -754,14 +756,45 @@ func TestAgentUpdate(t *testing.T) {
 			builds = append(builds, j)
 		}
 	}
-	if len(builds) != 1 || !strings.Contains(builds[0], "Containerfile.claude") || !strings.Contains(builds[0], "--no-cache") {
-		t.Errorf("builds %q; want only the claude image, --no-cache", builds)
+	if len(builds) != 1 || !strings.Contains(builds[0], "Containerfile.claude") || strings.Contains(builds[0], "--no-cache") {
+		t.Errorf("builds %q; want only the claude image, with the cache", builds)
 	}
 	if n := containing(e.calls(), "podman rmi"); n != 0 {
 		t.Error("removed an image the build didn't replace")
 	}
 	if err := e.l.AgentUpdate(ctx, "feat", "nope"); err == nil || !strings.Contains(err.Error(), "no agent nope") {
 		t.Errorf("unknown agent: %v", err)
+	}
+	if err := e.l.AgentUpdate(ctx, "feat", "probe"); err != nil {
+		t.Fatal(err)
+	}
+	builds = nil
+	for _, c := range e.calls() {
+		if j := strings.Join(c, " "); strings.HasPrefix(j, "podman build") && strings.Contains(j, "Containerfile.probe") {
+			builds = append(builds, j)
+		}
+	}
+	if len(builds) != 1 || !strings.Contains(builds[0], "--no-cache") {
+		t.Errorf("probe builds %q; want one, --no-cache", builds)
+	}
+}
+
+func TestAddsURL(t *testing.T) {
+	for _, c := range []struct {
+		file string
+		want bool
+	}{
+		{"FROM x\nADD https://example.com/latest /tmp/l.json\n", true},
+		{"FROM x\nadd http://example.com/latest /tmp/l.json\n", true},
+		{"FROM x\nADD --chmod=644 https://example.com/r /tmp/r\n", true},
+		{"FROM x\nADD files/a /a\nRUN wget https://example.com/latest\n", false},
+		{"FROM x\n# ADD https://example.com/latest /tmp/l.json\n", false},
+		{"FROM x\nRUN echo \\\n  ADD https://example.com/x /y\n", false},
+		{"FROM x\nCOPY https://example.com/x /y\n", false},
+	} {
+		if got := AddsURL([]byte(c.file)); got != c.want {
+			t.Errorf("AddsURL(%q) = %v, want %v", c.file, got, c.want)
+		}
 	}
 }
 

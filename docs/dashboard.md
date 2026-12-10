@@ -334,8 +334,10 @@ checkboxes wrap under its command together, and an add row wraps.
     agent with none reports so). It doesn't change the agent's own
     version: **Update to latest** (D138) does, after a confirm, by
     running `railswitch agent update <name>` as a job, which rebuilds the
-    agent's image without the build cache so the release its
-    Containerfile downloads is fetched again. The image is the
+    agent's image so the release its Containerfile downloads is fetched
+    again: with the build cache when the Containerfile `ADD`s its release
+    record (claude does), so only the download reruns and only when there
+    is a new release, else without the cache (D250). The image is the
     project's, so every worktree takes it; a running agent keeps the old
     version until it stops. The running agent's message is under
     the table, then the queue and the **Default config…** link. Above it, on
@@ -626,7 +628,10 @@ during the build, outside the firewall.
 
 - **Worktree:** a list of the worktrees; the base worktree is shown first,
   and picking another loads its chain (`?wt=<slug>`; an unknown slug is a
-  404).
+  404). The Containerfiles are the project's (`containerfiles/` in the
+  workspace), so an edit applies to every worktree; the worktree picks
+  only the tags shown, which carry runtime versions read from its branch,
+  and the note under it says so.
 - The project's warnings from `railswitch --json -w <slug> containerfile
   list`, then the **build chain** in build order: step, kind (`base`,
   `addon`, `agent-base`, `agent`, or `image` for a tool or an option's

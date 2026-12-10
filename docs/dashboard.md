@@ -1393,7 +1393,8 @@ Every action is a job (below).
   "Discard changes" ticked and the worktree name typed →
   `wt rm --force <slug>`.
 - **Refresh PRs** runs `pr ls` now instead of waiting for the next read
-  (up to 5 min with no checks running, D235).
+  (up to 5 min with no checks running and no push in the last 3 min,
+  D235, D252).
 - **PR page** (by the PR line, D152; `/p/<prefix>/<slug>/pr`) shows the
   worktree's PR from `railswitch --json pr show`: title, state, branches,
   labels, checks (each with its log), review and merge state, the
@@ -1511,7 +1512,11 @@ above an open dialog too.
   `railswitch --json pr ls`, then `railswitch --json stack ls`, for a
   project with a page open (D235): when the page opens, then every 5 min,
   or every 60 s while a PR the page shows (a worktree's or a stack
-  branch's) has checks running or the last read failed (every such
+  branch's) has checks running, the last read failed, or for 3 min
+  after a push (D252: an overview whose `pushed` moved, a push from a
+  terminal or a fetch that brought someone else's; the PRs are read
+  5 s after it, once it stops moving, then every 60 s, so CI that has
+  not registered its checks yet still shows as it starts) (every such
   project's PRs first, each shown as soon as `pr ls` answers, then the
   stacks); at once after a merge, auto-merge, mark ready, re-run or
   review the dashboard ran, and when an overview shows a worktree on another branch than

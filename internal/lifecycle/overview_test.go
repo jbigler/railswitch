@@ -367,3 +367,35 @@ func TestOverviewReviewPending(t *testing.T) {
 		t.Errorf("waiting update: %s", e.out)
 	}
 }
+
+// D252: a worktree's pushed is the commit origin/<branch> names in the
+// base's git files (a loose ref or packed-refs), read without git; ""
+// when there is none.
+func TestOverviewPushed(t *testing.T) {
+	e, m := overviewEnv(t, func(string, string) string { return "inactive/dead" })
+	in, err := m.Instance(m.Inputs.Worktrees[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitDir := in.Values["base.git"]
+	const sha = "0123456789abcdef0123456789abcdef01234567"
+	ref := filepath.Join(gitDir, "refs", "remotes", "origin", "jb", "feat")
+	if err := os.MkdirAll(filepath.Dir(ref), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ref, []byte(sha+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ov, err := e.l.Overview(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, b := ov.Worktrees[0], ov.Worktrees[1]; a.Pushed != "" || b.Pushed != sha {
+		t.Errorf("pushed master %q feat %q; want \"\" and %s", a.Pushed, b.Pushed, sha)
+	}
+	for _, c := range e.f.Calls {
+		if c[0] == "git" {
+			t.Errorf("git call %q", c)
+		}
+	}
+}

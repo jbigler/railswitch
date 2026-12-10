@@ -52,8 +52,8 @@ on a machine running several worktrees:
 start = "on-demand"   # "up" is the default
 ```
 
-`up` then leaves it stopped, and running if you started it, until you run
-`railswitch start browser`. System tests that drive the browser fail to
+`up` then doesn't start it; `railswitch start browser` does, and `up`
+leaves a running one running. System tests that drive the browser fail to
 connect while it is stopped. The setting is for the whole project; the
 next `up` of a running worktree restarts its app once, because the app no
 longer waits for the browser.

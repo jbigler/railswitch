@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jbigler/railswitch/internal/naming"
@@ -122,11 +123,15 @@ func verb2(verb string) string {
 
 // StartService starts tool service svc of worktree slug alone (`systemctl
 // --user start` of its unit), whether the rest of the worktree runs or
-// not (D248): an on-demand browser, say. It runs the checks up runs before
-// anything starts (Preflight: the firewall's hook descriptor, secrets, the
-// worktree's directory), and reloads a unit older than its rendered file
-// first (D241). It neither renders nor builds: a worktree that never came
-// up has no unit, and is told to run up. Running already is no error.
+// not (D248): an on-demand browser, say. It runs what up runs before a
+// unit of the worktree starts: the proxy subnet check and Preflight (the
+// firewall's hook descriptor, secrets, mount sources, the worktree's
+// directory); a unit older than its rendered file is reloaded first
+// (D241); a routed one (the browser's VNC) gets the project's proxy
+// network and Traefik on it, as up gives the app. It neither renders,
+// pulls nor builds: a worktree with no rendered unit file is told to run
+// up, and an image podman can't find fails the start, with the unit's
+// journal. Running already is no error.
 func (l *L) StartService(ctx context.Context, slug, svc string) error {
 	m, _, err := l.load(ctx, slug)
 	if err != nil {
@@ -138,7 +143,10 @@ func (l *L) StartService(ctx context.Context, slug, svc string) error {
 	}
 	ctr := containerOf(m, slug, s.ID)
 	if _, err := os.Stat(filepath.Join(l.WS.Dirs.Quadlet, ctr+".container")); err != nil {
-		return &UsageError{Msg: fmt.Sprintf("start: %s has no unit in %s yet: railswitch up sets the worktree up first", svc, slug)}
+		return &UsageError{Msg: fmt.Sprintf("start: %s has no unit file in %s yet: railswitch up sets the worktree up first", svc, slug)}
+	}
+	if err := l.checkProxySubnet(ctx); err != nil {
+		return err
 	}
 	if err := l.Preflight(ctx, m, slug); err != nil {
 		return err
@@ -165,8 +173,19 @@ func (l *L) StartService(ctx context.Context, slug, svc string) error {
 	if sd.Timeout, err = l.startTimeout([]string{ctr}); err != nil {
 		return err
 	}
+	units := []string{unit}
+	if slices.Contains(s.Networks, "proxy") { // as up does for the app
+		proxyNet := strings.TrimSuffix(naming.ProxyNetworkUnit(m.Prefix), ".network") + "-network.service"
+		units = append(units, proxyNet, traefikService)
+		if err := sd.Start(ctx, proxyNet); err != nil {
+			return l.startFailure(ctx, sd, slug, units, err)
+		}
+		if err := l.AttachTraefik(ctx); err != nil {
+			return err
+		}
+	}
 	if err := sd.Start(ctx, unit); err != nil {
-		return err
+		return l.startFailure(ctx, sd, slug, units, err)
 	}
 	fmt.Fprintf(l.Out, "started %s in %s\n", svc, slug)
 	return nil

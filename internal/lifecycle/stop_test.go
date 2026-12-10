@@ -148,7 +148,12 @@ func TestStartStopService(t *testing.T) {
 	if n := count(calls, "systemctl --user start "+unit); n != 1 {
 		t.Fatalf("starts of %s: %d\n%s", unit, n, dump(calls))
 	}
-	if n := count(calls, "systemctl --user start"); n != 1 {
+	// The browser is routed (VNC): the project's proxy network starts
+	// first, as up starts it for the app, and nothing else.
+	if n := count(calls, "systemctl --user start filial-proxy-network.service"); n != 1 {
+		t.Errorf("proxy network starts: %d\n%s", n, dump(calls))
+	}
+	if n := count(calls, "systemctl --user start"); n != 2 {
 		t.Errorf("other units started:\n%s", dump(calls))
 	}
 
@@ -192,8 +197,22 @@ func TestStartStopService(t *testing.T) {
 		t.Errorf("units started or stopped after refusals:\n%s", dump(e.calls()))
 	}
 
-	f := setup(t) // never up: no unit file
+	f := setup(t) // never rendered: no unit file
 	if err := f.l.StartService(ctx, "feat", "browser"); !errors.As(err, &u) || !strings.Contains(err.Error(), "railswitch up") {
 		t.Errorf("never set up: %v; want a usage error naming up", err)
+	}
+
+	// Rendered but never up (wt add, railswitch render, a failed up): the
+	// unit file is there, so it starts; podman pulls a missing image.
+	g := setup(t)
+	g.editProject(t, onDemandBrowser)
+	g.render(t)
+	g.reset()
+	g.units("LoadState=not-found\nNeedDaemonReload=no\nActiveState=inactive\n", unit)
+	if err := g.l.StartService(ctx, "feat", "browser"); err != nil {
+		t.Fatalf("rendered, never up: %v", err)
+	}
+	if n := count(g.calls(), "systemctl --user start "+unit); n != 1 {
+		t.Errorf("rendered, never up: starts of %s: %d\n%s", unit, n, dump(g.calls()))
 	}
 }

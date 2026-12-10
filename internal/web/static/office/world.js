@@ -257,6 +257,19 @@ export class World {
     this.resize();
   }
 
+  // release gives the GPU back as the page goes: a page the browser keeps
+  // for Back (its back/forward cache) would otherwise hold the office's
+  // buffers and textures. The world draws no more after it.
+  release() {
+    this.renderer.setAnimationLoop(null);
+    free(this.scene);
+    this.env?.dispose();
+    this.bloom.dispose();
+    this.composer.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
+
   resize() {
     const w = this.el.clientWidth || innerWidth;
     const h = this.el.clientHeight || innerHeight;

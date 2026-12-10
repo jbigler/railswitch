@@ -1731,7 +1731,10 @@ any open page.
   browser remembers it.
 - **GPU:** the office draws at most 60 frames a second, and 10 while its
   window isn't focused (behind another window, on a second screen). A
-  hidden tab draws none, and closing it frees the GPU. **Low power** keeps
+  hidden tab draws none. Leaving the page (closing it, or following a
+  link) releases its WebGL context; a page the browser brings back from
+  its back/forward cache loads again. The browser's GPU process may keep
+  the freed video memory pooled for a while after. **Low power** keeps
   the glow at 85% strength, drops the antialiasing, draws one pixel per
   CSS pixel, and caps the focused office at 30; the browser remembers it
   (D253).

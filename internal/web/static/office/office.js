@@ -201,6 +201,10 @@ $('invert').addEventListener('click', () => {
   setInvert(on);
   try { localStorage.setItem(INVERT, on ? '1' : '0'); } catch { /* this visit only */ }
 });
+// Leaving the page releases the GPU (#277). A page the browser brings back
+// from its back/forward cache has no context left to draw with: load it again.
+addEventListener('pagehide', () => world.release());
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 // low power is this browser's own choice too (#277): a laptop on battery,
 // a GPU the office keeps busy
 const LOW = 'railswitch.office.lowPower';

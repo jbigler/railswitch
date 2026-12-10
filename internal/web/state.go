@@ -29,6 +29,15 @@ const (
 	// still shows another branch may be one read before it; after that
 	// the overview is right (a checkout elsewhere undid the switch).
 	headGrace = 10 * time.Second
+	// pushSettle is how long after a worktree's pushed commit moved (a
+	// push, or a fetch that brought someone else's) the PRs are read:
+	// GitHub moves the PR's head and starts its checks in seconds. A
+	// pushed commit that keeps moving puts the read off (D252).
+	pushSettle = 5 * time.Second
+	// pushWindow is how long after that the PRs are read every prPending
+	// even with no checks running yet: a push's CI can take a minute to
+	// register its checks.
+	pushWindow = 3 * time.Minute
 )
 
 // projectState is what the pollers know of one project.
@@ -53,6 +62,10 @@ type projectState struct {
 	// another branch is stale and never replaces the stack shown (#256).
 	heads  map[string]string
 	headAt map[string]time.Time // when heads last moved (zero: from the overview)
+	// pushed are the worktrees' pushed commits at the last overview (by
+	// slug; nil before the first) and pushedAt when one last moved (D252).
+	pushed   map[string]string
+	pushedAt time.Time
 	// stackNow are the worktrees whose stack to read at once, alone and
 	// without GitHub's details, after their branch changed (#254).
 	stackNow map[string]bool
@@ -262,7 +275,7 @@ func (s *Server) pollPRs(ctx context.Context) {
 	s.mu.Lock()
 	for _, row := range s.projects {
 		p := s.state[row.Prefix]
-		if p.prNow || s.watched(row.Prefix) && (p.prAt.IsZero() || now.Sub(p.prAt) >= p.prEvery()) {
+		if p.prNow || s.watched(row.Prefix) && (p.prAt.IsZero() || now.Sub(p.prAt) >= p.prEvery(now) || p.pushDue(now)) {
 			p.prNow, p.prAt = false, now
 			todo = append(todo, job{row.Prefix, row.Workspace})
 		}
@@ -331,11 +344,12 @@ func (s *Server) pollPRs(ctx context.Context) {
 
 // prEvery is how often the project's PRs and stacks are read (D235):
 // prPending while a PR it shows, a worktree's or a stack branch's, has
-// checks running (a push's CI reports within a minute) or the last read
-// failed, else prIdle: the user makes most changes, and those that end
-// here (a branch switch, a merge, Refresh PRs) read at once.
-func (p *projectState) prEvery() time.Duration {
-	if p.prErr != "" {
+// checks running (a push's CI reports within a minute), the last read
+// failed or a pushed commit moved within pushWindow (D252), else prIdle:
+// the user makes most changes, and those that end here (a branch switch,
+// a merge, Refresh PRs) read at once, as does a push (pushDue).
+func (p *projectState) prEvery(now time.Time) time.Duration {
+	if p.prErr != "" || !p.pushedAt.IsZero() && now.Sub(p.pushedAt) < pushWindow {
 		return prPending
 	}
 	for _, pr := range p.prs {
@@ -354,6 +368,12 @@ func (p *projectState) prEvery() time.Duration {
 		}
 	}
 	return prIdle
+}
+
+// pushDue reports whether a pushed commit moved since the PRs were last
+// read, pushSettle ago or more (D252).
+func (p *projectState) pushDue(now time.Time) bool {
+	return !p.pushedAt.IsZero() && p.pushedAt.After(p.prAt) && now.Sub(p.pushedAt) >= pushSettle
 }
 
 // loadProjects reads project ls; projects whose workspace is missing are
@@ -500,6 +520,20 @@ func (s *Server) storeOverview(prefix string, ov overview, err error) []jobs.Spe
 			s.headMoved(p, wt.Slug, wt.Branch)
 		}
 	}
+	// A push made outside the dashboard (D252): its worktree's pushed
+	// commit moves, or appears with a new branch's first push. The first
+	// overview, and a worktree new since the last, set the baseline; a
+	// branch switch moves it too, and reads at once already (headMoved);
+	// the base worktree has no PR, and its origin branch moves with every
+	// fetch of a busy repo.
+	pushed := map[string]string{}
+	for _, wt := range ov.Worktrees {
+		if old, seen := p.pushed[wt.Slug]; seen && old != wt.Pushed && !wt.Base && was[wt.Slug] == wt.Branch {
+			p.pushedAt = now
+		}
+		pushed[wt.Slug] = wt.Pushed
+	}
+	p.pushed = pushed
 	p.kinds, p.known, p.ov = kinds, true, &ov
 	for sub := range s.subs {
 		for _, n := range notes {

@@ -772,3 +772,85 @@ func TestStoppedButtons(t *testing.T) {
 		}
 	}
 }
+
+// TestPushCadence (D252): a worktree's pushed commit that moves (a push
+// from a terminal) reads the PRs pushSettle later, then every prPending
+// for pushWindow; the first overview is the baseline, and a pushed commit
+// that keeps moving puts the read off.
+func TestPushCadence(t *testing.T) {
+	const prLs, ovKey = "--json -C /ws/ftest pr ls", "--json -C /ws/ftest overview"
+	pushed := func(sha string) string {
+		return strings.Replace(ftestOverview("jb/b", "up", agentJSON("idle", "", false)), `"slug":"b","id":2,`, `"slug":"b","id":2,"pushed":"`+sha+`",`, 1)
+	}
+	f := newFixture(t)
+	ctx := context.Background()
+	f.cli.set(ovKey, pushed("aaaa"))
+	sub := f.s.subscribe("ftest", "b", parseSort("name"), usageDefault, "")
+	defer f.s.unsubscribe(sub)
+	step := func(d time.Duration, want int, at string) {
+		t.Helper()
+		f.clock.Add(d)
+		f.s.pollOnce(ctx)
+		if n := f.cli.count(prLs); n != want {
+			t.Errorf("%s: pr ls read %d times; want %d", at, n, want)
+		}
+	}
+	step(0, 1, "0s, baseline")
+	step(2*time.Second, 1, "2s, unchanged")
+	f.cli.set(ovKey, pushed("bbbb"))
+	step(2*time.Second, 1, "4s, pushed moved")
+	step(2*time.Second, 1, "6s, settling")
+	step(4*time.Second, 2, "10s, settled")
+	step(60*time.Second, 3, "70s, in the window")
+	step(60*time.Second, 4, "130s, in the window")
+	step(60*time.Second, 4, "190s, window over (from 4s)")
+	step(60*time.Second, 4, "250s, idle")
+
+	// Moving at every overview, it never settles: the window's prPending
+	// at most, never a read per overview.
+	for i := range 40 {
+		f.cli.set(ovKey, pushed(fmt.Sprintf("c%03d", i)))
+		f.clock.Add(2 * time.Second)
+		f.s.pollOnce(ctx)
+	}
+	if n := f.cli.count(prLs); n != 6 {
+		t.Errorf("a pushed commit moving every 2 s for 80 s: pr ls read %d times; want 6 (one a minute)", n)
+	}
+}
+
+// TestPushIgnored (D252): the base worktree's pushed commit (moved by a
+// fetch of a busy repo) and one moved by a branch switch (read at once
+// already) don't start the push window.
+func TestPushIgnored(t *testing.T) {
+	const prLs, ovKey = "--json -C /ws/ftest pr ls", "--json -C /ws/ftest overview"
+	ov := func(branchB, base, b string) string {
+		o := ftestOverview(branchB, "up", agentJSON("idle", "", false))
+		o = strings.Replace(o, `"slug":"main","id":1,`, `"slug":"main","id":1,"pushed":"`+base+`",`, 1)
+		return strings.Replace(o, `"slug":"b","id":2,`, `"slug":"b","id":2,"pushed":"`+b+`",`, 1)
+	}
+	f := newFixture(t)
+	ctx := context.Background()
+	f.cli.set(ovKey, ov("jb/b", "m1", "b1"))
+	sub := f.s.subscribe("ftest", "b", parseSort("name"), usageDefault, "")
+	defer f.s.unsubscribe(sub)
+	f.s.pollOnce(ctx)
+	f.cli.set(ovKey, ov("jb/b", "m2", "b1"))
+	for range 10 {
+		f.clock.Add(2 * time.Second)
+		f.s.pollOnce(ctx)
+	}
+	if n := f.cli.count(prLs); n != 1 {
+		t.Errorf("base worktree's pushed moved: pr ls read %d times; want 1", n)
+	}
+	// A switch reads once (headMoved), and no window follows.
+	f.cli.set(ovKey, ov("jb/c", "m2", "c1"))
+	f.clock.Add(2 * time.Second)
+	f.s.pollOnce(ctx)
+	f.s.pollOnce(ctx) // the read headMoved asked for
+	n := f.cli.count(prLs)
+	f.clock.Add(60 * time.Second)
+	f.s.pollOnce(ctx)
+	if m := f.cli.count(prLs); m != n {
+		t.Errorf("after a branch switch: pr ls read %d more times in 60 s; want none", m-n)
+	}
+}

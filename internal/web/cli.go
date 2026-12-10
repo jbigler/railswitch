@@ -62,9 +62,10 @@ type worktree struct {
 	Services []service   `json:"services"`
 	Agent    *agent      `json:"agent"`
 	Links    []link      `json:"links"`
-	Tests    *tests      `json:"tests"` // nil: the project has no test task
-	Queue    []queueItem `json:"queue"` // the agent work queue (D159)
-	Diff     *diffStat   `json:"diff"`  // its branch's committed changes against its base, local git (D237)
+	Tests    *tests      `json:"tests"`  // nil: the project has no test task
+	Queue    []queueItem `json:"queue"`  // the agent work queue (D159)
+	Diff     *diffStat   `json:"diff"`   // its branch's committed changes against its base, local git (D237)
+	Pushed   string      `json:"pushed"` // the commit origin/<branch> names locally (D252); "" none
 }
 
 // diffStat is a branch's committed changes against Base, counted with the

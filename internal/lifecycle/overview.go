@@ -64,6 +64,11 @@ type OverviewWorktree struct {
 	// Diff is its branch's committed changes against its base, counted
 	// with the local git (D237); nil when there is none to count.
 	Diff *diffstat.Stat `json:"diff"`
+	// Pushed is the commit refs/remotes/origin/<branch> names, read from
+	// git files a container can write (D252): what a push or a fetch last
+	// saw on origin. The dashboard reads the PRs when it moves; "" for
+	// none.
+	Pushed string `json:"pushed"`
 }
 
 // Overview is one project's every worktree, as the dashboard polls it
@@ -193,9 +198,11 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 	hasTests := slices.ContainsFunc(m.Tasks(), func(t render.Task) bool { return t.Name == TestTask })
 	var samples []agentusage.Sample
 	var diffs map[string]*diffstat.Stat
+	gitDir := ""
 	if len(wts) > 0 {
 		if in, err := m.Instance(wts[0]); err == nil {
-			diffs = l.worktreeDiffs(ctx, m.Prefix, in.Values["base.git"], m.Inputs.Project.Project.BaseBranch, wts)
+			gitDir = in.Values["base.git"]
+			diffs = l.worktreeDiffs(ctx, m.Prefix, gitDir, m.Inputs.Project.Project.BaseBranch, wts)
 		}
 	}
 	for _, w := range wts {
@@ -208,6 +215,9 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 			return Overview{}, err
 		}
 		ow := OverviewWorktree{Slug: w.Slug, ID: w.ID, Branch: w.Branch, Base: w.Slug == base, Services: []OverviewService{}, Links: links, Diff: diffs[w.Slug]}
+		if gitDir != "" && w.Branch != "" {
+			ow.Pushed = workspace.RefCommit(gitDir, "refs/remotes/"+diffstat.Remote+"/"+w.Branch)
+		}
 		if hasTests {
 			ow.Tests = testStatus(l.WS.Root, w.Slug, w.Dir)
 		}

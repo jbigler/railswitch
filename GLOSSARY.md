@@ -26,6 +26,10 @@ _Avoid_: onboarding, wizard, setup page
 `doctor`'s host checks as the dashboard shows them, each failure or warning with its fix.
 _Avoid_: health check, diagnostics
 
+**Pushed commit**:
+The commit a worktree's branch has on `origin` as the local git last saw it (`refs/remotes/origin/<branch>`), which a push or a fetch moves; the dashboard reads the PRs again when it moves (D252).
+_Avoid_: upstream, remote head
+
 **Whiteboard**:
 A worktree's one Excalidraw drawing, kept on the host with a dark and a light picture of it, shown by the Virtual Office's glass wall and the worktree page's Whiteboard tab, and deleted with the worktree.
 _Avoid_: board (alone), canvas, sketch

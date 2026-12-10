@@ -756,15 +756,19 @@ func (s *Server) nvimUpdate(w http.ResponseWriter, r *http.Request) {
 	}, nil, worktreePath(p, wt.Slug))
 }
 
-// serviceLogs prints a oneshot service's (deps) journal as a job (D186):
-// Dozzle shows only podman's log, which a oneshot doesn't write.
+// serviceLogs prints a service's unit journal as a job: a oneshot's (deps,
+// D186), whose output Dozzle never shows, or a stopped service's, whose
+// container is gone from Dozzle while its journal stays (D248). A running
+// one's logs are Dozzle's.
 func (s *Server) serviceLogs(w http.ResponseWriter, r *http.Request) {
 	p, wt, ok := s.lookup(w, r)
 	if !ok {
 		return
 	}
 	svc := r.PathValue("service")
-	if !slices.ContainsFunc(wt.Services, func(x service) bool { return x.Service == svc && x.Role == "deps" }) {
+	if !slices.ContainsFunc(wt.Services, func(x service) bool {
+		return x.Service == svc && (x.Role == "deps" || x.Restartable && !serviceUp(x.State))
+	}) {
 		http.Error(w, "unknown service", http.StatusNotFound)
 		return
 	}

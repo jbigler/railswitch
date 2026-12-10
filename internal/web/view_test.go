@@ -707,13 +707,13 @@ func TestDetailToolStartStop(t *testing.T) {
 	for _, s := range d.Services {
 		by[s.Name] = s
 	}
-	if b := by["browser"]; b.StartURL != "/p/ftest/feat-login/start/browser" || b.StopURL != "" || b.Word != "on demand" {
+	if b := by["browser"]; b.StartURL != "/p/ftest/feat-login/start/browser" || b.StopURL != "" || b.Word != "on demand" || b.LogsPost != "/p/ftest/feat-login/logs/browser" || b.LogsURL != "" {
 		t.Errorf("browser on demand: %+v", b)
 	}
 	if m := by["mail"]; m.StartURL != "/p/ftest/feat-login/start/mail" || m.Word != "stopped" {
 		t.Errorf("mail stopped: %+v", m)
 	}
-	if n := by["nvim"]; n.StopURL != "/p/ftest/feat-login/stop/nvim" || n.StartURL != "" || !strings.Contains(n.StopConfirm, "Unsaved changes") {
+	if n := by["nvim"]; n.StopURL != "/p/ftest/feat-login/stop/nvim" || n.StartURL != "" || !strings.Contains(n.StopConfirm, "Unsaved changes") || n.LogsURL == "" || n.LogsPost != "" {
 		t.Errorf("nvim running: %+v", n)
 	}
 	for _, name := range []string{"web", "db"} { // not startable in this overview
@@ -757,7 +757,7 @@ func TestDetailStackStop(t *testing.T) {
 	if w := by["web"]; w.StopURL != "/p/ftest/feat-login/stop/web" || w.StopConfirm != "" {
 		t.Errorf("web: %+v", w)
 	}
-	if dep := by["deps"]; dep.StopURL != "" || dep.StartURL != "" {
+	if dep := by["deps"]; dep.StopURL != "" || dep.StartURL != "" || dep.LogsPost != "/p/ftest/feat-login/logs/deps" {
 		t.Errorf("deps: %+v", dep)
 	}
 	if a := by["agent-claude"]; a.StopAgent != "claude" || a.StopURL != "" || !strings.Contains(a.StopConfirm, "Its session ends") {

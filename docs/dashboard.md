@@ -282,8 +282,12 @@ checkboxes wrap under its command together, and an add row wraps.
     restarts it alone (reloading its unit first when it is older than the
     rendered file, D241, so a settings or secret change since the last up
     takes); a service agent's asks first, as its session ends
-    with it; deps, a oneshot that logs to its unit's journal and so never
-    to Dozzle, has `Logs` in every state, which starts a job running
+    with it. A stopped service's container is gone (Quadlet runs it with
+    `--rm`), and Dozzle with it, but its output stays in its unit's
+    journal (`LogDriver=journald`, D64): its ≣ Logs starts a job running
+    `railswitch logs <service>`, which prints the journal's last 1000
+    lines (D248). Deps, a oneshot that logs to its unit's journal and so never
+    to Dozzle, has ≣ Logs in every state, which starts a job running
     `railswitch logs deps`, shows the journal in Jobs (D186) and scrolls to it, when the job appears and when it ends (D211); while it runs, a small bar of its memory against its limit,
     amber from 80 %, red from 95 %, with memory, CPU and PIDs in its
     tooltip, D161.

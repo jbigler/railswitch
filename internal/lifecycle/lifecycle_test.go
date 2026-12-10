@@ -466,6 +466,7 @@ func TestTimeouts(t *testing.T) {
 		}
 		e.reset()
 	}
+	e.f.On([]string{"podman", "container", "inspect", "--format", "{{.State.Running}}"}, sys.Result{Stdout: []byte("true\n")}, nil)
 	if err := e.l.Logs(ctx, "feat", "", true); err != nil {
 		t.Fatal(err)
 	}
@@ -474,7 +475,6 @@ func TestTimeouts(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("logs", "podman logs", 0)
-	e.f.On([]string{"podman", "container", "inspect", "--format", "{{.State.Running}}"}, sys.Result{Stdout: []byte("true\n")}, nil)
 	if err := e.l.Exec(ctx, "feat", false, []string{"bin/rails", "console"}); err != nil {
 		t.Fatal(err)
 	}
@@ -695,6 +695,15 @@ func TestLogsDepsUsesJournal(t *testing.T) {
 		t.Fatalf("argv %q", c)
 	}
 	e.reset()
+	// A stopped service: its container is gone, its journal is not (D248).
+	if err := e.l.Logs(ctx, "feat", "db", false); err != nil {
+		t.Fatal(err)
+	}
+	if c := find(t, e.calls(), "journalctl"); joined(c) != "journalctl --user -u filial-feat-db.service -n 1000 --no-pager" {
+		t.Fatalf("stopped db: argv %q", c)
+	}
+	e.reset()
+	e.f.On([]string{"podman", "container", "inspect", "--format", "{{.State.Running}}", "filial-feat-db"}, sys.Result{Stdout: []byte("true\n")}, nil)
 	if err := e.l.Logs(ctx, "feat", "db", false); err != nil {
 		t.Fatal(err)
 	}

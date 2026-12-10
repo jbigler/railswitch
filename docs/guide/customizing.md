@@ -52,6 +52,9 @@ with no service still stops the whole worktree.
 - Deps runs once before the app starts and isn't running afterwards, so
   there's nothing to stop; agents have `railswitch agent` and
   `agent stop` (■ on an agent's row runs it too).
+- A stopped service's logs aren't lost: `railswitch logs <service>` (or ≣
+  on its row) prints the last 1000 lines of its journal, since its
+  container, and so Dozzle's view of it, is gone.
 - `start` doesn't create a worktree's volumes. A new worktree, or one
   whose volumes `down` deleted, needs `up` first, which seeds them and
   restores the database dumps.

@@ -64,6 +64,7 @@ func TestActions(t *testing.T) {
 		{"start an unknown service", "/p/ftest/b/start/nope", form(), 404, nil, ""},
 		{"a oneshot's logs", "/p/ftest/b/logs/deps", form(), 202, append(slices.Clone(wsb), "logs", "deps"), ""},
 		{"logs of a service Dozzle shows", "/p/ftest/b/logs/web", form(), 404, nil, ""},
+		{"logs of a stopped service", "/p/ftest/b/logs/db", form(), 202, append(slices.Clone(wsb), "logs", "db"), ""},
 		{"logs of an unknown service", "/p/ftest/b/logs/nope", form(), 404, nil, ""},
 		{"allow live for a while", "/p/ftest/b/fw-allow/web", form("host", "pay.example.com", "for", "10m"), 202, append(slices.Clone(wsb), "fw", "allow", "--for", "10m", "web", "pay.example.com"), ""},
 		{"allow live until restart", "/p/ftest/b/fw-allow/web", form("host", "pay.example.com", "for", "restart"), 202, append(slices.Clone(wsb), "fw", "allow", "web", "pay.example.com"), ""},

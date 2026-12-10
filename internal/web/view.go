@@ -265,6 +265,13 @@ func stateText(wt worktree) string {
 	return fmt.Sprintf("%d/%d", active, n)
 }
 
+// serviceUp reports whether a service state is running or starting: its
+// container exists, and Dozzle shows its logs.
+func serviceUp(state string) bool {
+	_, _, word := serviceLook(state)
+	return word == "running" || word == "starting"
+}
+
 // serviceLook is a service state's glyph, colour class and plain word
 // (the systemd state itself is the row's title).
 func serviceLook(state string) (glyph, class, word string) {
@@ -904,7 +911,7 @@ func newDetail(prefix string, r row, repo string) detailView {
 			sv.StopAgent = name
 			sv.StopConfirm = "Stop " + name + "? Its session ends; what it changed in the worktree stays."
 		}
-		if s.Role == "deps" {
+		if s.Role == "deps" || s.Restartable && word != "running" && word != "starting" { // the unit's journal: its container is gone (D248)
 			sv.LogsPost = path + "/logs/" + s.Service
 		} else if (word == "running" || word == "starting") && s.Container != "" {
 			sv.LogsURL = logsURL + "show?name=" + url.QueryEscape(s.Container)

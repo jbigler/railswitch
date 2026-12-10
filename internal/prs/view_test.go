@@ -1,8 +1,12 @@
 package prs
 
 import (
+	"context"
 	"strings"
 	"testing"
+
+	"github.com/jbigler/railswitch/internal/sys"
+	"github.com/jbigler/railswitch/internal/sys/systest"
 )
 
 // D152: the agent gets the unresolved threads (or the named ones) as
@@ -39,5 +43,26 @@ func TestAgentText(t *testing.T) {
 	}
 	if _, _, err := AgentText(&View{Number: 8}, nil, 4096); err == nil || !strings.Contains(err.Error(), "no unresolved") {
 		t.Errorf("none: %v", err)
+	}
+}
+
+// D251: ShowPR leaves out the runs a newer run of the same check
+// replaced, from its checks and its check list (so Rerun skips them).
+func TestShowPRSuperseded(t *testing.T) {
+	f := &systest.Fake{}
+	f.On([]string{"gh", "pr", "view", "7"}, sys.Result{Stdout: []byte(`{"number": 7, "state": "OPEN", "statusCheckRollup": [
+	  {"__typename": "CheckRun", "name": "tests", "workflowName": "CI", "status": "COMPLETED", "conclusion": "CANCELLED", "startedAt": "2026-12-09T15:26:06Z", "detailsUrl": "https://github.com/o/n/actions/runs/30030/job/1"},
+	  {"__typename": "CheckRun", "name": "tests", "workflowName": "CI", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-09T15:26:10Z", "detailsUrl": "https://github.com/o/n/actions/runs/30031/job/2"},
+	  {"__typename": "CheckRun", "name": "lint", "workflowName": "CI", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-09T15:26:10Z"}]}`)}, nil)
+	f.On([]string{"gh", "api", "graphql"}, sys.Result{Stdout: []byte(`{"data":{"repository":{"squashMergeAllowed":true,"mergeQueue":null}}}`)}, nil)
+	v, err := ShowPR(context.Background(), f, "o/n", 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Checks != "pass" {
+		t.Errorf("checks = %q, want pass", v.Checks)
+	}
+	if len(v.CheckRuns) != 2 || v.CheckRuns[0].Run != 30031 || v.CheckRuns[0].State != "pass" {
+		t.Errorf("check runs = %+v, want tests (run 30031) and lint", v.CheckRuns)
 	}
 }

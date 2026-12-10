@@ -1747,11 +1747,10 @@ any open page.
   KitBash3D's cyberpunk sets), on a modest GPU: no shadows, no pass beyond
   bloom. Light from practicals, warm where people sit (café, lounge,
   desk lamp), cool where machines are and from the city through the
-  windows, and a dim office reflected in every metal surface; haze; light shafts through half-drawn blinds striping the floor;
-  dust in the air; cables underfoot and hanging from the ceiling; a server
+  windows, and a dim office reflected in every metal surface; haze; half-drawn blinds; cables underfoot and hanging from the ceiling; a server
   room tube that fails now and then; neon kept for signs (the walls' trim
   only hints at it); screens with scanlines; a slight step bob and darker
-  lens corners. The overview drops the haze, shafts and dust and lights the
+  lens corners. The overview drops the haze and the blinds and lights the
   floor evenly.
 
 Typing to an agent from the page is the same power as the dashboard's

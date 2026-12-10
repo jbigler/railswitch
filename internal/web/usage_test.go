@@ -105,7 +105,7 @@ func TestUsageViews(t *testing.T) {
 			t.Errorf("detail lacks %q:\n%s", want, d.HTML)
 		}
 	}
-	if b, _ := byID(evs, "banner"); strings.Contains(b.HTML, "Agent usage") {
+	if b, _ := byID(evs, "msgbar"); strings.Contains(b.HTML, "Agent usage") {
 		t.Errorf("banner warns of usage: %q", b.HTML)
 	}
 	if strings.Contains(d.HTML, "runaway") || strings.Contains(d.HTML, "⚠") || strings.Contains(d.HTML, "context") {

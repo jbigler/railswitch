@@ -13,7 +13,7 @@ a{color:var(--blue)}
 button{font:inherit;color:inherit}
 kbd{border:1px solid var(--border);border-radius:3px;padding:0 4px;background:var(--bg)}
 
-/* Header, strip, banner */
+/* Header, strip, message bar */
 .hd{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 14px;background:var(--bg2);border-bottom:1px solid var(--border)}
 .logo{color:var(--accent);font-size:16px}
 .hb{background:none;border:0;padding:2px 4px;cursor:pointer;color:var(--text);text-decoration:none}
@@ -23,8 +23,8 @@ kbd{border:1px solid var(--border);border-radius:3px;padding:0 4px;background:va
 .need{color:var(--accent);font-weight:800}
 .strip{display:flex;flex-wrap:wrap;gap:4px 18px;padding:6px 14px;background:color-mix(in srgb,var(--accent) 12%,var(--bg));border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,var(--bg))}
 .strip a{color:var(--accent);font-weight:700;text-decoration:none}
-.banner{padding:6px 14px;background:var(--bg2);color:var(--yellow);border-bottom:1px solid var(--border)}
-.banner.conn{color:var(--red);font-weight:700}
+.msgbar{padding:6px 14px;background:var(--bg2);color:var(--yellow);border-bottom:1px solid var(--border)}
+.msgbar.conn{color:var(--red);font-weight:700}
 
 /* List */
 .grid{display:grid;grid-template-columns:1.25fr 1fr;min-height:calc(100vh - 46px)}
@@ -292,7 +292,7 @@ label.agent-setup.staged textarea{border-color:var(--accent);background:color-mi
 .lbl a.quiet-link:hover{text-decoration:underline}
 .agent-default{margin:8px 0 12px}
 .agent-default h3{margin:0 0 4px}
-.ad-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
+.agentdef-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
 .hd-group{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:2px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg)}
 .hd-cap{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-right:4px}
 .hd-div{width:1px;align-self:stretch;margin:2px 4px;background:var(--border)}

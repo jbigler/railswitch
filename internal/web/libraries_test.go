@@ -478,7 +478,7 @@ func TestSignerWarningsHeader(t *testing.T) {
 	want := `<div class="signer-warning">The signer of acme:pgx@1 (github.com/acme/lib) is no longer trusted. The project keeps running what it has; replace it or re-check the library.</div>`
 	for _, page := range []string{"/p/ftest", "/p/ftest/settings"} {
 		body := f.do(req("GET", page, nil)).Body.String()
-		contains(t, page, body, want, `<div id="banner" class="banner">`, "acme:&lt;script&gt;x&lt;/script&gt;@1 (&lt;b&gt;lib&lt;/b&gt;)")
+		contains(t, page, body, want, `<div id="msgbar" class="msgbar">`, "acme:&lt;script&gt;x&lt;/script&gt;@1 (&lt;b&gt;lib&lt;/b&gt;)")
 		if strings.Contains(body, "<script>x") || strings.Contains(body, "<b>lib") {
 			t.Errorf("%s: warning unescaped", page)
 		}
@@ -487,7 +487,7 @@ func TestSignerWarningsHeader(t *testing.T) {
 		t.Error("hello shows ftest's signer warning")
 	}
 	g := newFixture(t)
-	if body := g.do(req("GET", "/p/ftest", nil)).Body.String(); strings.Contains(body, "signer-warning") || !strings.Contains(body, `<div id="banner" class="banner" hidden>`) {
+	if body := g.do(req("GET", "/p/ftest", nil)).Body.String(); strings.Contains(body, "signer-warning") || !strings.Contains(body, `<div id="msgbar" class="msgbar" hidden>`) {
 		t.Error("signer warning without signer_warnings")
 	}
 }

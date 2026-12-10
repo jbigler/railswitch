@@ -1520,7 +1520,11 @@ commands in order, absent or `[]` to remove it; D126), `agent.setup`
 table, the key removed from every other agent's; D215), `nvim.set`
 (`key`: `config_repo` or `config_ref`; `value`: the new value, absent or
 `""` to remove the key; `[tools.nvim]` must be in `project.toml`, as a
-table with plain keys: the edit never turns nvim on; D246); strict: an unknown field or op is an error), writes nothing and judges each edit
+table with plain keys: the edit never turns nvim on; D246),
+`service.start` (`key`: a tool service's id; `value`: `on-demand`, or
+`up`, the default, which removes the key; `[services.<id>]` must be a
+table with plain keys; a service that is not a tool is blocked by the
+render; D248); strict: an unknown field or op is an error), writes nothing and judges each edit
 against the project with the edits before it applied. Without `--json` it
 prints a short summary and the diff. Exit 0 even when an edit is blocked.
 
@@ -1612,6 +1616,7 @@ What the settings page reads: the project's choices, env and links.
 | `links[].hidden` | bool | The label is in `hide_links`. |
 | `tasks[]` | array | As `task ls`, by name, with the pack tasks the project hides too: `source: "hidden"`, `command: ""`, `pack` their command (D156). `[]` for none. |
 | `nvim` | object or null | `[tools.nvim]` (D54): `config_repo` and `config_ref`, each `""` when unset. `null` when the project has no nvim. Settings' nvim tab edits it (D246). |
+| `tools` | array | The stack's tool services in model order (the options in a tool slot, `mail` and `browser`, then the tool packages), each `{"service", "start"}`: `start` is `[services.<id>] start`, `up` when unset, or `on-demand` (D248). Settings' Pack tab edits it. `[]` when there are none. |
 
 `project write --if-hash <h>` reads the whole `project.toml` on stdin,
 refuses on a hash mismatch, parse, validation or resolve error (exit 1,

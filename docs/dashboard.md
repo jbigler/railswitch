@@ -434,7 +434,11 @@ explanation is behind a disclosure.
   it. Slots at `none` come last, dimmed. "Add another service" opens a
   form (a key and an option from `project show`'s `add_choices`) that
   stages a new extra key (D81); setting an extra key to `none` removes
-  it.
+  it. Under them, **Tool services** (`#tool-start`, D248, with
+  `project show`'s `tools`): one row per tool service, a choice of
+  **Starts with up** or **On demand**, staged as `service.start` when it
+  changes. The preview lists the running worktrees, since the app's
+  unit changes with it.
 - **Firewall** (D119, docs/firewall.md): the mode ("Default (<what it
   is>)", Enforce, Log only, Off), then the blocked list, then **Allowed
   hosts**: one table of the `app`, `deps` and `agent` allow lists (host,

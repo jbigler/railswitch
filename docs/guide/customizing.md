@@ -12,6 +12,8 @@ The page has a tab for each of these:
 - **Stack:** the pack, and each slot's option, each a list to pick from;
   **Add another service** for one more (a second database). Switching a
   database to `none` leaves its volume behind, and the page says so.
+  **Tool services** sets whether `up` starts the browser, mail and nvim
+  ([Services you start yourself](#services-you-start-yourself)).
 - **Firewall:** the mode, what was blocked (with a button to allow it)
   and the allowed hosts ([The firewall](firewall.md)).
 - **Commands:** the commands railswitch runs inside the containers, one
@@ -59,8 +61,9 @@ with no service still stops the whole worktree.
   whose volumes `down` deleted, needs `up` first, which seeds them and
   restores the database dumps.
 
-To keep one out of `up` altogether, say a browser only system tests use,
-on a machine running several worktrees:
+To keep a tool out of `up` altogether, say a browser only system tests
+use, on a machine running several worktrees, pick **On demand** for it
+under **Tool services** on the Settings page's Pack tab, or write:
 
 ```toml
 [services.browser]

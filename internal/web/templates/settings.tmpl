@@ -33,6 +33,10 @@
 </form>
 <p class="note">A name that is not a slot runs an option as one more service, named after it (a second database, ClickHouse beside Postgres).</p>
 </details>
+{{with .Project.Tools}}<h3 id="tool-start">Tool services <span class="muted">· whether <code>up</code> starts them</span></h3>
+<div class="sopts">{{range .}}<label class="tool-start-pick" data-service="{{.Service}}" data-orig="{{.Start}}"><span class="sopt-key"><b>{{.Service}}</b></span><select class="tool-start-sel" aria-label="When {{.Service}} starts"><option value="up"{{if eq .Start "up"}} selected{{end}}>Starts with up</option><option value="on-demand"{{if eq .Start "on-demand"}} selected{{end}}>On demand</option></select></label>{{end}}</div>
+<p class="note">An on-demand tool keeps its setup but stays stopped until ▶ Start on its row in a worktree's Services, or <code>railswitch start &lt;service&gt;</code>. A change restarts a running app once, at its next <code>up</code>.</p>
+{{end}}
 </section>
 
 {{with .Firewall}}<section class="spanel" data-spanel="firewall" id="firewall" data-mode="{{.Mode}}">

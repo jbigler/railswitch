@@ -554,10 +554,10 @@ details.more summary{cursor:pointer;color:var(--blue);font-weight:700}
 .sopts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(20rem,100%),1fr));gap:8px 28px;margin-bottom:10px}
 .sopts.unused{padding-top:10px;border-top:1px solid var(--sel)}
 .sopts:empty{display:none}
-.sopt{display:flex;align-items:center;gap:10px}
+.sopt,.tool-start-pick{display:flex;align-items:center;gap:10px}
 .sopt-key{flex:0 0 7rem}
-.sopt select{flex:1;min-width:0;padding:5px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px}
-.sopt.staged select{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
+.sopt select,.tool-start-pick select{flex:1;min-width:0;padding:5px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px}
+.tool-start-pick.staged select,.sopt.staged select{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
 .ln.rm{background:none;border-color:transparent;color:var(--muted);font-weight:600}
 .ln.rm:hover{color:var(--red);border-color:var(--border)}
 /* An action cell keeps each button whole but wraps between them, so a

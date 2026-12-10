@@ -243,6 +243,22 @@ var slotRoles = map[string]string{
 	"database": RoleData, "cache": RoleData, "storage": RoleData, "jobs": RoleWorker, "mail": RoleTool, "browser": RoleTool,
 }
 
+// ToolServices are the ids of st's tool services, in model order: the
+// options whose slot is a tool's (mail, browser), then the tool packages
+// (D248: what [services.<id>] start applies to).
+func ToolServices(st *pack.Stack) []string {
+	var ids []string
+	for _, ch := range st.Options {
+		if slotRoles[ch.Option.Slot] == RoleTool {
+			ids = append(ids, ch.Service)
+		}
+	}
+	for _, t := range st.Tools {
+		ids = append(ids, t.Service)
+	}
+	return ids
+}
+
 // literal escapes s for use as template text.
 func literal(s string) string { return strings.ReplaceAll(s, "{", "{{") }
 

@@ -68,6 +68,9 @@ var ops = map[string]opSpec{
 	// key is config.NvimKeys' config_repo or config_ref; value "" removes
 	// it (D246).
 	"nvim.set": {required: []string{"key"}, optional: []string{"value"}},
+	// key is a tool service's id; value config.ServiceStarts' "up" (the
+	// default, removes the key) or "on-demand" (D248).
+	"service.start": {required: []string{"key", "value"}},
 }
 
 func (e Edit) fields() map[string]string {
@@ -155,6 +158,8 @@ func ApplyText(data string, e Edit) (string, error) {
 		return config.SetDefaultAgent(data, e.Key)
 	case "nvim.set":
 		return config.SetNvim(data, e.Key, e.Value)
+	case "service.start":
+		return config.SetServiceStart(data, e.Key, e.Value)
 	}
 	return "", fmt.Errorf("unknown op %q", e.Op)
 }

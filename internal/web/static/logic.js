@@ -34,6 +34,7 @@ export function target(e) {
   if (e.op === "agent.setup") return "agent-setup " + e.key;
   if (e.op === "agent.default") return "agent-default";
   if (e.op === "nvim.set") return "nvim " + e.key;
+  if (e.op === "service.start") return "start " + e.key;
   return e.op + " " + e.label;
 }
 

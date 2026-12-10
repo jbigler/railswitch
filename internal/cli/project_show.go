@@ -39,6 +39,15 @@ type projectDoc struct {
 	Tasks      []render.Task `json:"tasks"` // render.MergeTasks, hidden pack tasks too (D156)
 	// Nvim is [tools.nvim] (D54, D246); nil: the project has no nvim.
 	Nvim *nvimRow `json:"nvim"`
+	// Tools are the tool services, each with when it starts (D248).
+	Tools []toolRow `json:"tools"`
+}
+
+// toolRow is a tool service and its [services.<id>] start: "up" (also
+// when unset) or "on-demand".
+type toolRow struct {
+	Service string `json:"service"`
+	Start   string `json:"start"`
 }
 
 // nvimRow is [tools.nvim]: the config repo and ref ("" for none).
@@ -236,6 +245,14 @@ func buildProjectDoc(w *workspace.Workspace, data []byte) projectDoc {
 	d.Tasks = render.MergeTasks(st.Pack.Tasks, p.Tasks, p.FreshTasks, p.TerminalTasks)
 	if n := p.Tools.Nvim; n != nil {
 		d.Nvim = &nvimRow{ConfigRepo: n.ConfigRepo, ConfigRef: n.ConfigRef}
+	}
+	d.Tools = []toolRow{}
+	for _, id := range render.ToolServices(st) {
+		start := p.Services[id].Start
+		if start == "" {
+			start = "up"
+		}
+		d.Tools = append(d.Tools, toolRow{Service: id, Start: start})
 	}
 	d.Hooks = hooksRow{Deps: append([]string{}, p.Hooks.Deps...), Start: append([]string{}, p.Hooks.Start...), Create: append([]string{}, p.Hooks.Create...)}
 	d.Agents = []agentRow{}

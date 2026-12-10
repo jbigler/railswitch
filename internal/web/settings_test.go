@@ -701,3 +701,28 @@ func TestSettingsNvim(t *testing.T) {
 		t.Errorf("preview stdin %s, want %s", in, list)
 	}
 }
+
+// TestSettingsToolStart (D248): the Pack tab lists each tool service with
+// when it starts; a staged service.start reads as what it changes.
+func TestSettingsToolStart(t *testing.T) {
+	f := newFixture(t)
+	f.cli.set("--json -C /ws/ftest project show", strings.Replace(projectShowJSON, `"file":`, `"tools":[{"service":"browser","start":"on-demand"},{"service":"mail","start":"up"}],"file":`, 1))
+	f.cli.set("--json -C /ws/ftest secret ls", secretsJSON)
+	f.cli.set(previewKey, `{"hash":"`+testHash+`","diff":"","edits":[{"index":0,"impact":"none","reasons":[],"error":""}],"restart":[]}`)
+	body := f.do(req("GET", "/p/ftest/settings", nil)).Body.String()
+	for _, want := range []string{
+		`<label class="tool-start-pick" data-service="browser" data-orig="on-demand"><span class="sopt-key"><b>browser</b></span><select class="tool-start-sel" aria-label="When browser starts"><option value="up">Starts with up</option><option value="on-demand" selected>On demand</option></select></label>`,
+		`<label class="tool-start-pick" data-service="mail" data-orig="up">`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	noCSPViolation(t, "settings", body)
+
+	list := `[{"op":"service.start","key":"mail","value":"on-demand"}]`
+	body = f.do(jsonPost("/p/ftest/settings/preview", list)).Body.String()
+	if want := "mail: starts on demand, not with up"; !strings.Contains(body, want) {
+		t.Errorf("staged lacks %q: %s", want, body)
+	}
+}

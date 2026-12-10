@@ -105,11 +105,8 @@ type ghLogin struct {
 
 type ghViewCheck struct {
 	ghCheck
-	Name         string `json:"name"`
-	WorkflowName string `json:"workflowName"`
-	DetailsURL   string `json:"detailsUrl"`
-	Context      string `json:"context"`
-	TargetURL    string `json:"targetUrl"`
+	DetailsURL string `json:"detailsUrl"`
+	TargetURL  string `json:"targetUrl"`
 }
 
 // runRe finds an Actions run in a check's details URL.
@@ -184,6 +181,12 @@ func ShowPR(ctx context.Context, r sys.Runner, repo string, n int) (*View, error
 	var gcs []ghCheck
 	for _, c := range raw.Checks {
 		gcs = append(gcs, c.ghCheck)
+	}
+	old := superseded(gcs)
+	for i, c := range raw.Checks {
+		if old[i] {
+			continue // a newer run of the same check replaced it
+		}
 		ck := Check{Name: c.Name, Workflow: c.WorkflowName, State: checks([]ghCheck{c.ghCheck}), URL: c.DetailsURL}
 		if c.Typename == "StatusContext" {
 			ck.Name, ck.URL = c.Context, c.TargetURL

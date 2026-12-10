@@ -152,6 +152,8 @@ var completionArgs = map[string]completer{
 	"unshare":             slugCandidates,
 	"logs":                serviceCandidates,
 	"restart":             serviceCandidates,
+	"start":               serviceCandidates,
+	"stop":                serviceCandidates,
 	"fw show":             serviceCandidates,
 	"fw allow":            serviceCandidates,
 	"secret set":          secretCandidates,

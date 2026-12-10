@@ -104,6 +104,8 @@ type service struct {
 	State       string `json:"state"`
 	Container   string `json:"container"`   // its container's name
 	Restartable bool   `json:"restartable"` // `restart <service>` restarts it alone
+	Startable   bool   `json:"startable"`   // `start`/`stop <service>` start and stop it alone (D248)
+	Start       string `json:"start"`       // a startable one's "up" or "on-demand"
 }
 
 type agent struct {

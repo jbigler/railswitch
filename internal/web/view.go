@@ -821,8 +821,13 @@ func (v detailView) Tabs() tabsView {
 // serviceView is a service row: LogsURL (Dozzle, by container name) while
 // its container runs, RestartURL while a restartable one runs. A oneshot
 // (deps) logs to its unit's journal, which Dozzle never sees: LogsPost, in
-// any state, starts a job that prints it (D186).
-type serviceView struct{ Name, State, Word, Glyph, Class, LogsURL, LogsPost, RestartURL, Confirm string }
+// any state, starts a job that prints it (D186). A tool service starts
+// and stops alone (D248): StopURL while it runs, StartURL while it
+// doesn't; StopConfirm asks first when stopping loses work (nvim's buffers).
+type serviceView struct {
+	Name, State, Word, Glyph, Class, LogsURL, LogsPost, RestartURL, Confirm string
+	StartURL, StopURL, StopConfirm                                          string
+}
 
 type agentView struct{ Name, Glyph, Label, Class, Message string }
 
@@ -875,6 +880,20 @@ func newDetail(prefix string, r row, repo string) detailView {
 	for _, s := range wt.Services {
 		g, c, word := serviceLook(s.State)
 		sv := serviceView{Name: s.Service, State: s.State, Word: word, Glyph: g, Class: c}
+		if s.Startable {
+			switch word {
+			case "running", "starting":
+				sv.StopURL = path + "/stop/" + s.Service
+				if s.Service == "nvim" {
+					sv.StopConfirm = "Stop nvim? Unsaved changes in its buffers are lost."
+				}
+			case "stopped", "failed", "unknown":
+				sv.StartURL = path + "/start/" + s.Service
+				if word == "stopped" && s.Start == "on-demand" { // waiting for Start, not down (D248)
+					sv.Word = "on demand"
+				}
+			}
+		}
 		if s.Role == "deps" {
 			sv.LogsPost = path + "/logs/" + s.Service
 		} else if (word == "running" || word == "starting") && s.Container != "" {

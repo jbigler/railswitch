@@ -64,10 +64,49 @@ func simple(name string, run func(*lifecycle.L, context.Context, string) error) 
 	}
 }
 
-var (
-	cmdUp   = simple("up", (*lifecycle.L).Up)
-	cmdStop = simple("stop", (*lifecycle.L).Stop)
-)
+var cmdUp = simple("up", (*lifecycle.L).Up)
+
+// railswitch stop [<service>]: stop the worktree's stack, or with a
+// service name only that tool service (D248).
+func cmdStop(ctx context.Context, e *env, args []string) int {
+	return serviceOrAll(ctx, e, args, "stop", (*lifecycle.L).StopService, (*lifecycle.L).Stop)
+}
+
+// railswitch start <service>: start one tool service of the worktree
+// alone, an on-demand browser say (D248). The whole worktree is up.
+func cmdStart(ctx context.Context, e *env, args []string) int {
+	return serviceOrAll(ctx, e, args, "start", (*lifecycle.L).StartService, nil)
+}
+
+// serviceOrAll runs a command that takes one service, or (with all set)
+// none for the whole worktree.
+func serviceOrAll(ctx context.Context, e *env, args []string, name string, one func(*lifecycle.L, context.Context, string, string) error, all func(*lifecycle.L, context.Context, string) error) int {
+	fs := e.flags(name)
+	if code, ok := parse(fs, args); !ok {
+		return code
+	}
+	if fs.NArg() > 1 || fs.NArg() == 0 && all == nil {
+		return e.usageErr("usage: railswitch %s", synopses[name])
+	}
+	l, slug, code := e.lifecycle(ctx, name)
+	if code != 0 {
+		return code
+	}
+	var err error
+	if fs.NArg() == 1 {
+		err = one(l, ctx, slug, fs.Arg(0))
+	} else {
+		err = all(l, ctx, slug)
+	}
+	if err != nil {
+		var u *lifecycle.UsageError
+		if errors.As(err, &u) {
+			return e.usageErr("%s", u.Msg)
+		}
+		return e.fail(err)
+	}
+	return 0
+}
 
 // railswitch restart [<service>]: restart the worktree's stack (stop,
 // then up), or with a service name only that service's unit.

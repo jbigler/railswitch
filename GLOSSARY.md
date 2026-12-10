@@ -36,6 +36,10 @@ _Avoid_: board (alone), canvas, sketch
 The containers a worktree runs, such as its app, database and agents. The worktree has their combined state: a **running** (`up`), **stopped**, **partial** or **failed** worktree.
 _Avoid_: stack, environment, runtime
 
+**On-demand service**:
+A tool service (the browser, mail, a tool package) set to `start = "on-demand"`: it keeps its unit, but `up` leaves it stopped until `railswitch start <service>` (D248). Not an **on-demand agent**, which has no unit at all and runs as a transient container.
+_Avoid_: manual service, lazy service
+
 **Lock file**:
 `stack.lock`, the project's record of the packages it accepted and their exact content. Its filename is fixed, like `project.toml`'s `[stack]` table and a template's `stack.toml`; the packages themselves are never called a stack.
 _Avoid_: the stack (for the chosen packages)

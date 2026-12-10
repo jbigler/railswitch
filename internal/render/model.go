@@ -149,6 +149,11 @@ type Service struct {
 	// OnDemand: the service has no Quadlet unit and no app wants it; it runs
 	// as a transient container (an on-demand agent).
 	OnDemand bool
+	// StartOnDemand: a tool service with [services.<id>] start =
+	// "on-demand" (D248). Unlike OnDemand it keeps its Quadlet unit; only
+	// the app's Wants= and up's start list leave it out, so it runs from
+	// railswitch start <service> until railswitch stop.
+	StartOnDemand bool
 	// Session is a service agent's command, run in its session (D142);
 	// its unit runs the session server. nil for every other service.
 	Session *AgentSessionCmd
@@ -368,14 +373,20 @@ func (b *builder) services() error {
 		return err
 	}
 	tools = append(toolOpts, tools...)
+	for i := range tools {
+		tools[i].StartOnDemand = b.in.Project.Services[tools[i].ID].Start == "on-demand"
+	}
 
-	// D23: the app needs deps and its data services; it only wants the tools.
+	// D23: the app needs deps and its data services; it only wants the
+	// tools that up starts (D248: an on-demand one waits for start).
 	app.Requires = []string{deps.ID}
 	for _, s := range data {
 		app.Requires = append(app.Requires, s.ID)
 	}
 	for _, s := range tools {
-		app.Wants = append(app.Wants, s.ID)
+		if !s.StartOnDemand {
+			app.Wants = append(app.Wants, s.ID)
+		}
 	}
 	// D62: no agent is wanted; one starts only through `railswitch agent`.
 	for i := range workers {
@@ -819,8 +830,13 @@ func (b *builder) checkRefs() error {
 	known := strings.Join(b.m.serviceIDs(), ", ")
 	var errs []error
 	for _, id := range sortedKeys(p.Services) {
-		if b.m.service(id) == nil {
+		s := b.m.service(id)
+		if s == nil {
 			errs = append(errs, fmt.Errorf("services.%s: no such service (services: %s)", id, known))
+			continue
+		}
+		if st := p.Services[id].Start; st != "" && s.Role != RoleTool {
+			errs = append(errs, fmt.Errorf("services.%s.start: only a tool service (browser, mail, a tool package) can start on demand; %s is role %s", id, id, s.Role))
 		}
 	}
 	for _, name := range sortedKeys(p.Secrets) {

@@ -475,7 +475,7 @@ func TestDetailActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`<a href="http://logs.localhost/show?name=ftest-feat-login-web" target="_blank" rel="noopener"`, `<form method="post" action="/p/ftest/feat-login/restart/web" data-post>`, `action="/p/ftest/feat-login/restart/agent-svc" data-post data-confirm="Restart agent-svc? Its session ends`, `<form method="post" action="/p/ftest/feat-login/logs/deps" data-post data-show-job><button title="Print the journal of deps in Jobs">Logs</button></form>`} {
+	for _, want := range []string{`<a class="ico" href="http://logs.localhost/show?name=ftest-feat-login-web" target="_blank" rel="noopener"`, `<form method="post" action="/p/ftest/feat-login/restart/web" data-post>`, `action="/p/ftest/feat-login/restart/agent-svc" data-post data-confirm="Restart agent-svc? Its session ends`, `<form method="post" action="/p/ftest/feat-login/logs/deps" data-post data-show-job><button class="ico" title="Print the journal of deps in Jobs" aria-label="Logs of deps">≣</button></form>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("detail lacks %q", want)
 		}
@@ -687,5 +687,50 @@ func TestStackedMergedOrder(t *testing.T) {
 	}
 	if !slices.Equal(open, []string{"jb/d", "jb/c"}) || !slices.Equal(merged, []string{"jb/b", "jb/a"}) {
 		t.Errorf("open %v, merged %v; want top first in both", open, merged)
+	}
+}
+
+// TestDetailToolStartStop (D248): a running tool has Stop (nvim's asks
+// first), a stopped one Start; one stopped on demand reads "on demand";
+// the app, data and agents have neither.
+func TestDetailToolStartStop(t *testing.T) {
+	r := fixtureRow("up", false, nil)
+	r.WT.Services = []service{
+		{Service: "web", Role: "app", State: "active/running", Container: "ftest-feat-login-web", Restartable: true},
+		{Service: "db", Role: "data", State: "inactive/dead", Container: "ftest-feat-login-db", Restartable: true},
+		{Service: "browser", Role: "tool", State: "inactive/dead", Container: "ftest-feat-login-browser", Restartable: true, Startable: true, Start: "on-demand"},
+		{Service: "mail", Role: "tool", State: "inactive/dead", Container: "ftest-feat-login-mail", Restartable: true, Startable: true, Start: "up"},
+		{Service: "nvim", Role: "tool", State: "active/running", Container: "ftest-feat-login-nvim", Restartable: true, Startable: true, Start: "up"},
+	}
+	d := newDetail("ftest", r, "")
+	by := map[string]serviceView{}
+	for _, s := range d.Services {
+		by[s.Name] = s
+	}
+	if b := by["browser"]; b.StartURL != "/p/ftest/feat-login/start/browser" || b.StopURL != "" || b.Word != "on demand" {
+		t.Errorf("browser on demand: %+v", b)
+	}
+	if m := by["mail"]; m.StartURL != "/p/ftest/feat-login/start/mail" || m.Word != "stopped" {
+		t.Errorf("mail stopped: %+v", m)
+	}
+	if n := by["nvim"]; n.StopURL != "/p/ftest/feat-login/stop/nvim" || n.StartURL != "" || !strings.Contains(n.StopConfirm, "Unsaved changes") {
+		t.Errorf("nvim running: %+v", n)
+	}
+	for _, name := range []string{"web", "db"} {
+		if s := by[name]; s.StartURL != "" || s.StopURL != "" {
+			t.Errorf("%s starts or stops alone: %+v", name, s)
+		}
+	}
+	html, err := render("detail", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<form method="post" action="/p/ftest/feat-login/start/browser" data-post><button class="ico" title="Start browser" aria-label="Start browser">`,
+		`action="/p/ftest/feat-login/stop/nvim" data-post data-confirm="Stop nvim? Unsaved changes in its buffers are lost."><button class="ico"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("detail lacks %q", want)
+		}
 	}
 }

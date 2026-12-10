@@ -3,6 +3,9 @@ package lifecycle
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/render"
@@ -64,7 +67,7 @@ func (l *L) RestartService(ctx context.Context, slug, svc string) error {
 		return err
 	}
 	if st.Active != "active" && st.Active != "activating" {
-		return &UsageError{Msg: fmt.Sprintf("restart: %s is not running in %s (%s): railswitch up starts it", svc, slug, st.Active)}
+		return &UsageError{Msg: fmt.Sprintf("restart: %s is not running in %s (%s): %s starts it", svc, slug, st.Active, startHint(s))}
 	}
 	stale, err := l.unitStale(st, containerOf(m, slug, svc), unithash.Key(m.Prefix))
 	if err != nil {
@@ -76,4 +79,114 @@ func (l *L) RestartService(ctx context.Context, slug, svc string) error {
 		}
 	}
 	return l.systemd().Restart(ctx, unit)
+}
+
+// startHint is the command that starts a stopped service s.
+func startHint(s *render.Service) string {
+	if s.Role == render.RoleTool {
+		return "railswitch start " + s.ID
+	}
+	return "railswitch up"
+}
+
+// aloneService is service svc of m when it can start and stop on its own
+// (D248): a tool (the browser, mail, a tool package). The app, workers,
+// data and deps make up the stack the app needs, and start and stop with
+// the worktree; an agent has railswitch agent and agent stop.
+func aloneService(m *render.Model, verb, svc string) (*render.Service, error) {
+	if svc == "" {
+		return nil, &UsageError{Msg: verb + ": name a service"}
+	}
+	s, err := service(m, svc)
+	if err != nil {
+		return nil, &UsageError{Msg: err.Error()}
+	}
+	switch {
+	case s.Role == render.RoleAgent && verb == "start":
+		return nil, &UsageError{Msg: fmt.Sprintf("start: %s is an agent: railswitch agent %s starts it", svc, strings.TrimPrefix(svc, "agent-"))}
+	case s.Role == render.RoleAgent:
+		return nil, &UsageError{Msg: fmt.Sprintf("stop: %s is an agent: railswitch agent stop %s stops it", svc, strings.TrimPrefix(svc, "agent-"))}
+	case s.Role != render.RoleTool:
+		return nil, &UsageError{Msg: fmt.Sprintf("%s: %s is part of the stack (role %s): railswitch %s %ss the whole worktree; only a tool service %ss alone", verb, svc, s.Role, verb2(verb), verb, verb)}
+	}
+	return s, nil
+}
+
+// verb2 is the whole-worktree command for verb: up starts a worktree.
+func verb2(verb string) string {
+	if verb == "start" {
+		return "up"
+	}
+	return verb
+}
+
+// StartService starts tool service svc of worktree slug alone (`systemctl
+// --user start` of its unit), whether the rest of the worktree runs or
+// not (D248): an on-demand browser, say. It runs the checks up runs before
+// anything starts (Preflight: the firewall's hook descriptor, secrets, the
+// worktree's directory), and reloads a unit older than its rendered file
+// first (D241). It neither renders nor builds: a worktree that never came
+// up has no unit, and is told to run up. Running already is no error.
+func (l *L) StartService(ctx context.Context, slug, svc string) error {
+	m, _, err := l.load(ctx, slug)
+	if err != nil {
+		return err
+	}
+	s, err := aloneService(m, "start", svc)
+	if err != nil {
+		return err
+	}
+	ctr := containerOf(m, slug, s.ID)
+	if _, err := os.Stat(filepath.Join(l.WS.Dirs.Quadlet, ctr+".container")); err != nil {
+		return &UsageError{Msg: fmt.Sprintf("start: %s has no unit in %s yet: railswitch up sets the worktree up first", svc, slug)}
+	}
+	if err := l.Preflight(ctx, m, slug); err != nil {
+		return err
+	}
+	sd := l.systemd()
+	unit := unitOf(m, slug, s.ID)
+	st, err := sd.UnitState(ctx, unit)
+	if err != nil {
+		return err
+	}
+	if st.Active == "active" || st.Active == "activating" {
+		fmt.Fprintf(l.Out, "%s runs already in %s\n", svc, slug)
+		return nil
+	}
+	stale, err := l.unitStale(st, ctr, unithash.Key(m.Prefix))
+	if err != nil {
+		return err
+	}
+	if stale {
+		if err := sd.DaemonReload(ctx); err != nil {
+			return err
+		}
+	}
+	if sd.Timeout, err = l.startTimeout([]string{ctr}); err != nil {
+		return err
+	}
+	if err := sd.Start(ctx, unit); err != nil {
+		return err
+	}
+	fmt.Fprintf(l.Out, "started %s in %s\n", svc, slug)
+	return nil
+}
+
+// StopService stops tool service svc of worktree slug alone (D248); the
+// rest of the worktree keeps running. A stopped or never loaded unit is
+// already stopped. up starts it again unless it is on demand.
+func (l *L) StopService(ctx context.Context, slug, svc string) error {
+	m, _, err := l.load(ctx, slug)
+	if err != nil {
+		return err
+	}
+	s, err := aloneService(m, "stop", svc)
+	if err != nil {
+		return err
+	}
+	if err := l.systemd().StopLoaded(ctx, unitOf(m, slug, s.ID)); err != nil {
+		return err
+	}
+	fmt.Fprintf(l.Out, "stopped %s in %s\n", svc, slug)
+	return nil
 }

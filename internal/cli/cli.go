@@ -58,6 +58,7 @@ var commands = map[string]command{
 	"dashboard":     cmdDashboard,
 	"up":            cmdUp,
 	"stop":          cmdStop,
+	"start":         cmdStart,
 	"down":          cmdDown,
 	"restart":       cmdRestart,
 	"status":        cmdStatus,

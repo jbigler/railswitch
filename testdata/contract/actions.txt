@@ -32,6 +32,8 @@
 ["-C","/ws/ftest","-w","b","restart"]
 ["-C","/ws/ftest","-w","b","stack","checkout","2141"]
 ["-C","/ws/ftest","-w","b","stack","switch","jb/c"]
+["-C","/ws/ftest","-w","b","start","browser"]
+["-C","/ws/ftest","-w","b","stop","browser"]
 ["-C","/ws/ftest","-w","b","stop"]
 ["-C","/ws/ftest","-w","b","task","--new-term","console"]
 ["-C","/ws/ftest","-w","b","task","test","a","b c"]

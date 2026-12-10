@@ -261,13 +261,20 @@ checkboxes wrap under its command together, and an add row wraps.
     name and a plain state word, `running`, `starting`, `stopping`,
     `reloading`, `busy`, `failed`, `stopped`, `on demand` or `unknown`,
     in the glyph's colour; the systemd state is the row's tooltip; a
-    running service's `Logs` and `Restart` show while the pointer is on
+    running service's actions show while the pointer is on
     its row or the keyboard is in it (always on a touch screen), a
-    service in any other state shows them always; while the service
-    runs, `Logs` opens its container in Dozzle
+    service in any other state shows them always. The actions are small
+    icons, each with a tooltip and an accessible name: ▶ Start, ■ Stop,
+    ↻ Restart, ≣ Logs. A tool service (the browser, mail, nvim) starts
+    and stops alone (D248): ▶ runs `railswitch start <service>` while it
+    isn't running, ■ runs `railswitch stop <service>` while it is
+    (nvim's asks first: its unsaved buffers are lost), and one set to
+    `start = "on-demand"` reads `on demand`, not `stopped`, until it
+    starts. While the service
+    runs, ≣ Logs opens its container in Dozzle
     (`http://logs.localhost/show?name=<container>`) and, for a service
     with a unit of its own (a service agent too; not an on-demand agent
-    or deps), `Restart` runs `railswitch restart <service>`, which
+    or deps), ↻ Restart runs `railswitch restart <service>`, which
     restarts it alone (reloading its unit first when it is older than the
     rendered file, D241, so a settings or secret change since the last up
     takes); a service agent's asks first, as its session ends

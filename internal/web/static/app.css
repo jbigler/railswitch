@@ -63,7 +63,7 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--accent);font-weight:800}
 .ln.quiet,.ln.dim{color:var(--muted);background:var(--bg2);border-color:var(--border);font-weight:600}
 .ln.danger{color:var(--red);background:var(--bg2);font-weight:600}
 .services{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(14rem,100%),1fr));gap:0 24px;margin:2px 0 4px}
-.services .svc{display:grid;grid-template-columns:1.3em minmax(0,1fr) 5rem 4.5rem;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border)}
+.services .svc{display:grid;grid-template-columns:1.3em minmax(0,1fr) 5rem 5.5rem;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border)}
 .services .svc .g{font-size:1.6em;line-height:.8;text-align:center}
 .services .svc .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* The Agent card (D176): the running agent, or that none runs, first. */
@@ -298,7 +298,7 @@ label.agent-setup.staged textarea{border-color:var(--accent);background:color-mi
 .hd-div{width:1px;align-self:stretch;margin:2px 4px;background:var(--border)}
 .hb[aria-current=page]{color:var(--accent);font-weight:700;box-shadow:inset 0 -2px 0 var(--accent)}
 .chip.yellow{color:var(--yellow);border-color:var(--yellow);text-decoration:none}
-.svc-acts{display:flex;gap:10px;align-items:center;justify-content:flex-end;font-size:.85em}
+.svc-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;font-size:.85em}
 .svc-acts form{display:inline}
 /* A running service's logs and restart show on hover or focus (opacity, not
    visibility, so Tab still reaches them); any other state shows them always. */
@@ -307,6 +307,8 @@ label.agent-setup.staged textarea{border-color:var(--accent);background:color-mi
 @media (hover:none){.svc:not(.attn) .svc-acts{opacity:1}}
 .svc-acts a,.svc-acts button{color:var(--blue);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:none}
 .svc-acts a:hover,.svc-acts button:hover{text-decoration:underline}
+.svc-acts .ico{display:inline-block;min-width:1.2em;font-size:1.15em;line-height:1;text-align:center;font-family:system-ui,sans-serif}
+.svc-acts .ico:hover{text-decoration:none;color:var(--text)}
 .list td.br .trunc{display:inline-block;max-width:16rem;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 
 /* Terminal panels (D149). */

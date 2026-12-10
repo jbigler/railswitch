@@ -37,6 +37,12 @@ type OverviewService struct {
 	// Restartable: a long-lived unit (a service agent too, not an on-demand
 	// service or agent or a oneshot) that `restart <service>` restarts alone.
 	Restartable bool `json:"restartable"`
+	// Startable: a tool service that `start <service>` and `stop
+	// <service>` start and stop alone (D248).
+	Startable bool `json:"startable"`
+	// Start: for a startable service, "up" when up starts it or
+	// "on-demand" when it waits for `start` (D248); "" for the others.
+	Start string `json:"start"`
 }
 
 // OverviewWorktree is one worktree of `railswitch overview`.
@@ -219,8 +225,15 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 					ow.Stale = ow.Stale || have != want
 				}
 			}
-			ow.Services = append(ow.Services, OverviewService{Service: s.ID, Role: s.Role, State: st, Container: ctr,
-				Restartable: !s.OnDemand && !s.Oneshot})
+			row := OverviewService{Service: s.ID, Role: s.Role, State: st, Container: ctr,
+				Restartable: !s.OnDemand && !s.Oneshot, Startable: s.Role == render.RoleTool}
+			if row.Startable {
+				row.Start = "up"
+				if s.StartOnDemand {
+					row.Start = "on-demand"
+				}
+			}
+			ow.Services = append(ow.Services, row)
 		}
 		ow.State = WorktreeState(ow.Services)
 		names, err := m.NamesFor(w.Slug)

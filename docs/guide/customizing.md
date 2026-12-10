@@ -31,6 +31,33 @@ Everything has a command too: `railswitch settings preview` and `settings
 apply` take the same edits as JSON; `project show` and `project write`
 read and write the whole file.
 
+## Services you start yourself
+
+A tool service (the browser, mail, nvim) runs from `up` until `stop`, like
+the rest of the worktree. Each one also starts and stops on its own:
+
+    railswitch start browser
+    railswitch stop browser
+
+or ▶ and ■ on its row in the worktree's Services card. `railswitch stop`
+with no service still stops the whole worktree. The app, workers,
+databases and deps start and stop only together, and agents have
+`railswitch agent` and `agent stop`.
+
+To keep one out of `up` altogether, say a browser only system tests use,
+on a machine running several worktrees:
+
+```toml
+[services.browser]
+start = "on-demand"   # "up" is the default
+```
+
+`up` then leaves it stopped, and running if you started it, until you run
+`railswitch start browser`. System tests that drive the browser fail to
+connect while it is stopped. The setting is for the whole project; the
+next `up` of a running worktree restarts its app once, because the app no
+longer waits for the browser.
+
 ## Hooks
 
 Hooks are commands railswitch runs for you at fixed points, inside the

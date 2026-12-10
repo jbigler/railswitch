@@ -378,7 +378,7 @@ func (l *L) up(ctx context.Context, slug string, route, agent bool) error {
 	}
 	var others []string
 	for _, s := range m.Services[1:] {
-		if s.Role != render.RoleAgent && !s.Oneshot {
+		if s.Role != render.RoleAgent && !s.Oneshot && !s.StartOnDemand {
 			others = append(others, unitOf(m, slug, s.ID))
 		}
 	}
@@ -447,12 +447,12 @@ func (l *L) upAgent(ctx context.Context, m *render.Model, slug string) (string, 
 }
 
 // startedServices are the service IDs up starts, the app last: every
-// service but agents (D62), and deps only when the app is not already
-// active (deps runs through the app's Requires=).
+// service but agents (D62) and on-demand tools (D248), and deps only when
+// the app is not already active (deps runs through the app's Requires=).
 func startedServices(m *render.Model, appActive bool) []string {
 	var ids []string
 	for _, s := range m.Services[1:] {
-		if s.Role != render.RoleAgent && !(appActive && s.Oneshot) {
+		if s.Role != render.RoleAgent && !s.StartOnDemand && !(appActive && s.Oneshot) {
 			ids = append(ids, s.ID)
 		}
 	}

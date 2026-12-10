@@ -5,8 +5,8 @@
 Description=filial deps of worktree feat
 
 [Container]
-Label=filial.unit-hash=4a47571d25e0
-Image=localhost/filial/base:ruby3.3.6-node22.11.0-b8f5776f
+Label=filial.unit-hash=660770c7dc0c
+Image=localhost/filial/base:ruby3.3.6-node22.11.0-6bf8d000
 ContainerName=filial-feat-deps
 Network=filial-feat-dev.network:alias=deps
 UserNS=keep-id:uid=1000,gid=1000

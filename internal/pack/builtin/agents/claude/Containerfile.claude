@@ -5,6 +5,7 @@ ARG BASE_IMAGE
 # The native binary, downloaded in a builder stage so the agent image gets
 # no download tooling of its own.
 FROM docker.io/library/debian:trixie-slim AS claude-cli
+ARG DEBIAN_FRONTEND=noninteractive
 ARG CLAUDE_CODE_VERSION=latest
 RUN apt-get update -qq && \
   apt-get install --no-install-recommends -y wget ca-certificates && \

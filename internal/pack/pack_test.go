@@ -660,3 +660,37 @@ func TestRailsDepsLockfiles(t *testing.T) {
 		}
 	}
 }
+
+// TestBuiltinAptNoninteractive: every build stage of a built-in
+// Containerfile that runs apt-get sets DEBIAN_FRONTEND=noninteractive
+// (as an ARG, so it stays out of the running container's env). Without
+// it debconf tries each prompt kind in turn and prints a warning for each.
+func TestBuiltinAptNoninteractive(t *testing.T) {
+	err := fs.WalkDir(builtin.FS, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasPrefix(d.Name(), "Containerfile") {
+			return err
+		}
+		data, err := fs.ReadFile(builtin.FS, path)
+		if err != nil {
+			return err
+		}
+		from, set := 0, false
+		for i, line := range strings.Split(string(data), "\n") {
+			trimmed := strings.TrimSpace(line)
+			switch {
+			case strings.HasPrefix(trimmed, "#"):
+			case strings.HasPrefix(trimmed, "FROM "):
+				from, set = i+1, false
+			case strings.HasPrefix(trimmed, "ARG DEBIAN_FRONTEND=noninteractive"):
+				set = true
+			case from > 0 && !set && strings.Contains(trimmed, "apt-get"):
+				t.Errorf("%s:%d: the stage from line %d runs apt-get without ARG DEBIAN_FRONTEND=noninteractive", path, i+1, from)
+				set = true // once per stage
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

@@ -5,8 +5,8 @@
 Description=filial nvim of worktree feat
 
 [Container]
-Label=filial.unit-hash=942e2ab0897b
-Image=localhost/filial/nvim:ruby3.3.6-node22.11.0-9bd7a1f4
+Label=filial.unit-hash=8659fa4c976a
+Image=localhost/filial/nvim:ruby3.3.6-node22.11.0-98681e2e
 ContainerName=filial-feat-nvim
 Network=filial-feat-dev.network:alias=nvim
 Network=filial-proxy.network

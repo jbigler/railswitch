@@ -13,6 +13,7 @@ ARG BUN_VERSION
 FROM docker.io/library/node:${NODE_VERSION}-slim AS node
 
 FROM docker.io/library/ruby:${RUBY_VERSION}-slim
+ARG DEBIAN_FRONTEND=noninteractive
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG BUN_VERSION

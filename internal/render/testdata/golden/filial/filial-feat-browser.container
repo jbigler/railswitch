@@ -7,8 +7,8 @@ Wants=railswitch-traefik.service
 After=railswitch-traefik.service
 
 [Container]
-Label=filial.unit-hash=4a2a85784395
-Image=localhost/filial/playwright:1.54.0-8ed7a43c
+Label=filial.unit-hash=892227a0304a
+Image=localhost/filial/playwright:1.54.0-e2e10338
 ContainerName=filial-feat-browser
 Network=filial-feat-dev.network:alias=browser
 Network=filial-proxy.network

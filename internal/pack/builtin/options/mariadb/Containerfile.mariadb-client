@@ -3,6 +3,7 @@
 # db tasks). MariaDB speaks MySQL's protocol: a MySQL app uses it as is.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
+ARG DEBIAN_FRONTEND=noninteractive
 USER root
 RUN apt-get update -qq && \
   apt-get install -y --no-install-recommends libmariadb-dev mariadb-client && \

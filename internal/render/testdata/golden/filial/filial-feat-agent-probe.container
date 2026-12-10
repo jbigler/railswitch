@@ -5,8 +5,8 @@
 Description=filial agent-probe of worktree feat
 
 [Container]
-Label=filial.unit-hash=be8353d2e8e0
-Image=localhost/filial/agent-probe:ruby3.3.6-node22.11.0-ac1150a1
+Label=filial.unit-hash=7dfbf7980a56
+Image=localhost/filial/agent-probe:ruby3.3.6-node22.11.0-93fea2e9
 ContainerName=filial-feat-agent-probe
 Network=filial-feat-dev.network:alias=agent-probe
 Network=filial-proxy.network

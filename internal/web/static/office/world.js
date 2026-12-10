@@ -2,6 +2,7 @@
 // walking, labels and screens. The starship's (D144), on the office kit
 // (static/office/, D145): its pieces carry their own collider boxes.
 import * as THREE from './three.js';
+import { frameCap, frameDue } from './pace.js';
 import { loadOfficeKit, animate, setElevatorDoors, createRoamer, createFlyer } from './kit/kit.js';
 
 export { THREE, animate, setElevatorDoors, createRoamer, createFlyer };
@@ -237,7 +238,21 @@ export class World {
     this.resize();
     addEventListener('resize', () => this.resize());
     this.input();
-    this.renderer.setAnimationLoop(() => this.frame());
+    this.low = false; // low power (setLowPower)
+    this.drawn = -Infinity; // when the last frame drew (frameDue)
+    this.renderer.setAnimationLoop((now) => this.frame(now));
+  }
+
+  // setLowPower trades looks for GPU (#277): no bloom, no multisampling in
+  // the composer's targets, one pixel a CSS pixel, and a 30 fps cap
+  // (frameCap). The canvas's own antialias is fixed at creation; it does
+  // little here, as the scene renders into the composer's targets.
+  setLowPower(on) {
+    this.low = on;
+    this.renderer.setPixelRatio(on ? 1 : Math.min(devicePixelRatio, 2));
+    this.composer.reset(new THREE.WebGLRenderTarget(1, 1, { samples: on ? 0 : 4, type: THREE.HalfFloatType }));
+    this.composer.setPixelRatio(this.renderer.getPixelRatio());
+    this.resize();
   }
 
   resize() {
@@ -540,7 +555,10 @@ export class World {
     return this.mode === 'walk' ? { x: this.walk.pos.x, z: this.walk.pos.z } : null;
   }
 
-  frame() {
+  frame(now) {
+    // the cap comes before the timer, so dt spans the skipped frames too
+    if (!frameDue(now, this.drawn, frameCap(document.hasFocus(), this.low))) return;
+    this.drawn = now;
     this.fixed ??= fixedView(location.search) ?? false;
     this.timer.update();
     const dt = Math.min(this.timer.getDelta(), 0.1);
@@ -567,7 +585,7 @@ export class World {
     }
     animate(this.scene, t);
     this.bloom.strength = look('bloom', 0.28);
-    this.bloom.enabled = this.bloom.strength > 0;
+    this.bloom.enabled = !this.low && this.bloom.strength > 0;
     // hover: a raycast over the whole room, so only when the pointer moved,
     // or every 150 ms while the camera moves under it
     const due = this.pointer && (this.pointer !== this.pickedAt || t - this.pickTime > 0.15);

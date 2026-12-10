@@ -1729,6 +1729,11 @@ any open page.
   virtual-machine sessions), the drag follows the pointer's position as
   before. **invert Y** flips the mouse's up and down in both views; the
   browser remembers it.
+- **GPU:** the office draws at most 60 frames a second, and 10 while its
+  window isn't focused (behind another window, on a second screen). A
+  hidden tab draws none, and closing it frees the GPU. **Low power** drops
+  the bloom and the antialiasing, draws one pixel per CSS pixel, and caps
+  the focused office at 30; the browser remembers it (D253).
 - **Outside** the windows is a city at night, seen from high up: tower
   bands fading into smog, a red horizon, tall flickering ad signs, spinners
   between the towers (first person only).

@@ -17,6 +17,11 @@ args = { PLAYWRIGHT_VERSION = "{playwright}" }
 
 [gives]
 PLAYWRIGHT_HOST = "ws://{service}:8888/connect"
+# D249: where the browser loads the app from in system tests: the receiving
+# container's own dev-network alias. $HOSTNAME (the short container ID) is a
+# DNS name on the proxy network too, so the browser, on both, may get the
+# app's proxy address, which it can't reach.
+APP_HOST = "{self}"
 BROWSER_CPUS = "{cpus.tool}"             # the browser's --cpus cap: the rails pack's test:system runs that many workers (D174)
 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"   # npm installs via `railswitch exec`: the browser has Chrome
 
@@ -25,6 +30,7 @@ PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"
 
 [agent_gives]                 # D59: agents drive the browser over the Chrome DevTools Protocol
 BROWSER_CDP_URL = "http://{service}:9223"
+APP_HOST = "{self}"           # D249: an agent's system tests serve from the agent's container
 
 [env]
 CHROME_START_URL = "http://{worktree.host}"

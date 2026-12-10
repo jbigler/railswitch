@@ -764,3 +764,33 @@ func TestServiceStart(t *testing.T) {
 		}
 	}
 }
+
+// TestAppHostSelf (D249): with the browser, APP_HOST is each receiving
+// container's own dev-network alias ({self}): rails in the app, the
+// agent's id in an agent; the browser itself gets none.
+func TestAppHostSelf(t *testing.T) {
+	m := mustBuild(t, fixtureInputs(t, fixtureWS(t), nil))
+	in := mustInstance(t, m, "feat")
+	got := map[string]string{}
+	for svc, vars := range in.Env {
+		for _, e := range vars {
+			if e.Name == "APP_HOST" {
+				got[svc] = e.Value
+			}
+		}
+	}
+	if got["rails"] != "rails" {
+		t.Errorf("rails APP_HOST = %q, want rails (all: %v)", got["rails"], got)
+	}
+	for svc, v := range got {
+		if v != svc {
+			t.Errorf("%s APP_HOST = %q, want its own id", svc, v)
+		}
+	}
+	if _, ok := got["browser"]; ok {
+		t.Errorf("the browser got APP_HOST")
+	}
+	if !slices.ContainsFunc(m.Services, func(s Service) bool { _, ok := got[s.ID]; return s.Role == RoleAgent && ok }) {
+		t.Errorf("no agent got APP_HOST: %v", got)
+	}
+}

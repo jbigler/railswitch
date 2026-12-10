@@ -278,6 +278,19 @@ its `Containerfile.base` installs bun only when `BUN_VERSION` is set.
 `npm_global_node{node?}`, so it works with a pack that has no `node` runtime.
 `{env.X?}` still needs `X` set.
 
+### The receiving service
+
+`{self}`, in an env value only, is the id of the service whose env holds
+it, which is also its alias on the worktree's dev network. In an option's
+`[gives]` or `[agent_gives]` it is the receiver, where `{service}` is the
+giver. The playwright option gives `APP_HOST = "{self}"`, so the app's
+system tests tell the browser to load `http://rails:<port>` and an agent's
+tell it to load the agent's own alias (D249). The container's own
+`$HOSTNAME`, its short ID, is no good there: podman makes it a DNS name on
+every network the container joins, so the browser, which is on the proxy
+network too for its VNC route, can get the app's proxy address, which it
+can't reach. Outside env `{self}` has no value.
+
 ### CPU shares
 
 `{cpus.tool}` is a tool container's `--cpus` cap: a quarter of the host's

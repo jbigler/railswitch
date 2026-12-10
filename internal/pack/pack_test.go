@@ -333,7 +333,7 @@ func TestPlaywrightOptionEnv(t *testing.T) {
 		}
 	}
 	skip := map[string]string{"PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD": "1"} // D44: the browser has Chrome
-	if !maps.Equal(o.Gives, map[string]string{"PLAYWRIGHT_HOST": "ws://{service}:8888/connect", "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD": "1", "BROWSER_CPUS": "{cpus.tool}"}) {
+	if !maps.Equal(o.Gives, map[string]string{"PLAYWRIGHT_HOST": "ws://{service}:8888/connect", "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD": "1", "BROWSER_CPUS": "{cpus.tool}", "APP_HOST": "{self}"}) {
 		t.Errorf("playwright gives = %v", o.Gives)
 	}
 	if !maps.Equal(o.DepsEnv, skip) {
@@ -342,7 +342,7 @@ func TestPlaywrightOptionEnv(t *testing.T) {
 	if !maps.Equal(o.Env, map[string]string{"CHROME_START_URL": "http://{worktree.host}"}) {
 		t.Errorf("playwright env = %v", o.Env)
 	}
-	if !maps.Equal(o.AgentGives, map[string]string{"BROWSER_CDP_URL": "http://{service}:9223"}) { // D59
+	if !maps.Equal(o.AgentGives, map[string]string{"BROWSER_CDP_URL": "http://{service}:9223", "APP_HOST": "{self}"}) { // D59, D249
 		t.Errorf("playwright agent_gives = %v", o.AgentGives)
 	}
 }

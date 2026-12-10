@@ -44,12 +44,14 @@ type EnvVar struct {
 	Source      string // where it was declared, e.g. "option postgres@1 [gives]"
 
 	svc, scheme string // {service} and {scheme} for Value: the giving option's for [gives]
+	self        string // {self} for Value: the service whose env holds it (D249)
 }
 
 // scope is a per-service placeholder scope (pack.Scope).
 type scope struct {
 	values      map[string]string
 	svc, scheme string
+	self        string            // the service receiving an env value; "" outside env (D249)
 	gen         map[string]string // generated values; nil outside env
 }
 
@@ -59,6 +61,8 @@ func (s scope) Lookup(name string) (string, bool) {
 		return s.svc, s.svc != ""
 	case "scheme":
 		return s.scheme, s.scheme != ""
+	case "self":
+		return s.self, s.self != ""
 	}
 	if g, ok := strings.CutPrefix(name, "generated."); ok {
 		v := s.gen[g] // empty = missing: never postgres://postgres:@db/…
@@ -106,12 +110,12 @@ func (b *builder) envSpecs() {
 		s := &b.m.Services[i]
 		add := func(layer Layer, src, svc, scheme string, vars map[string]string) {
 			for _, k := range sortedKeys(vars) {
-				s.EnvSpec = append(s.EnvSpec, EnvVar{Name: k, Value: vars[k], Layer: layer, Source: src, svc: svc, scheme: scheme})
+				s.EnvSpec = append(s.EnvSpec, EnvVar{Name: k, Value: vars[k], Layer: layer, Source: src, svc: svc, scheme: scheme, self: s.ID})
 			}
 		}
 		share := func(src, svc, scheme string, vars map[string]string) {
 			for _, k := range sortedKeys(vars) {
-				s.ShareEnv = append(s.ShareEnv, EnvVar{Name: k, Value: vars[k], Layer: LayerShare, Source: src, svc: svc, scheme: scheme})
+				s.ShareEnv = append(s.ShareEnv, EnvVar{Name: k, Value: vars[k], Layer: LayerShare, Source: src, svc: svc, scheme: scheme, self: s.ID})
 			}
 		}
 		agent := b.agents[s.ID]
@@ -335,7 +339,8 @@ func (m *Model) envLayerValues(values, gen map[string]string) map[string]string 
 }
 
 // expandEnv resolves every service's effective env: per name the highest
-// layer, expanded with Values, {service}, {scheme} and {generated.*}. A
+// layer, expanded with Values, {service}, {scheme}, {self} (the service
+// whose env it is, D249) and {generated.*}. A
 // value that expands to an unset {env.X} is dropped.
 func (m *Model) expandEnv(in *Instance) error {
 	gen := m.Inputs.Generated
@@ -377,7 +382,7 @@ func (m *Model) expandEnv(in *Instance) error {
 		var out []EnvVar
 		for _, name := range sortedKeys(eff) {
 			e := eff[name]
-			v, err := pack.Expand(e.Value, scope{values: values, svc: e.svc, scheme: e.scheme, gen: gen})
+			v, err := pack.Expand(e.Value, scope{values: values, svc: e.svc, scheme: e.scheme, self: s.ID, gen: gen})
 			var unknown *pack.UnknownPlaceholderError
 			switch {
 			case errors.Is(err, pack.ErrUnset):

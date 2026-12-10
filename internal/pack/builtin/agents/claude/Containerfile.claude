@@ -5,10 +5,15 @@ ARG BASE_IMAGE
 # The native binary, downloaded in a builder stage so the agent image gets
 # no download tooling of its own.
 FROM docker.io/library/debian:trixie-slim AS claude-cli
+ARG DEBIAN_FRONTEND=noninteractive
 ARG CLAUDE_CODE_VERSION=latest
 RUN apt-get update -qq && \
   apt-get install --no-install-recommends -y wget ca-certificates && \
   rm -rf /var/lib/apt/lists/*
+# The current release's record, fetched on every build: the download below
+# runs again only when it changed, so railswitch agent update reuses the
+# build cache for everything else (D250, as gh and lazygit do: D163).
+ADD https://registry.npmjs.org/@anthropic-ai/claude-code/latest /tmp/claude-latest.json
 RUN GCS_BUCKET="https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases" && \
   case "$(uname -m)" in \
     x86_64) ARCH=x64 ;; \
@@ -16,8 +21,9 @@ RUN GCS_BUCKET="https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42
     *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
   esac && \
   if [ "$CLAUDE_CODE_VERSION" = "latest" ]; then \
-  CLAUDE_CODE_VERSION=$(wget -qO- https://registry.npmjs.org/@anthropic-ai/claude-code/latest | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'); \
+  CLAUDE_CODE_VERSION=$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' /tmp/claude-latest.json); \
   fi && \
+  [ -n "$CLAUDE_CODE_VERSION" ] && \
   mkdir -p /opt/claude-code/bin && \
   wget -q -O /opt/claude-code/bin/claude "${GCS_BUCKET}/${CLAUDE_CODE_VERSION}/linux-${ARCH}/claude" && \
   chmod 755 /opt/claude-code/bin/claude

@@ -138,9 +138,15 @@ worktree page, or:
 railswitch agent update claude
 ```
 
-It rebuilds the image without the build cache, so Claude Code is
-downloaded again. Any agent works the same way when its Containerfile
-downloads the agent at build time. **Run setup again** is different: it
+It fetches npm's record of Claude Code's current release and downloads
+Claude Code again only if the release changed. Everything else in the
+image comes from the build cache, so an update with nothing new takes
+seconds. Any agent works the same way when its Containerfile downloads
+the agent at build time. One that `ADD`s an `https://` URL, such as its
+release record, before the download gets the same cached rebuild; any
+other is rebuilt without the cache, every step again (D250). If you
+edited your own copy of `Containerfile.claude` on the Images page, merge
+the `ADD` line from the default to get the faster update. **Run setup again** is different: it
 reruns your setup commands, not the agent's install. Every worktree uses that image: each agent started
 afterwards runs the new version, and a running one keeps the old version
 until you stop it.

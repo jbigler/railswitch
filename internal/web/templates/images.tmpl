@@ -8,7 +8,7 @@
 <div class="crumb"><a href="/p/{{.Prefix}}">← {{.Prefix}}</a></div>
 <h1>Images</h1>
 <form class="sopt wt-pick" method="get"><label class="sopt-key" for="wt-pick">Worktree</label><select id="wt-pick" name="wt" class="mono" data-submit>{{range .Worktrees}}<option value="{{.Slug}}"{{if .Current}} selected{{end}}>{{.Slug}}</option>{{end}}</select></form>
-<p class="note">What this worktree builds, in order. Every RUN line runs on this machine during the build, outside the firewall.</p>
+<p class="note">The project's images, in build order. The files are the project's: an edit applies to every worktree. The worktree picks only the tags shown, since they carry versions read from its branch (Ruby, Node). Every RUN line runs on this machine during the build, outside the firewall.</p>
 {{if .Error}}<p class="red set-error">{{.Error}}</p>
 {{end}}{{if .Warnings}}<div class="warnings">{{range .Warnings}}<p class="yellow">{{.}}</p>
 {{end}}</div>

@@ -661,9 +661,8 @@ func (s *Server) agentSetup(w http.ResponseWriter, r *http.Request) {
 	s.agentJob(w, r, "setup again ", "setup", "--again")
 }
 
-// agentUpdate rebuilds the agent's image without the build cache, so it
-// downloads the agent's latest release again (`agent update <name>`,
-// D138). The image is the project's: every worktree takes it.
+// agentUpdate rebuilds the agent's image so it downloads the agent's
+// latest release again (`agent update <name>`, D138, D250). The image is the project's: every worktree takes it.
 func (s *Server) agentUpdate(w http.ResponseWriter, r *http.Request) {
 	s.agentJob(w, r, "update agent ", "update")
 }

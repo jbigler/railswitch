@@ -5,8 +5,8 @@
 Description=mini deps of worktree master
 
 [Container]
-Label=mini.unit-hash=91d269866fa8
-Image=localhost/mini/base:ruby3.3.6-node22.11.0-39fced4e
+Label=mini.unit-hash=6d1733c73925
+Image=localhost/mini/base:ruby3.3.6-node22.11.0-72847dc4
 ContainerName=mini-master-deps
 Network=mini-master-dev.network:alias=deps
 UserNS=keep-id:uid=1000,gid=1000

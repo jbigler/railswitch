@@ -5,8 +5,8 @@
 Description=filial nvim of worktree master
 
 [Container]
-Label=filial.unit-hash=fb71232a0e96
-Image=localhost/filial/nvim:ruby3.3.6-node22.11.0-9bd7a1f4
+Label=filial.unit-hash=28aaa4a7c325
+Image=localhost/filial/nvim:ruby3.3.6-node22.11.0-98681e2e
 ContainerName=filial-master-nvim
 Network=filial-master-dev.network:alias=nvim
 Network=filial-proxy.network

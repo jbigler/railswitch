@@ -5,8 +5,8 @@
 Description=phx nvim of worktree master
 
 [Container]
-Label=phx.unit-hash=5e2c87cec86c
-Image=localhost/phx/nvim:elixir1.18.4-otp27-a096b056
+Label=phx.unit-hash=82ba5d9d2d28
+Image=localhost/phx/nvim:elixir1.18.4-otp27-fc9b4e85
 ContainerName=phx-master-nvim
 Network=phx-master-dev.network:alias=nvim
 Network=phx-proxy.network

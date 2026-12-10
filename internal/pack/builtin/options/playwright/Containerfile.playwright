@@ -10,6 +10,7 @@
 # base image's default user): the entrypoint applies the firewall first.
 ARG PLAYWRIGHT_VERSION
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble
+ARG DEBIAN_FRONTEND=noninteractive
 
 # nftables + iproute2: init-firewall-playwright.sh. The rest: Xvfb, the VNC
 # server, the noVNC web client, and socat for the loopback and CDP shims.

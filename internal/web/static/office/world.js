@@ -71,6 +71,8 @@ const FWD = new THREE.Vector3(), TO = new THREE.Vector3(); // per-frame scratch
 // CUT is the height the overview cuts the glass walls at: below the desks'
 // screens and the counters, so what stands behind the glass can be clicked.
 const CUT = 1.0;
+// LOW_GLOW is the bloom's strength in low power, a share of the set's
+const LOW_GLOW = 0.6;
 
 // free disposes what a room made for itself: geometries, materials (the
 // hover's copies too) and their textures, never the kit's shared ones.
@@ -222,6 +224,10 @@ export class World {
     this.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.28, 0.25, 1.2);
     this.composer.addPass(this.pass);
     this.composer.addPass(this.bloom);
+    // the bloom blurs at half the composer's size (UnrealBloomPass); low
+    // power halves that again, which a blur barely shows
+    const bloomSize = this.bloom.setSize.bind(this.bloom);
+    this.bloom.setSize = (w, h) => bloomSize(this.low ? w / 2 : w, this.low ? h / 2 : h);
     this.composer.addPass(new THREE.OutputPass());
     this.timer = new THREE.Timer();
     this.timer.connect(document);
@@ -243,9 +249,9 @@ export class World {
     this.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
-  // setLowPower trades looks for GPU (#277): no bloom, no multisampling in
-  // the composer's targets, one pixel a CSS pixel, and a 30 fps cap
-  // (frameCap). The canvas's own antialias is fixed at creation; it does
+  // setLowPower trades looks for GPU (#277): a softer bloom blurred at a
+  // quarter of the composer's size, no multisampling in the composer's
+  // targets, one pixel a CSS pixel, and a 30 fps cap (frameCap). The canvas's own antialias is fixed at creation; it does
   // little here, as the scene renders into the composer's targets.
   setLowPower(on) {
     this.low = on;
@@ -584,8 +590,8 @@ export class World {
       this.camera.lookAt(...this.fixed.look);
     }
     animate(this.scene, t);
-    this.bloom.strength = look('bloom', 0.28);
-    this.bloom.enabled = !this.low && this.bloom.strength > 0;
+    this.bloom.strength = look('bloom', 0.28) * (this.low ? LOW_GLOW : 1);
+    this.bloom.enabled = this.bloom.strength > 0;
     // hover: a raycast over the whole room, so only when the pointer moved,
     // or every 150 ms while the camera moves under it
     const due = this.pointer && (this.pointer !== this.pickedAt || t - this.pickTime > 0.15);

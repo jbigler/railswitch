@@ -201,6 +201,24 @@ $('invert').addEventListener('click', () => {
   setInvert(on);
   try { localStorage.setItem(INVERT, on ? '1' : '0'); } catch { /* this visit only */ }
 });
+// Leaving the page releases the GPU (#277). A page the browser brings back
+// from its back/forward cache has no context left to draw with: load it again.
+addEventListener('pagehide', () => world.release());
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+// low power is this browser's own choice too (#277): a laptop on battery,
+// a GPU the office keeps busy
+const LOW = 'railswitch.office.lowPower';
+function setLow(on) {
+  world.setLowPower(on);
+  $('power').setAttribute('aria-pressed', String(on));
+  $('power').classList.toggle('on', on);
+}
+try { if (localStorage.getItem(LOW) === '1') setLow(true); } catch { /* this visit only */ }
+$('power').addEventListener('click', () => {
+  const on = !world.low;
+  setLow(on);
+  try { localStorage.setItem(LOW, on ? '1' : '0'); } catch { /* this visit only */ }
+});
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea, select, .term-host') || document.querySelector('.board-modal')) return; // a focused terminal, or the open whiteboard, gets every key, Escape included
   if (e.key === 'Escape') closePanel();

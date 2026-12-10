@@ -1,9 +1,10 @@
 // The film set: what makes walking a floor feel like a scene from a cyberpunk
 // film rather than an evenly lit office, on a modest GPU (no shadows, no
 // extra passes): low-key light from practicals, warm (lamps, café) against
-// cool (screens, the city), haze, light shafts through half-drawn blinds,
-// dust in the air, cables underfoot, a tube that flickers, neon kept for
-// signs. Shafts, dust, haze and sign rods show in first person only.
+// cool (screens, the city), haze, half-drawn blinds, cables underfoot, a
+// tube that flickers, neon kept for signs. Blinds, haze and sign rods show
+// in first person only. No light shafts or dust (D254): they cost GPU and
+// got in the way of clicks.
 import { THREE, rng, look, lightMode } from './world.js';
 
 const PI = Math.PI;
@@ -26,56 +27,6 @@ const LAMPS = [
   [5.0, 2.8, 0.0, 0xb0b8d0, 3.5, 7], // the corridor
   [-1.5, 2.8, -4.5, 0xb0b8d0, 3, 6], // the café nook
 ]
-
-// stripes is the light through a window: open below, blinds above.
-function stripes() {
-  const c = document.createElement('canvas');
-  c.width = 4;
-  c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#fff';
-  g.fillRect(0, 64, 4, 64); // v 0…0.5 (the lower half, canvas bottom): open
-  for (let y = 0; y < 64; y += 8) g.fillRect(0, y, 4, 5); // the upper half: slats
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-// shaft is the city's light through one window (wall-local: the window spans
-// x ±w/2, y y0…y1 on the wall's face at z 0, the room at +z), falling at
-// `fall` metres in per metre down: the beam and its patch on the floor.
-function shaft(w, y0, y1, fall, mat) {
-  const pts = [], uvs = [], cols = [];
-  const quad = (a, b, c, d) => {
-    for (const p of [a, b, c, a, c, d]) {
-      pts.push(p[0], p[1], p[2]);
-      uvs.push(p[3], p[4]);
-      const k = p[5];
-      cols.push(k, k, k);
-    }
-  };
-  const W = (x, y) => [x, y, 0, x / w + 0.5, (y - y0) / (y1 - y0), 1]; // at the window
-  const F = (x, y) => [x, 0.01, y * fall, x / w + 0.5, (y - y0) / (y1 - y0), 0.55]; // the ray from y, on the floor
-  const h = w / 2;
-  quad(W(-h, y0), W(h, y0), F(h, y0), F(-h, y0)); // the beam's underside
-  quad(W(-h, y1), W(h, y1), F(h, y1), F(-h, y1)); // its top
-  quad(W(-h, y0), W(-h, y1), F(-h, y1), F(-h, y0)); // its sides
-  quad(W(h, y0), W(h, y1), F(h, y1), F(h, y0));
-  const beam = new THREE.BufferGeometry();
-  beam.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  beam.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  beam.setAttribute('color', new THREE.Float32BufferAttribute(cols.map((k) => k * 0.05), 3));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(beam, mat));
-  const patch = new THREE.BufferGeometry(); // the stripes on the floor
-  pts.length = uvs.length = cols.length = 0;
-  quad(F(-h, y0), F(h, y0), F(h, y1), F(-h, y1));
-  patch.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  patch.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  patch.setAttribute('color', new THREE.Float32BufferAttribute(cols.map(() => 0.14), 3));
-  g.add(new THREE.Mesh(patch, mat));
-  return g;
-}
 
 // blinds are the slats over a window's upper half, tilted.
 function blinds(w, y0, y1) {
@@ -112,7 +63,7 @@ function droop(parent, a, b, sag, mat) {
   parent.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.012, 5), mat));
 }
 
-// film dresses a floor's set: lights, haze, shafts, dust, cables, the
+// film dresses a floor's set: lights, haze, blinds, cables, the
 // flickering tube; returns its ticks. walls: the floor's wall pieces; panels:
 // its ceiling light panels, the server room's first.
 export function film(scene, { walls, panels, ceiling, accent, seed }) {
@@ -156,39 +107,19 @@ export function film(scene, { walls, panels, ceiling, accent, seed }) {
     if (n === 'RS_LightPanel') { o.material.emissiveIntensity = 0.12; o.material.color.setHex(0x1a1c22); o.material.roughness = 1; o.material.metalness = 0; } // diffusers: no glare from the lamp below
   });
 
-  // What only first person sees: the beams, the dust, the slats.
+  // What only first person sees: the blinds' slats.
   const air = new THREE.Group();
   air.visible = false;
   scene.add(air);
   scene.userData.air = air;
-  // By day the sun lays a warm patch on the floor and no beam hangs in the air.
-  const beam = new THREE.MeshBasicMaterial({ map: stripes(), color: light ? new THREE.Color(0xffe9c4).multiplyScalar(2.5) : 0x6c9cff, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
   for (const w of walls) {
     if (w.userData.kit !== 'Arch_Wall_Window_4m') continue;
-    const s = shaft(3.0, 1.0, 3.0, 1.15, beam);
-    if (light) s.children[0].visible = false;
     const b = blinds(3.0, 2.1, 3.0);
-    for (const o of [s, b]) {
-      o.position.copy(w.position);
-      o.rotation.copy(w.rotation);
-      air.add(o);
-    }
+    b.position.copy(w.position);
+    b.rotation.copy(w.rotation);
+    air.add(b);
   }
-  air.traverse((o) => { o.raycast = () => {}; }); // light and blinds: a click goes through them to what's behind
-  const n = 700;
-  const dust = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) dust.set([-11.8 + r() * 23.6, 0.2 + r() * 3.6, -7.8 + r() * 15.6], i * 3);
-  const motes = new THREE.BufferGeometry();
-  motes.setAttribute('position', new THREE.BufferAttribute(dust, 3));
-  const dot = document.createElement('canvas');
-  dot.width = dot.height = 16;
-  const dg = dot.getContext('2d');
-  const grad = dg.createRadialGradient(8, 8, 0, 8, 8, 8);
-  grad.addColorStop(0, '#fff');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  dg.fillStyle = grad;
-  dg.fillRect(0, 0, 16, 16);
-  air.add(new THREE.Points(motes, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dot), color: 0x8aa6d8, size: 0.012, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })));
+  air.traverse((o) => { o.raycast = () => {}; }); // the blinds: a click goes through them to what's behind
 
   // Cables: power and network from the server room to the desks along the
   // back, more hanging between the ceiling's services.

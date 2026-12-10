@@ -716,7 +716,7 @@ func TestDetailToolStartStop(t *testing.T) {
 	if n := by["nvim"]; n.StopURL != "/p/ftest/feat-login/stop/nvim" || n.StartURL != "" || !strings.Contains(n.StopConfirm, "Unsaved changes") {
 		t.Errorf("nvim running: %+v", n)
 	}
-	for _, name := range []string{"web", "db"} {
+	for _, name := range []string{"web", "db"} { // not startable in this overview
 		if s := by[name]; s.StartURL != "" || s.StopURL != "" {
 			t.Errorf("%s starts or stops alone: %+v", name, s)
 		}
@@ -732,5 +732,43 @@ func TestDetailToolStartStop(t *testing.T) {
 		if !strings.Contains(html, want) {
 			t.Errorf("detail lacks %q", want)
 		}
+	}
+}
+
+// TestDetailStackStop (D248): a running data service's Stop names what
+// stops with it; the app's asks nothing; a running agent's row stops it
+// through agent stop, after a confirm; deps has neither.
+func TestDetailStackStop(t *testing.T) {
+	r := fixtureRow("up", false, nil)
+	r.WT.Services = []service{
+		{Service: "web", Role: "app", State: "active/running", Container: "c-web", Restartable: true, Startable: true, RequiredBy: []string{}},
+		{Service: "deps", Role: "deps", State: "inactive/dead", Container: "c-deps", RequiredBy: []string{"web", "worker"}},
+		{Service: "db", Role: "data", State: "active/running", Container: "c-db", Restartable: true, Startable: true, RequiredBy: []string{"web", "worker"}},
+		{Service: "agent-claude", Role: "agent", State: "active/running", Container: "c-agent", Restartable: true},
+	}
+	d := newDetail("ftest", r, "")
+	by := map[string]serviceView{}
+	for _, s := range d.Services {
+		by[s.Name] = s
+	}
+	if db := by["db"]; db.StopURL != "/p/ftest/feat-login/stop/db" || db.StopConfirm != "Stop db? web, worker need it and stop with it." {
+		t.Errorf("db: %+v", db)
+	}
+	if w := by["web"]; w.StopURL != "/p/ftest/feat-login/stop/web" || w.StopConfirm != "" {
+		t.Errorf("web: %+v", w)
+	}
+	if dep := by["deps"]; dep.StopURL != "" || dep.StartURL != "" {
+		t.Errorf("deps: %+v", dep)
+	}
+	if a := by["agent-claude"]; a.StopAgent != "claude" || a.StopURL != "" || !strings.Contains(a.StopConfirm, "Its session ends") {
+		t.Errorf("agent: %+v", a)
+	}
+	html, err := render("detail", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `<form method="post" action="/p/ftest/feat-login/agent-stop" data-post data-confirm="Stop claude? Its session ends; what it changed in the worktree stays."><input type="hidden" name="agent" value="claude"><button class="ico" title="Stop claude" aria-label="Stop claude">`
+	if !strings.Contains(html, want) {
+		t.Errorf("detail lacks %q", want)
 	}
 }

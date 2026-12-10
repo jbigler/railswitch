@@ -129,8 +129,8 @@ func TestUpLeavesOnDemandTool(t *testing.T) {
 }
 
 // TestStartStopService (D248): a tool starts and stops alone; a running
-// one is left alone; one never set up is told to run up; the app, data,
-// deps, agents and unknown names are refused and nothing starts or stops.
+// one is left alone; one never set up is told to run up; deps, agents
+// and unknown names are refused and nothing starts or stops.
 func TestStartStopService(t *testing.T) {
 	e := setup(t)
 	e.editProject(t, onDemandBrowser)
@@ -185,7 +185,7 @@ func TestStartStopService(t *testing.T) {
 
 	e.reset()
 	var u *UsageError
-	for _, svc := range []string{"rails", "db", "deps", "agent-claude", "agent-probe", "nope", ""} {
+	for _, svc := range []string{"deps", "agent-claude", "agent-probe", "nope", ""} {
 		if err := e.l.StartService(ctx, "feat", svc); !errors.As(err, &u) {
 			t.Errorf("start %q: %v; want a usage error", svc, err)
 		}
@@ -214,5 +214,52 @@ func TestStartStopService(t *testing.T) {
 	}
 	if n := count(g.calls(), "systemctl --user start "+unit); n != 1 {
 		t.Errorf("rendered, never up: starts of %s: %d\n%s", unit, n, dump(g.calls()))
+	}
+}
+
+// TestStartStopStack (D248): the app and a data service start and stop
+// alone too. Stopping the database says what stops with it (the app
+// Requires= it); starting the app waits for up while a volume it needs
+// is missing, since up seeds and restores new volumes.
+func TestStartStopStack(t *testing.T) {
+	e := setup(t)
+	if err := e.l.Up(ctx, "feat"); err != nil {
+		t.Fatal(err)
+	}
+	app, db := "filial-feat-rails.service", "filial-feat-db.service"
+
+	e.reset()
+	e.units("LoadState=loaded\nNeedDaemonReload=no\nActiveState=active\n", app)
+	e.out.Reset()
+	if err := e.l.StopService(ctx, "feat", "db"); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(e.calls(), "systemctl --user stop "+db); n != 1 {
+		t.Errorf("stops of %s: %d\n%s", db, n, dump(e.calls()))
+	}
+	if got := e.out.String(); !strings.Contains(got, "stopped db in feat, and rails, which need it") {
+		t.Errorf("stop db said %q", got)
+	}
+
+	e.reset()
+	e.units("LoadState=loaded\nNeedDaemonReload=no\nActiveState=inactive\n", app)
+	if err := e.l.StartService(ctx, "feat", "rails"); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(e.calls(), "systemctl --user start "+app); n != 1 {
+		t.Errorf("starts of %s: %d\n%s", app, n, dump(e.calls()))
+	}
+
+	e.reset()
+	e.missing("podman", "volume", "exists", "filial-feat-db-data-pg17")
+	var u *UsageError
+	if err := e.l.StartService(ctx, "feat", "rails"); !errors.As(err, &u) || !strings.Contains(err.Error(), "railswitch up creates it") {
+		t.Errorf("rails with no database volume: %v; want a usage error naming up", err)
+	}
+	if err := e.l.StartService(ctx, "feat", "db"); !errors.As(err, &u) {
+		t.Errorf("db with no volume: %v; want a usage error", err)
+	}
+	if n := count(e.calls(), "systemctl --user start"); n != 0 {
+		t.Errorf("started with a volume missing:\n%s", dump(e.calls()))
 	}
 }

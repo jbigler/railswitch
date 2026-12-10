@@ -821,12 +821,15 @@ func (v detailView) Tabs() tabsView {
 // serviceView is a service row: LogsURL (Dozzle, by container name) while
 // its container runs, RestartURL while a restartable one runs. A oneshot
 // (deps) logs to its unit's journal, which Dozzle never sees: LogsPost, in
-// any state, starts a job that prints it (D186). A tool service starts
-// and stops alone (D248): StopURL while it runs, StartURL while it
-// doesn't; StopConfirm asks first when stopping loses work (nvim's buffers).
+// any state, starts a job that prints it (D186). A startable service
+// (D248: a tool, the app, a worker, a data service) has StopURL while it
+// runs and StartURL while it doesn't; StopConfirm asks first when the
+// stop loses work (nvim's buffers) or takes other services down (a data
+// service: the app and workers Require= it). A running agent's row stops
+// it as the Agent card does: StopAgent is its name for AgentStopURL.
 type serviceView struct {
 	Name, State, Word, Glyph, Class, LogsURL, LogsPost, RestartURL, Confirm string
-	StartURL, StopURL, StopConfirm                                          string
+	StartURL, StopURL, StopConfirm, StopAgent                               string
 }
 
 type agentView struct{ Name, Glyph, Label, Class, Message string }
@@ -884,8 +887,11 @@ func newDetail(prefix string, r row, repo string) detailView {
 			switch word {
 			case "running", "starting":
 				sv.StopURL = path + "/stop/" + s.Service
-				if s.Service == "nvim" {
+				switch {
+				case s.Service == "nvim":
 					sv.StopConfirm = "Stop nvim? Unsaved changes in its buffers are lost."
+				case len(s.RequiredBy) > 0:
+					sv.StopConfirm = "Stop " + s.Service + "? " + strings.Join(s.RequiredBy, ", ") + " need it and stop with it."
 				}
 			case "stopped", "failed", "unknown":
 				sv.StartURL = path + "/start/" + s.Service
@@ -893,6 +899,10 @@ func newDetail(prefix string, r row, repo string) detailView {
 					sv.Word = "on demand"
 				}
 			}
+		}
+		if name, ok := strings.CutPrefix(s.Service, "agent-"); ok && s.Role == "agent" && (word == "running" || word == "starting") {
+			sv.StopAgent = name
+			sv.StopConfirm = "Stop " + name + "? Its session ends; what it changed in the worktree stays."
 		}
 		if s.Role == "deps" {
 			sv.LogsPost = path + "/logs/" + s.Service

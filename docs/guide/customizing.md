@@ -33,16 +33,28 @@ read and write the whole file.
 
 ## Services you start yourself
 
-A tool service (the browser, mail, nvim) runs from `up` until `stop`, like
-the rest of the worktree. Each one also starts and stops on its own:
+Every service runs from `up` until `stop`. Most also start and stop on
+their own:
 
+    railswitch stop rails
+    railswitch start rails
     railswitch start browser
-    railswitch stop browser
 
 or ▶ and ■ on its row in the worktree's Services card. `railswitch stop`
-with no service still stops the whole worktree. The app, workers,
-databases and deps start and stop only together, and agents have
-`railswitch agent` and `agent stop`.
+with no service still stops the whole worktree.
+
+- The browser, mail and nvim start and stop alone.
+- The app (`rails`) and workers stop alone. Starting one also starts the
+  database and the other services it needs, as `up` does.
+- A database, cache or storage service starts alone, but stopping it also
+  stops the app and workers, which can't run without it. The dashboard
+  asks first and names them.
+- Deps runs once before the app starts and isn't running afterwards, so
+  there's nothing to stop; agents have `railswitch agent` and
+  `agent stop` (■ on an agent's row runs it too).
+- `start` doesn't create a worktree's volumes. A new worktree, or one
+  whose volumes `down` deleted, needs `up` first, which seeds them and
+  restores the database dumps.
 
 To keep one out of `up` altogether, say a browser only system tests use,
 on a machine running several worktrees:

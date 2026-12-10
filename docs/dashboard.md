@@ -265,12 +265,16 @@ checkboxes wrap under its command together, and an add row wraps.
     its row or the keyboard is in it (always on a touch screen), a
     service in any other state shows them always. The actions are small
     icons, each with a tooltip and an accessible name: ▶ Start, ■ Stop,
-    ↻ Restart, ≣ Logs. A tool service (the browser, mail, nvim) starts
-    and stops alone (D248): ▶ runs `railswitch start <service>` while it
-    isn't running, ■ runs `railswitch stop <service>` while it is
-    (nvim's asks first: its unsaved buffers are lost), and one set to
-    `start = "on-demand"` reads `on demand`, not `stopped`, until it
-    starts. While the service
+    ↻ Restart, ≣ Logs. A tool (the browser, mail, nvim), the app, a
+    worker or a data service starts and stops alone (D248): ▶ runs
+    `railswitch start <service>` while it isn't running, ■ runs
+    `railswitch stop <service>` while it is. ■ asks first when the stop
+    takes more than the service: nvim's unsaved buffers, or for a data
+    service the services that `Requires=` it and stop with it ("Stop db?
+    rails, worker need it and stop with it."). A running agent's row has
+    ■ too, which runs `railswitch agent stop <name>` after the Agent
+    card's confirm; deps has neither. A tool set to `start = "on-demand"`
+    reads `on demand`, not `stopped`, until it starts. While the service
     runs, ≣ Logs opens its container in Dozzle
     (`http://logs.localhost/show?name=<container>`) and, for a service
     with a unit of its own (a service agent too; not an on-demand agent

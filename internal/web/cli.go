@@ -99,13 +99,14 @@ type queueItem struct {
 }
 
 type service struct {
-	Service     string `json:"service"`
-	Role        string `json:"role"`
-	State       string `json:"state"`
-	Container   string `json:"container"`   // its container's name
-	Restartable bool   `json:"restartable"` // `restart <service>` restarts it alone
-	Startable   bool   `json:"startable"`   // `start`/`stop <service>` start and stop it alone (D248)
-	Start       string `json:"start"`       // a startable one's "up" or "on-demand"
+	Service     string   `json:"service"`
+	Role        string   `json:"role"`
+	State       string   `json:"state"`
+	Container   string   `json:"container"`   // its container's name
+	Restartable bool     `json:"restartable"` // `restart <service>` restarts it alone
+	Startable   bool     `json:"startable"`   // `start`/`stop <service>` take it alone (D248)
+	Start       string   `json:"start"`       // a tool's "up" or "on-demand"
+	RequiredBy  []string `json:"required_by"` // what stops with it
 }
 
 type agent struct {

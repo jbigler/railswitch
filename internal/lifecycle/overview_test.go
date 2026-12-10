@@ -182,8 +182,8 @@ func TestOverview(t *testing.T) {
 			t.Errorf("worktree JSON lacks %q: %v", k, wt)
 		}
 	}
-	if svc := wt["services"].([]any)[0].(map[string]any); len(svc) != 7 || svc["container"] != "filial-feat-rails" || svc["restartable"] != true || svc["startable"] != false || svc["start"] != "" {
-		t.Errorf("service JSON %v; want service, role, state, container, restartable, startable, start", svc)
+	if svc := wt["services"].([]any)[0].(map[string]any); len(svc) != 8 || svc["container"] != "filial-feat-rails" || svc["restartable"] != true || svc["startable"] != true || svc["start"] != "" {
+		t.Errorf("service JSON %v; want service, role, state, container, restartable, startable, start, required_by", svc)
 	}
 	if doc["worktrees"].([]any)[0].(map[string]any)["agent"] != nil {
 		t.Errorf("master agent JSON not null")

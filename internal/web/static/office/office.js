@@ -598,7 +598,7 @@ function apply(next) {
     if (here?.kind === 'floor' && !labOf(here.slug)) go({ kind: 'lobby' });
   }
   redraw?.();
-  const banner = $('banner');
+  const banner = $('msgbar');
   const lines = [state.error, setNote, ...state.banner].filter(Boolean);
   banner.hidden = !lines.length;
   banner.textContent = lines.join(' · ');

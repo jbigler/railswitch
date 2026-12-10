@@ -12,8 +12,8 @@ Strip, Banner and Projects. */}}
 
 {{define "top"}}{{template "header" .Header}}
 {{template "strip" .Strip}}
-{{template "banner" .Banner}}
-<div id="conn" class="banner conn" hidden></div>
+{{template "msgbar" .Banner}}
+<div id="conn" class="msgbar conn" hidden></div>
 <div id="toast" class="toast" popover="manual"></div>{{end}}
 
 {{define "common-dialogs"}}<dialog id="switcher" class="dlg">

@@ -897,7 +897,7 @@ func (s *Server) push(sub *subscriber) {
 	for _, f := range []struct {
 		id   string
 		data any
-	}{{"header", pv.Header}, {"projects", pv.Projects}, {"strip", pv.Strip}, {"banner", pv.Banner}} {
+	}{{"header", pv.Header}, {"projects", pv.Projects}, {"strip", pv.Strip}, {"msgbar", pv.Banner}} {
 		html, err := render(f.id, f.data)
 		if err != nil {
 			log.Printf("dashboard: %v", err)

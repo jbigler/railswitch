@@ -233,7 +233,7 @@ func TestTemplateUpdateNotice(t *testing.T) {
 	f.cli.set("--json -C /ws/ftest overview", tplOverview(true, "acme:shop@1"))
 	f.cli.set("--json template show acme:shop@1", `{"ref":"acme:shop@1","sha256":"`+tplNewSHA+`","stack_toml":"","ask":[],"secrets":[],"containerfiles":[],"readme":""}`)
 	for _, page := range []string{"/p/ftest", "/p/ftest/settings"} {
-		contains(t, page, f.do(req("GET", page, nil)).Body.String(), `<div id="banner" class="banner">`,
+		contains(t, page, f.do(req("GET", page, nil)).Body.String(), `<div id="msgbar" class="msgbar">`,
 			`<div class="tpl-banner">The template <span class="mono">acme:shop@1</span> changed since this project was made from it. <a href="/p/ftest/settings#template">See it in Settings</a></div>`)
 	}
 	body := f.do(req("GET", "/p/ftest/settings", nil)).Body.String()

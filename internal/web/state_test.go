@@ -68,7 +68,7 @@ func TestRowChangeEvents(t *testing.T) {
 		defer f.s.unsubscribe(sub)
 		f.s.pollOnce(ctx)
 		first := drain(sub)
-		for _, id := range []string{"header", "projects", "strip", "banner", "list", "detail", "jobs"} {
+		for _, id := range []string{"header", "projects", "strip", "msgbar", "list", "detail", "jobs"} {
 			if _, ok := byID(first, id); !ok {
 				t.Errorf("sel %s: first events lack %s: %q", sel, id, ids(first))
 			}
@@ -231,7 +231,7 @@ func TestPRError(t *testing.T) {
 		}
 		f.s.pollOnce(ctx)
 		for _, ev := range drain(sub) {
-			if ev.ID == "banner" && strings.Contains(ev.HTML, "PRs unavailable: pr ls: gh: not logged in") {
+			if ev.ID == "msgbar" && strings.Contains(ev.HTML, "PRs unavailable: pr ls: gh: not logged in") {
 				banners++
 			}
 		}
@@ -250,7 +250,7 @@ func TestPRError(t *testing.T) {
 	f.clock.Add(60 * time.Second)
 	f.s.pollOnce(ctx)
 	evs := drain(sub)
-	if ev, ok := byID(evs, "banner"); !ok || strings.Contains(ev.HTML, "PRs unavailable") {
+	if ev, ok := byID(evs, "msgbar"); !ok || strings.Contains(ev.HTML, "PRs unavailable") {
 		t.Errorf("banner not cleared: %q", ids(evs))
 	}
 	if ev, ok := byID(evs, "row-b"); !ok || !strings.Contains(ev.HTML, "#2141") {

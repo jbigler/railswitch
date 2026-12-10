@@ -1956,7 +1956,7 @@ docs/json.md.
 
 `GET /events?p=<prefix>&w=<slug>&sort=<key>` (cookie required) is a
 Server-Sent Events stream. On connect it sends the current fragments
-(`header`, `projects`, `strip`, `banner`, `list`, `detail`, `jobs`);
+(`header`, `projects`, `strip`, `msgbar`, `list`, `detail`, `jobs`);
 afterwards only fragments that changed (a single list row by its own id
 while the order and selection stay), and `: ping` every 15 s. A settings,
 images, editor or review page connects with `&view=settings`: it gets no
@@ -1964,7 +1964,7 @@ images, editor or review page connects with `&view=settings`: it gets no
 Library page connects with `&view=library`: the same, with the
 machine-level jobs (`~machine`) among its `jobs`. The new page connects when
 Create starts, with `&view=new` and the new prefix, which need not be
-registered: it gets the `header`, `projects`, `strip` and `banner` of no
+registered: it gets the `header`, `projects`, `strip` and `msgbar` of no
 project and that prefix's project-level `jobs`. The Virtual Office
 connects with `&view=office`: it gets one event,
 `{"type":"office","id":"state","html":"<JSON>"}`, whenever the project's

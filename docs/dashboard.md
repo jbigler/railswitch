@@ -1513,7 +1513,8 @@ above an open dialog too.
   project with a page open (D235): when the page opens, then every 5 min,
   or every 60 s while a PR the page shows (a worktree's or a stack
   branch's) has checks running, the last read failed, or for 3 min
-  after a push (D252: an overview whose `pushed` moved, a push from a
+  after a push (D252: an overview whose `pushed` moved for a worktree
+  other than the base, on the branch it was on, so a push from a
   terminal or a fetch that brought someone else's; the PRs are read
   5 s after it, once it stops moving, then every 60 s, so CI that has
   not registered its checks yet still shows as it starts) (every such

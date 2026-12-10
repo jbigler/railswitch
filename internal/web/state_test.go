@@ -817,3 +817,40 @@ func TestPushCadence(t *testing.T) {
 		t.Errorf("a pushed commit moving every 2 s for 80 s: pr ls read %d times; want 6 (one a minute)", n)
 	}
 }
+
+// TestPushIgnored (D252): the base worktree's pushed commit (moved by a
+// fetch of a busy repo) and one moved by a branch switch (read at once
+// already) don't start the push window.
+func TestPushIgnored(t *testing.T) {
+	const prLs, ovKey = "--json -C /ws/ftest pr ls", "--json -C /ws/ftest overview"
+	ov := func(branchB, base, b string) string {
+		o := ftestOverview(branchB, "up", agentJSON("idle", "", false))
+		o = strings.Replace(o, `"slug":"main","id":1,`, `"slug":"main","id":1,"pushed":"`+base+`",`, 1)
+		return strings.Replace(o, `"slug":"b","id":2,`, `"slug":"b","id":2,"pushed":"`+b+`",`, 1)
+	}
+	f := newFixture(t)
+	ctx := context.Background()
+	f.cli.set(ovKey, ov("jb/b", "m1", "b1"))
+	sub := f.s.subscribe("ftest", "b", parseSort("name"), usageDefault, "")
+	defer f.s.unsubscribe(sub)
+	f.s.pollOnce(ctx)
+	f.cli.set(ovKey, ov("jb/b", "m2", "b1"))
+	for range 10 {
+		f.clock.Add(2 * time.Second)
+		f.s.pollOnce(ctx)
+	}
+	if n := f.cli.count(prLs); n != 1 {
+		t.Errorf("base worktree's pushed moved: pr ls read %d times; want 1", n)
+	}
+	// A switch reads once (headMoved), and no window follows.
+	f.cli.set(ovKey, ov("jb/c", "m2", "c1"))
+	f.clock.Add(2 * time.Second)
+	f.s.pollOnce(ctx)
+	f.s.pollOnce(ctx) // the read headMoved asked for
+	n := f.cli.count(prLs)
+	f.clock.Add(60 * time.Second)
+	f.s.pollOnce(ctx)
+	if m := f.cli.count(prLs); m != n {
+		t.Errorf("after a branch switch: pr ls read %d more times in 60 s; want none", m-n)
+	}
+}

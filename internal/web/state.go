@@ -522,10 +522,13 @@ func (s *Server) storeOverview(prefix string, ov overview, err error) []jobs.Spe
 	}
 	// A push made outside the dashboard (D252): its worktree's pushed
 	// commit moves, or appears with a new branch's first push. The first
-	// overview, and a worktree new since the last, set the baseline.
+	// overview, and a worktree new since the last, set the baseline; a
+	// branch switch moves it too, and reads at once already (headMoved);
+	// the base worktree has no PR, and its origin branch moves with every
+	// fetch of a busy repo.
 	pushed := map[string]string{}
 	for _, wt := range ov.Worktrees {
-		if old, seen := p.pushed[wt.Slug]; seen && old != wt.Pushed {
+		if old, seen := p.pushed[wt.Slug]; seen && old != wt.Pushed && !wt.Base && was[wt.Slug] == wt.Branch {
 			p.pushedAt = now
 		}
 		pushed[wt.Slug] = wt.Pushed

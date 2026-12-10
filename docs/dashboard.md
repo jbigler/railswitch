@@ -186,7 +186,8 @@ checkboxes wrap under its command together, and an add row wraps.
   word the tooltip); the name over the branch (cut short, the full name
   as its tooltip; `≡ 15/22` in a gh stack) and, under them, `◆ <what the
   agent waits on>` or the agent's state; on the right the PR (number,
-  checks, state, review; `no PR`) over the tests (the last run of the
+  checks, each check's newest run only, D251, so a run a concurrency
+  group cancelled doesn't show red; state, review; `no PR`) over the tests (the last run of the
   `test` task, D158: `✓ passed 5m ago`, `✗ failed 2h ago`, `— never`,
   with `stale` when HEAD has moved since that run; its exit code, time
   and commit are the tooltip; `—` alone when the project has no `test`

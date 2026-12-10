@@ -136,11 +136,75 @@ func Repo(url string) (string, error) {
 	return owner + "/" + name, nil
 }
 
+// ghCheck is one entry of a commit's statusCheckRollup: a CheckRun (an
+// Actions job or another app's check) or a StatusContext. The workflow
+// is WorkflowName in gh pr view's answer and CheckSuite in List's query.
 type ghCheck struct {
-	Typename   string `json:"__typename"`
-	Status     string `json:"status"`
-	Conclusion string `json:"conclusion"`
-	State      string `json:"state"`
+	Typename     string        `json:"__typename"`
+	Name         string        `json:"name"`
+	Context      string        `json:"context"`
+	Status       string        `json:"status"`
+	Conclusion   string        `json:"conclusion"`
+	State        string        `json:"state"`
+	StartedAt    string        `json:"startedAt"`
+	WorkflowName string        `json:"workflowName"`
+	CheckSuite   *ghCheckSuite `json:"checkSuite"`
+}
+
+type ghCheckSuite struct {
+	WorkflowRun *ghWorkflowRun `json:"workflowRun"`
+}
+
+type ghWorkflowRun struct {
+	Event    string `json:"event"`
+	Workflow struct {
+		Name string `json:"name"`
+	} `json:"workflow"`
+}
+
+// key names what c is a run of: a StatusContext's context, else a
+// CheckRun's name, workflow and event (the event only where List read it).
+func (c ghCheck) key() string {
+	if c.Typename == "StatusContext" {
+		return "s\x00" + c.Context
+	}
+	wf, ev := c.WorkflowName, ""
+	if c.CheckSuite != nil && c.CheckSuite.WorkflowRun != nil {
+		wf, ev = c.CheckSuite.WorkflowRun.Workflow.Name, c.CheckSuite.WorkflowRun.Event
+	}
+	return "c\x00" + c.Name + "\x00" + wf + "\x00" + ev
+}
+
+// started is when c started; false for one not started yet (queued),
+// which is newer than every run that has.
+func (c ghCheck) started() (time.Time, bool) {
+	t, err := time.Parse(time.RFC3339, c.StartedAt)
+	return t, err == nil
+}
+
+// superseded marks each check of cs that a newer run of the same check
+// (key) replaces, as gh pr checks drops them (D251): a workflow run that
+// a concurrency group cancelled, or a job run again, stays in the rollup,
+// and GitHub's own rollup state counts it. Of two runs started at the
+// same time, the later in cs is kept.
+func superseded(cs []ghCheck) []bool {
+	out := make([]bool, len(cs))
+	newest := map[string]int{}
+	for i, c := range cs {
+		j, seen := newest[c.key()]
+		if !seen {
+			newest[c.key()] = i
+			continue
+		}
+		ti, iok := c.started()
+		tj, jok := cs[j].started()
+		if jok && (!iok || !ti.Before(tj)) {
+			out[j], newest[c.key()] = true, i
+		} else {
+			out[i] = true
+		}
+	}
+	return out
 }
 
 type ghPR struct {
@@ -172,9 +236,10 @@ const NeutralDir = "/"
 const listChunk = 20
 
 // listFields is what List reads of each PR: gh pr list's fields of the
-// same names, the checks reduced to what checks needs.
+// same names, the checks reduced to what checks needs (superseded runs
+// included).
 const listFields = `fragment pr on PullRequest { number title url headRefName headRefOid isCrossRepository isDraft state reviewDecision mergedAt mergedBy { login } additions deletions changedFiles
-  commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { status conclusion } ... on StatusContext { state } } } } } } } }`
+  commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { name status conclusion startedAt checkSuite { workflowRun { event workflow { name } } } } ... on StatusContext { context state } } } } } } } }`
 
 // List reads the pull requests of each of branches in repo, up to 20 a
 // branch, newest first, as `gh pr list --head=<branch> --state all` would:
@@ -316,12 +381,18 @@ func state(p ghPR) string {
 	return "open"
 }
 
+// checks reduces cs to "pass", "fail", "pending" or "none", leaving out
+// the superseded runs.
 func checks(cs []ghCheck) string {
 	if len(cs) == 0 {
 		return "none"
 	}
+	old := superseded(cs)
 	pending := false
-	for _, c := range cs {
+	for i, c := range cs {
+		if old[i] {
+			continue
+		}
 		if c.Typename == "StatusContext" {
 			switch c.State {
 			case "FAILURE", "ERROR":

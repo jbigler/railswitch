@@ -223,3 +223,66 @@ func TestReviewApps(t *testing.T) {
 		t.Error("a merged PR was queried")
 	}
 }
+
+// D251: a newer run of the same check (name, workflow, event) replaces
+// the older ones, as gh pr checks has it: a workflow run a concurrency
+// group cancelled, or a job run again, no longer fails the PR.
+func TestChecksSuperseded(t *testing.T) {
+	run := func(name, wf, ev, concl, at string) ghCheck {
+		c := ghCheck{Typename: "CheckRun", Name: name, Status: "COMPLETED", Conclusion: concl, StartedAt: at}
+		wr := &ghWorkflowRun{Event: ev}
+		wr.Workflow.Name = wf
+		c.CheckSuite = &ghCheckSuite{WorkflowRun: wr}
+		return c
+	}
+	queued := run("tests", "CI", "pull_request", "", "")
+	queued.Status = "QUEUED"
+	for _, tc := range []struct {
+		name string
+		cs   []ghCheck
+		want string
+	}{
+		{"cancelled, then passed", []ghCheck{
+			run("tests", "CI", "pull_request", "CANCELLED", "2026-12-09T15:26:06Z"),
+			run("tests", "CI", "pull_request", "SUCCESS", "2026-12-09T15:26:10Z")}, "pass"},
+		{"the newer listed first", []ghCheck{
+			run("tests", "CI", "pull_request", "SUCCESS", "2026-12-09T15:26:10Z"),
+			run("tests", "CI", "pull_request", "FAILURE", "2026-12-09T15:26:06Z")}, "pass"},
+		{"passed, then failed", []ghCheck{
+			run("tests", "CI", "pull_request", "SUCCESS", "2026-12-09T15:26:06Z"),
+			run("tests", "CI", "pull_request", "FAILURE", "2026-12-09T15:30:00Z")}, "fail"},
+		{"failed, run again and queued", []ghCheck{
+			run("tests", "CI", "pull_request", "FAILURE", "2026-12-09T15:26:06Z"), queued}, "pending"},
+		{"same name, another workflow", []ghCheck{
+			run("tests", "CI", "pull_request", "FAILURE", "2026-12-09T15:26:06Z"),
+			run("tests", "nightly", "pull_request", "SUCCESS", "2026-12-09T15:26:10Z")}, "fail"},
+		{"same name, another event", []ghCheck{
+			run("check", "ci", "push", "FAILURE", "2026-12-09T15:26:06Z"),
+			run("check", "ci", "pull_request", "SUCCESS", "2026-12-09T15:26:10Z")}, "fail"},
+		{"status contexts as before", []ghCheck{
+			{Typename: "StatusContext", Context: "a", State: "SUCCESS"},
+			{Typename: "StatusContext", Context: "b", State: "PENDING"}}, "pending"},
+	} {
+		if got := checks(tc.cs); got != tc.want {
+			t.Errorf("%s: checks = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// D251: List reads each check's workflow and event, so a cancelled run
+// replaced by a newer one of the same workflow and event leaves the PR
+// passing.
+func TestListSuperseded(t *testing.T) {
+	f := &systest.Fake{}
+	f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(`[{"number":1,"headRefName":"b","state":"OPEN","statusCheckRollup":[
+	  {"__typename":"CheckRun","name":"tests","workflowName":"CI","event":"pull_request","status":"COMPLETED","conclusion":"CANCELLED","startedAt":"2026-12-09T15:26:06Z"},
+	  {"__typename":"CheckRun","name":"tests","workflowName":"CI","event":"pull_request","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-12-09T15:26:10Z"},
+	  {"__typename":"CheckRun","name":"check","workflowName":"CI","event":"push","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-12-09T15:26:06Z"}]}]`))}, nil)
+	got, err := List(context.Background(), f, "o/n", []string{"b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Checks != "pass" {
+		t.Errorf("got %+v, want one PR with checks pass", got)
+	}
+}

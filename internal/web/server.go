@@ -146,6 +146,8 @@ func New(c Config) *Server {
 	m.HandleFunc("POST /p/{prefix}/{slug}/stack/switch", s.stackSwitch)
 	m.HandleFunc("POST /p/{prefix}/{slug}/stack/checkout", s.stackCheckout)
 	m.HandleFunc("POST /p/{prefix}/{slug}/restart/{service}", s.restartService)
+	m.HandleFunc("POST /p/{prefix}/{slug}/start/{service}", s.serviceAlone("start"))
+	m.HandleFunc("POST /p/{prefix}/{slug}/stop/{service}", s.serviceAlone("stop"))
 	m.HandleFunc("POST /p/{prefix}/{slug}/logs/{service}", s.serviceLogs)
 	m.HandleFunc("POST /p/{prefix}/{slug}/nvim-update", s.nvimUpdate)
 	m.HandleFunc("POST /p/{prefix}/{slug}/fw-allow/{service}", s.fwAllowLive)
@@ -711,6 +713,26 @@ func (s *Server) restartService(w http.ResponseWriter, r *http.Request) {
 	}, nil, worktreePath(p, wt.Slug))
 }
 
+// serviceAlone starts or stops one tool service of the worktree alone
+// (`start`/`stop <service>`, D248); the CLI says when there is nothing to do.
+func (s *Server) serviceAlone(verb string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p, wt, ok := s.lookup(w, r)
+		if !ok {
+			return
+		}
+		svc := r.PathValue("service")
+		if !slices.ContainsFunc(wt.Services, func(x service) bool { return x.Service == svc && x.Startable }) {
+			http.Error(w, "unknown service", http.StatusNotFound)
+			return
+		}
+		s.start(w, r, jobs.Spec{
+			Project: p.Prefix, Slug: wt.Slug, Label: verb + " " + svc, Dir: p.Workspace,
+			Argv: []string{s.c.Exe, "-C", p.Workspace, "-w", wt.Slug, verb, svc},
+		}, nil, worktreePath(p, wt.Slug))
+	}
+}
+
 // nvimUpdate pulls the project's nvim config and restarts the worktree's
 // nvim when it changed (`nvim update --restart`, D245): only for a
 // project that sets config_repo and a worktree whose nvim runs.
@@ -734,15 +756,19 @@ func (s *Server) nvimUpdate(w http.ResponseWriter, r *http.Request) {
 	}, nil, worktreePath(p, wt.Slug))
 }
 
-// serviceLogs prints a oneshot service's (deps) journal as a job (D186):
-// Dozzle shows only podman's log, which a oneshot doesn't write.
+// serviceLogs prints a service's unit journal as a job: a oneshot's (deps,
+// D186), whose output Dozzle never shows, or a stopped service's, whose
+// container is gone from Dozzle while its journal stays (D248). A running
+// one's logs are Dozzle's.
 func (s *Server) serviceLogs(w http.ResponseWriter, r *http.Request) {
 	p, wt, ok := s.lookup(w, r)
 	if !ok {
 		return
 	}
 	svc := r.PathValue("service")
-	if !slices.ContainsFunc(wt.Services, func(x service) bool { return x.Service == svc && x.Role == "deps" }) {
+	if !slices.ContainsFunc(wt.Services, func(x service) bool {
+		return x.Service == svc && (x.Role == "deps" || x.Restartable && !serviceUp(x.State))
+	}) {
 		http.Error(w, "unknown service", http.StatusNotFound)
 		return
 	}

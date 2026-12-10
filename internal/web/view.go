@@ -265,6 +265,13 @@ func stateText(wt worktree) string {
 	return fmt.Sprintf("%d/%d", active, n)
 }
 
+// serviceUp reports whether a service state is running or starting: its
+// container exists, and Dozzle shows its logs.
+func serviceUp(state string) bool {
+	_, _, word := serviceLook(state)
+	return word == "running" || word == "starting"
+}
+
 // serviceLook is a service state's glyph, colour class and plain word
 // (the systemd state itself is the row's title).
 func serviceLook(state string) (glyph, class, word string) {
@@ -821,8 +828,16 @@ func (v detailView) Tabs() tabsView {
 // serviceView is a service row: LogsURL (Dozzle, by container name) while
 // its container runs, RestartURL while a restartable one runs. A oneshot
 // (deps) logs to its unit's journal, which Dozzle never sees: LogsPost, in
-// any state, starts a job that prints it (D186).
-type serviceView struct{ Name, State, Word, Glyph, Class, LogsURL, LogsPost, RestartURL, Confirm string }
+// any state, starts a job that prints it (D186). A startable service
+// (D248: a tool, the app, a worker, a data service) has StopURL while it
+// runs and StartURL while it doesn't; StopConfirm asks first when the
+// stop loses work (nvim's buffers) or takes other services down (a data
+// service: the app and workers Require= it). A running agent's row stops
+// it as the Agent card does: StopAgent is its name for AgentStopURL.
+type serviceView struct {
+	Name, State, Word, Glyph, Class, LogsURL, LogsPost, RestartURL, Confirm string
+	StartURL, StopURL, StopConfirm, StopAgent                               string
+}
 
 type agentView struct{ Name, Glyph, Label, Class, Message string }
 
@@ -875,7 +890,28 @@ func newDetail(prefix string, r row, repo string) detailView {
 	for _, s := range wt.Services {
 		g, c, word := serviceLook(s.State)
 		sv := serviceView{Name: s.Service, State: s.State, Word: word, Glyph: g, Class: c}
-		if s.Role == "deps" {
+		if s.Startable {
+			switch word {
+			case "running", "starting":
+				sv.StopURL = path + "/stop/" + s.Service
+				switch {
+				case s.Service == "nvim":
+					sv.StopConfirm = "Stop nvim? Unsaved changes in its buffers are lost."
+				case len(s.RequiredBy) > 0:
+					sv.StopConfirm = "Stop " + s.Service + "? " + strings.Join(s.RequiredBy, ", ") + " need it and stop with it."
+				}
+			case "stopped", "failed", "unknown":
+				sv.StartURL = path + "/start/" + s.Service
+				if word == "stopped" && s.Start == "on-demand" { // waiting for Start, not down (D248)
+					sv.Word = "on demand"
+				}
+			}
+		}
+		if name, ok := strings.CutPrefix(s.Service, "agent-"); ok && s.Role == "agent" && (word == "running" || word == "starting") {
+			sv.StopAgent = name
+			sv.StopConfirm = "Stop " + name + "? Its session ends; what it changed in the worktree stays."
+		}
+		if s.Role == "deps" || s.Restartable && word != "running" && word != "starting" { // the unit's journal: its container is gone (D248)
 			sv.LogsPost = path + "/logs/" + s.Service
 		} else if (word == "running" || word == "starting") && s.Container != "" {
 			sv.LogsURL = logsURL + "show?name=" + url.QueryEscape(s.Container)

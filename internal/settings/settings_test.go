@@ -408,3 +408,45 @@ func TestPreviewTerminalTask(t *testing.T) {
 		t.Errorf("edits %+v", p.Edits)
 	}
 }
+
+// TestApplyServiceStart (D248): service.start writes [services.<id>]
+// start, and "up" takes it out again.
+func TestApplyServiceStart(t *testing.T) {
+	on, err := ApplyText("schema = 1\n", Edit{Op: "service.start", Key: "browser", Value: "on-demand"})
+	if err != nil || !strings.Contains(on, "[services.browser]\nstart = \"on-demand\"\n") {
+		t.Fatalf("on-demand: %q, %v", on, err)
+	}
+	off, err := ApplyText(on, Edit{Op: "service.start", Key: "browser", Value: "up"})
+	if err != nil || strings.Contains(off, "start") {
+		t.Errorf("up: %q, %v", off, err)
+	}
+	if _, err := ParseEdits(strings.NewReader(`[{"op":"service.start","key":"browser"}]`)); err == nil {
+		t.Error("service.start without a value: want an error")
+	}
+}
+
+// TestPreviewServiceStart (D248): an on-demand browser changes the app's
+// unit (its Wants=), so a running app restarts; on the app, a data
+// service or an unknown one, or with a bad value, it is blocked.
+func TestPreviewServiceStart(t *testing.T) {
+	e := filialEnv(t, nil)
+	e.Running = func(unit string) bool { return unit == "filial-master-rails.service" }
+	p := preview(t, e,
+		Edit{Op: "service.start", Key: "browser", Value: "on-demand"},
+		Edit{Op: "service.start", Key: "rails", Value: "on-demand"},
+		Edit{Op: "service.start", Key: "db", Value: "on-demand"},
+		Edit{Op: "service.start", Key: "nope", Value: "on-demand"},
+		Edit{Op: "service.start", Key: "browser", Value: "later"},
+	)
+	if r := p.Edits[0]; r.Impact == ImpactBlocked {
+		t.Errorf("browser: %+v", r)
+	}
+	for i, sub := range map[int]string{1: "only a tool service", 2: "only a tool service", 3: "no such service", 4: "on-demand"} {
+		if r := p.Edits[i]; r.Impact != ImpactBlocked || !strings.Contains(r.Error, sub) {
+			t.Errorf("edit %d: %+v, want blocked naming %q", i, r, sub)
+		}
+	}
+	if !slices.Equal(p.Restart, []string{"master"}) {
+		t.Errorf("Restart = %v, want the running master, whose app unit changes", p.Restart)
+	}
+}

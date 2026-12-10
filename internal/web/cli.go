@@ -99,11 +99,14 @@ type queueItem struct {
 }
 
 type service struct {
-	Service     string `json:"service"`
-	Role        string `json:"role"`
-	State       string `json:"state"`
-	Container   string `json:"container"`   // its container's name
-	Restartable bool   `json:"restartable"` // `restart <service>` restarts it alone
+	Service     string   `json:"service"`
+	Role        string   `json:"role"`
+	State       string   `json:"state"`
+	Container   string   `json:"container"`   // its container's name
+	Restartable bool     `json:"restartable"` // `restart <service>` restarts it alone
+	Startable   bool     `json:"startable"`   // `start`/`stop <service>` take it alone (D248)
+	Start       string   `json:"start"`       // a tool's "up" or "on-demand"
+	RequiredBy  []string `json:"required_by"` // what stops with it
 }
 
 type agent struct {
@@ -241,7 +244,14 @@ type projectShow struct {
 	AddChoices []string      `json:"add_choices"`
 	Used       []string      `json:"used"` // the stack's pack, option and agent refs
 	File       string        `json:"file"`
-	Nvim       *nvimShow     `json:"nvim"` // [tools.nvim]; nil: no nvim (D246)
+	Nvim       *nvimShow     `json:"nvim"`  // [tools.nvim]; nil: no nvim (D246)
+	Tools      []toolShow    `json:"tools"` // the tool services and when each starts (D248)
+}
+
+// toolShow is a tool service and its start: "up" or "on-demand" (D248).
+type toolShow struct {
+	Service string `json:"service"`
+	Start   string `json:"start"`
 }
 
 // nvimShow is [tools.nvim]: the config repo and its branch or tag.

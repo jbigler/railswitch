@@ -853,3 +853,42 @@ func TestSetNvim(t *testing.T) {
 		t.Errorf("unknown key: %v", err)
 	}
 }
+
+// TestSetServiceStart (D248): on-demand is written into [services.<id>],
+// made if needed beside a [services.<id>.env]; up removes it; other
+// bytes stay; an inline table or dotted key is blocked; a bad value or
+// id is an error.
+func TestSetServiceStart(t *testing.T) {
+	for _, c := range []struct{ name, in, value, want string }{
+		{"new table", "schema = 1\n", "on-demand", "schema = 1\n\n[services.browser]\nstart = \"on-demand\"\n"},
+		{"into the table", "[services.browser]\nmemory = \"1g\" # keep\n\n[env]\nA = \"1\"\n", "on-demand", "[services.browser]\nmemory = \"1g\" # keep\nstart = \"on-demand\"\n\n[env]\nA = \"1\"\n"},
+		{"beside env", "[services.browser.env]\nX = \"1\"\n", "on-demand", "[services.browser.env]\nX = \"1\"\n\n[services.browser]\nstart = \"on-demand\"\n"},
+		{"replace", "[services.browser]\nstart = \"up\"\n", "on-demand", "[services.browser]\nstart = \"on-demand\"\n"},
+		{"up removes", "[services.browser]\nmemory = \"1g\"\nstart = \"on-demand\"\n", "up", "[services.browser]\nmemory = \"1g\"\n"},
+		{"up, none", "[services.browser]\nmemory = \"1g\"\n", "up", "[services.browser]\nmemory = \"1g\"\n"},
+	} {
+		got, err := SetServiceStart(c.in, "browser", c.value)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %q, %v\nwant %q", c.name, got, err, c.want)
+			continue
+		}
+		var p Project
+		if _, err := toml.Decode(got, &p); err != nil {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+	var b *BlockedError
+	for _, in := range []string{"[services]\nbrowser = { start = \"up\" }\n", "[services]\nbrowser.start = \"up\"\n", "services.browser.start = \"up\"\n"} {
+		if _, err := SetServiceStart(in, "browser", "on-demand"); !errors.As(err, &b) {
+			t.Errorf("%q: %v; want blocked", in, err)
+		}
+	}
+	if _, err := SetServiceStart("[services.rails]\nmemory = \"1g\"\n", "browser", "on-demand"); err != nil {
+		t.Errorf("another service's table: %v", err)
+	}
+	for _, c := range [][2]string{{"browser", "later"}, {"Bad Id", "up"}} {
+		if _, err := SetServiceStart("", c[0], c[1]); err == nil {
+			t.Errorf("%v: want an error", c)
+		}
+	}
+}

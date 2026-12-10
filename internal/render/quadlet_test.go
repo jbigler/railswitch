@@ -742,3 +742,25 @@ func TestRouteCollisions(t *testing.T) {
 		}
 	}
 }
+
+// TestServiceStart (D248): start = "on-demand" on a tool leaves it out of
+// the app's Wants= and keeps its unit; on any other role it is refused.
+func TestServiceStart(t *testing.T) {
+	m := mustBuild(t, fixtureInputs(t, fixtureWS(t), func(p *config.Project) {
+		p.Services["browser"] = config.ServiceOverride{Start: "on-demand"}
+	}))
+	if b := m.service("browser"); !b.StartOnDemand || b.OnDemand {
+		t.Errorf("browser: StartOnDemand %v OnDemand %v", b.StartOnDemand, b.OnDemand)
+	}
+	if app := m.service("rails"); slices.Contains(app.Wants, "browser") || !slices.Contains(app.Wants, "nvim") {
+		t.Errorf("app wants %v", app.Wants)
+	}
+	for _, svc := range []string{"rails", "db", "deps", "agent-claude"} {
+		err := buildErr(fixtureInputs(t, fixtureWS(t), func(p *config.Project) {
+			p.Services[svc] = config.ServiceOverride{Start: "on-demand"}
+		}))
+		if want := "services." + svc + ".start: only a tool service"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v; want %q", svc, err, want)
+		}
+	}
+}

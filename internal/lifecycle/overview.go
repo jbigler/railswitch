@@ -37,6 +37,15 @@ type OverviewService struct {
 	// Restartable: a long-lived unit (a service agent too, not an on-demand
 	// service or agent or a oneshot) that `restart <service>` restarts alone.
 	Restartable bool `json:"restartable"`
+	// Startable: `start <service>` and `stop <service>` take it alone
+	// (D248): a tool, the app, a worker or a data service.
+	Startable bool `json:"startable"`
+	// Start: for a tool, "up" when up starts it or "on-demand" when it
+	// waits for `start` (D248); "" for the others.
+	Start string `json:"start"`
+	// RequiredBy: the services whose units Require= it, which stop with
+	// it (the app and workers, for deps and a data service); [] for none.
+	RequiredBy []string `json:"required_by"`
 }
 
 // OverviewWorktree is one worktree of `railswitch overview`.
@@ -219,8 +228,18 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 					ow.Stale = ow.Stale || have != want
 				}
 			}
-			ow.Services = append(ow.Services, OverviewService{Service: s.ID, Role: s.Role, State: st, Container: ctr,
-				Restartable: !s.OnDemand && !s.Oneshot})
+			row := OverviewService{Service: s.ID, Role: s.Role, State: st, Container: ctr,
+				Restartable: !s.OnDemand && !s.Oneshot, Startable: Startable(&s), RequiredBy: RequiredBy(m, s.ID)}
+			if row.RequiredBy == nil {
+				row.RequiredBy = []string{}
+			}
+			if s.Role == render.RoleTool {
+				row.Start = "up"
+				if s.StartOnDemand {
+					row.Start = "on-demand"
+				}
+			}
+			ow.Services = append(ow.Services, row)
 		}
 		ow.State = WorktreeState(ow.Services)
 		names, err := m.NamesFor(w.Slug)

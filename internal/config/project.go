@@ -132,7 +132,11 @@ type ServiceOverride struct {
 	Memory    string            `toml:"memory"`     // e.g. "6g"; overrides the pack/option/role default (D34)
 	PidsLimit int               `toml:"pids_limit"` // > 0; overrides the default (D34)
 	Health    string            `toml:"health"`     // replaces the pack's app health command; "none" disables it (D34)
+	Start     string            `toml:"start"`      // "up" (default) or "on-demand": up leaves it stopped (D248, role tool only)
 }
+
+// ServiceStarts are the values of [services.<id>] start (D248).
+var ServiceStarts = []string{"up", "on-demand"}
 
 // WorktreeOverride is one [worktrees.<slug>] table.
 type WorktreeOverride struct{ Versions map[string]string }
@@ -342,6 +346,9 @@ func (p *Project) Validate() error {
 			v.add(path+".pids_limit", "%d must be > 0", s.PidsLimit)
 		}
 		v.oneLine(path+".health", s.Health)
+		if s.Start != "" && !slices.Contains(ServiceStarts, s.Start) {
+			v.add(path+".start", "%q must be \"up\" or \"on-demand\"", s.Start)
+		}
 	}
 
 	for _, slug := range sortedKeys(p.Worktrees) {

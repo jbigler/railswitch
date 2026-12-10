@@ -152,6 +152,11 @@ func TestValidate(t *testing.T) {
 			s.PidsLimit = -5
 			p.Services["rails"] = s
 		}, []string{"services.rails.pids_limit", "-5"}},
+		{"start", func(p *Project) {
+			s := p.Services["rails"]
+			s.Start = "later"
+			p.Services["rails"] = s
+		}, []string{"services.rails.start", "later", "on-demand"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -483,5 +488,21 @@ func TestHooksRoundTrip(t *testing.T) {
 	}
 	if strings.Contains(LinesTOML(&Project{}), "[hooks]") {
 		t.Error("[hooks] written without hooks")
+	}
+}
+
+// TestServiceStartRoundTrip: [services.<id>] start decodes and is written
+// back by LinesTOML, so a template carries it (D248).
+func TestServiceStartRoundTrip(t *testing.T) {
+	var p Project
+	if _, err := toml.Decode("[services.browser]\nstart = \"on-demand\"\n", &p); err != nil {
+		t.Fatal(err)
+	}
+	var q Project
+	if _, err := toml.Decode(LinesTOML(&p), &q); err != nil {
+		t.Fatalf("%v\n%s", err, LinesTOML(&p))
+	}
+	if q.Services["browser"].Start != "on-demand" {
+		t.Errorf("round trip %+v\n%s", q.Services, LinesTOML(&p))
 	}
 }

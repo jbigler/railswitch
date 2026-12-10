@@ -59,7 +59,7 @@ func LinesTOML(p *Project) string {
 	table("[env]", p.Env)
 	for _, id := range slices.Sorted(maps.Keys(p.Services)) {
 		s := p.Services[id]
-		if s.Memory != "" || s.PidsLimit != 0 || s.Health != "" {
+		if s.Memory != "" || s.PidsLimit != 0 || s.Health != "" || s.Start != "" {
 			fmt.Fprintf(&b, "\n[services.%s]\n", key(id))
 			if s.Memory != "" {
 				kv("memory", s.Memory)
@@ -69,6 +69,9 @@ func LinesTOML(p *Project) string {
 			}
 			if s.Health != "" {
 				kv("health", s.Health)
+			}
+			if s.Start != "" {
+				kv("start", s.Start)
 			}
 		}
 		table(fmt.Sprintf("[services.%s.env]", key(id)), s.Env)

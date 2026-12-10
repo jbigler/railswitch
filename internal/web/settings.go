@@ -34,7 +34,7 @@ type edit struct {
 	Values []string `json:"values,omitempty"`
 }
 
-var editOps = []string{"pack", "firewall.mode", "firewall.allow.add", "firewall.allow.remove", "option", "env.set", "env.unset", "link.add", "link.remove", "link.hide", "link.show", "task.set", "task.unset", "task.fresh.add", "task.fresh.remove", "task.terminal.add", "task.terminal.remove", "hooks.set", "agent.setup", "agent.default", "nvim.set"}
+var editOps = []string{"pack", "firewall.mode", "firewall.allow.add", "firewall.allow.remove", "option", "env.set", "env.unset", "link.add", "link.remove", "link.hide", "link.show", "task.set", "task.unset", "task.fresh.add", "task.fresh.remove", "task.terminal.add", "task.terminal.remove", "hooks.set", "agent.setup", "agent.default", "nvim.set", "service.start"}
 
 // maxEdits is the largest edit list or project.toml the page posts.
 const maxEdits = 1 << 20
@@ -341,6 +341,11 @@ func editTitle(show projectShow, e edit) string {
 		return "Task " + e.Name + ": removed"
 	case "agent.default":
 		return "Default agent: " + e.Key
+	case "service.start":
+		if e.Value == "on-demand" {
+			return e.Key + ": starts on demand, not with up"
+		}
+		return e.Key + ": starts with up"
 	case "nvim.set":
 		old := ""
 		if n := show.Nvim; n != nil {

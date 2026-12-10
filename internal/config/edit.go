@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/tomlfile"
 )
 
@@ -1042,6 +1043,52 @@ func (d *doc) insertTop(line string) string {
 		at = len(d.data)
 	}
 	return insertAt(d.data, at, line)
+}
+
+// SetServiceStart sets [services.<id>] start (D248): "on-demand" writes
+// it, "up" (the default) removes it. Every statement about services.<id>
+// must be a [services.<id>] or [services.<id>.env] header or a plain key
+// under one; an inline table or a dotted key is blocked. Whether id is a
+// tool is render's check, as for a hand edit.
+func SetServiceStart(data, id, value string) (string, error) {
+	if err := naming.ValidService(id); err != nil {
+		return "", fmt.Errorf("services.%s: %w", id, err)
+	}
+	if !slices.Contains(ServiceStarts, value) {
+		return "", fmt.Errorf("services.%s.start: %q must be \"up\" or \"on-demand\"", id, value)
+	}
+	d, err := parseDoc(data)
+	if err != nil {
+		return "", fmt.Errorf("project.toml: %w", err)
+	}
+	table := []string{"services", id}
+	for _, s := range d.stmts {
+		if len(s.path) == 0 || s.path[0] != "services" {
+			continue
+		}
+		var plain bool
+		switch {
+		case len(s.path) < 2 || s.path[1] != id: // another service's, or a bare [services]
+			plain = true
+		case s.header:
+			plain = !s.array && (len(s.path) == 2 || len(s.path) == 3 && s.path[2] == "env")
+		default:
+			plain = len(s.table) >= 2 && s.table[1] == id && len(s.key) == 1
+		}
+		if !plain {
+			return "", &BlockedError{d.line(s.start), "services." + id + " is not a plain [services." + id + "] table with plain keys (an inline table, a dotted key or another table form)"}
+		}
+	}
+	s := d.find(table, "start")
+	switch {
+	case value == "up" && s == nil:
+		return data, nil
+	case value == "up":
+		return d.removeStmt(s), nil
+	case s != nil:
+		return d.setValue(s, QuoteString(value)), nil
+	}
+	return d.insertKey(table, "start", QuoteString(value)), nil
 }
 
 // NvimKeys are the [tools.nvim] keys SetNvim edits (D54).

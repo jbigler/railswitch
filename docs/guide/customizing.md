@@ -12,6 +12,8 @@ The page has a tab for each of these:
 - **Stack:** the pack, and each slot's option, each a list to pick from;
   **Add another service** for one more (a second database). Switching a
   database to `none` leaves its volume behind, and the page says so.
+  **Tool services** sets whether `up` starts the browser, mail and nvim
+  ([Services you start yourself](#services-you-start-yourself)).
 - **Firewall:** the mode, what was blocked (with a button to allow it)
   and the allowed hosts ([The firewall](firewall.md)).
 - **Commands:** the commands railswitch runs inside the containers, one
@@ -30,6 +32,49 @@ editor, for anything without a control. It's checked before it's saved.
 Everything has a command too: `railswitch settings preview` and `settings
 apply` take the same edits as JSON; `project show` and `project write`
 read and write the whole file.
+
+## Services you start yourself
+
+Every service runs from `up` until `stop`. Most also start and stop on
+their own:
+
+    railswitch stop rails
+    railswitch start rails
+    railswitch start browser
+
+or ▶ and ■ on its row in the worktree's Services card. `railswitch stop`
+with no service still stops the whole worktree.
+
+- The browser, mail and nvim start and stop alone.
+- The app (`rails`) and workers stop alone. Starting one also starts the
+  database and the other services it needs, as `up` does.
+- A database, cache or storage service starts alone, but stopping it also
+  stops the app and workers, which can't run without it. The dashboard
+  asks first and names them.
+- Deps runs once before the app starts and isn't running afterwards, so
+  there's nothing to stop; agents have `railswitch agent` and
+  `agent stop` (■ on an agent's row runs it too).
+- A stopped service's logs aren't lost: `railswitch logs <service>` (or ≣
+  on its row) prints the last 1000 lines of its journal, since its
+  container, and so Dozzle's view of it, is gone.
+- `start` doesn't create a worktree's volumes. A new worktree, or one
+  whose volumes `down` deleted, needs `up` first, which seeds them and
+  restores the database dumps.
+
+To keep a tool out of `up` altogether, say a browser only system tests
+use, on a machine running several worktrees, pick **On demand** for it
+under **Tool services** on the Settings page's Pack tab, or write:
+
+```toml
+[services.browser]
+start = "on-demand"   # "up" is the default
+```
+
+`up` then doesn't start it; `railswitch start browser` does, and `up`
+leaves a running one running. System tests that drive the browser fail to
+connect while it is stopped. The setting is for the whole project; the
+next `up` of a running worktree restarts its app once, because the app no
+longer waits for the browser.
 
 ## Hooks
 

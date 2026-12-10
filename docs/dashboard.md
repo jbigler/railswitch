@@ -261,18 +261,33 @@ checkboxes wrap under its command together, and an add row wraps.
     name and a plain state word, `running`, `starting`, `stopping`,
     `reloading`, `busy`, `failed`, `stopped`, `on demand` or `unknown`,
     in the glyph's colour; the systemd state is the row's tooltip; a
-    running service's `Logs` and `Restart` show while the pointer is on
+    running service's actions show while the pointer is on
     its row or the keyboard is in it (always on a touch screen), a
-    service in any other state shows them always; while the service
-    runs, `Logs` opens its container in Dozzle
+    service in any other state shows them always. The actions are small
+    icons, each with a tooltip and an accessible name: ▶ Start, ■ Stop,
+    ↻ Restart, ≣ Logs. A tool (the browser, mail, nvim), the app, a
+    worker or a data service starts and stops alone (D248): ▶ runs
+    `railswitch start <service>` while it isn't running, ■ runs
+    `railswitch stop <service>` while it is. ■ asks first when the stop
+    takes more than the service: nvim's unsaved buffers, or for a data
+    service the services that `Requires=` it and stop with it ("Stop db?
+    rails, worker need it and stop with it."). A running agent's row has
+    ■ too, which runs `railswitch agent stop <name>` after the Agent
+    card's confirm; deps has neither. A tool set to `start = "on-demand"`
+    reads `on demand`, not `stopped`, until it starts. While the service
+    runs, ≣ Logs opens its container in Dozzle
     (`http://logs.localhost/show?name=<container>`) and, for a service
     with a unit of its own (a service agent too; not an on-demand agent
-    or deps), `Restart` runs `railswitch restart <service>`, which
+    or deps), ↻ Restart runs `railswitch restart <service>`, which
     restarts it alone (reloading its unit first when it is older than the
     rendered file, D241, so a settings or secret change since the last up
     takes); a service agent's asks first, as its session ends
-    with it; deps, a oneshot that logs to its unit's journal and so never
-    to Dozzle, has `Logs` in every state, which starts a job running
+    with it. A stopped service's container is gone (Quadlet runs it with
+    `--rm`), and Dozzle with it, but its output stays in its unit's
+    journal (`LogDriver=journald`, D64): its ≣ Logs starts a job running
+    `railswitch logs <service>`, which prints the journal's last 1000
+    lines (D248). Deps, a oneshot that logs to its unit's journal and so never
+    to Dozzle, has ≣ Logs in every state, which starts a job running
     `railswitch logs deps`, shows the journal in Jobs (D186) and scrolls to it, when the job appears and when it ends (D211); while it runs, a small bar of its memory against its limit,
     amber from 80 %, red from 95 %, with memory, CPU and PIDs in its
     tooltip, D161.
@@ -419,7 +434,11 @@ explanation is behind a disclosure.
   it. Slots at `none` come last, dimmed. "Add another service" opens a
   form (a key and an option from `project show`'s `add_choices`) that
   stages a new extra key (D81); setting an extra key to `none` removes
-  it.
+  it. Under them, **Tool services** (`#tool-start`, D248, with
+  `project show`'s `tools`): one row per tool service, a choice of
+  **Starts with up** or **On demand**, staged as `service.start` when it
+  changes. The preview lists the running worktrees, since the app's
+  unit changes with it.
 - **Firewall** (D119, docs/firewall.md): the mode ("Default (<what it
   is>)", Enforce, Log only, Off), then the blocked list, then **Allowed
   hosts**: one table of the `app`, `deps` and `agent` allow lists (host,

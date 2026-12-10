@@ -1150,6 +1150,11 @@ function syncLeft() {
     if (document.activeElement !== area) area.value = e ? (e.values || []).join("\n") : box.dataset.orig;
     box.classList.toggle("staged", !!e);
   });
+  $$("label.tool-start-pick").forEach((box) => {
+    const e = stagedFor("start " + box.dataset.service);
+    $("select", box).value = e ? e.value : box.dataset.orig;
+    box.classList.toggle("staged", !!e);
+  });
   $$("label.agent-default-pick").forEach((box) => {
     const e = stagedFor("agent-default");
     $("select", box).value = e ? e.key : box.dataset.orig;
@@ -1412,6 +1417,10 @@ if (view.startsWith("settings")) {
     if (t.classList.contains("task-terminal")) {
       const row = t.closest(".task");
       return stage({ op: t.checked ? "task.terminal.add" : "task.terminal.remove", name: row.dataset.name }, t.checked === (row.dataset.terminal === "true"));
+    }
+    if (t.classList.contains("tool-start-sel")) {
+      const box = t.closest("label");
+      return stage({ op: "service.start", key: box.dataset.service, value: t.value }, t.value === box.dataset.orig);
     }
     if (t.classList.contains("agent-default-sel")) {
       const orig = t.closest("label").dataset.orig;

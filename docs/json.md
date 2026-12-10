@@ -1139,6 +1139,9 @@ row.
 | `worktrees[].services` | array | Every service in model order, as in [`status`](#status) without `health`: `service`, `role`, `state` (`<ActiveState>/<SubState>`; an on-demand service `running` or `on-demand`). |
 | `worktrees[].services[].container` | string | The service's container name (`<prefix>-<slug>-<service>`), as podman and Dozzle show it. |
 | `worktrees[].services[].restartable` | boolean | A long-lived unit, a service agent included (not an on-demand service or agent, or a oneshot like deps), that `railswitch restart <service>` restarts alone. |
+| `worktrees[].services[].startable` | boolean | `railswitch start <service>` and `railswitch stop <service>` take it alone (D248): a tool (the browser, mail, a tool package such as nvim), the app, a worker or a data service. Not deps (a oneshot) or an agent (`agent`, `agent stop`). |
+| `worktrees[].services[].start` | string | For a tool, `up` when `up` starts it or `on-demand` when it waits for `railswitch start <service>` (`[services.<id>] start`, D248); `""` for every other service. An on-demand one that isn't running has the state `inactive/dead`, as any stopped unit. |
+| `worktrees[].services[].required_by` | array of strings | The services whose units `Requires=` this one, which systemd stops with it: the app and workers, for deps and each data service (D23). `[]` for the others. |
 | `worktrees[].tests` | object or null | The last run of the worktree's `test` task (D158); `null` when the project has no task named `test`. Only `railswitch task test` without arguments (the whole suite) is recorded, run in a terminal, as a dashboard job or with `--new-term`, and only when the command ended on its own: a cancelled run, or podman failing to start it, records nothing. railswitch writes the record itself from its own child's exit code, in `<workspace>/.railswitch/tests/<slug>/last.json` (0600, a 0700 dir no container mounts; `wt rm` removes it). |
 | `worktrees[].tests.state` | string | `never` (no run recorded), `passed` (exit 0) or `failed`. |
 | `worktrees[].tests.stale` | boolean | The worktree's HEAD is now another commit than the one the run started on. `false` when either commit can't be read (a reftable repo, an unborn branch). The commits come from the worktree's git files, which a container can write: stale is a hint, not proof. |
@@ -1517,7 +1520,11 @@ commands in order, absent or `[]` to remove it; D126), `agent.setup`
 table, the key removed from every other agent's; D215), `nvim.set`
 (`key`: `config_repo` or `config_ref`; `value`: the new value, absent or
 `""` to remove the key; `[tools.nvim]` must be in `project.toml`, as a
-table with plain keys: the edit never turns nvim on; D246); strict: an unknown field or op is an error), writes nothing and judges each edit
+table with plain keys: the edit never turns nvim on; D246),
+`service.start` (`key`: a tool service's id; `value`: `on-demand`, or
+`up`, the default, which removes the key; `[services.<id>]` must be a
+table with plain keys; a service that is not a tool is blocked by the
+render; D248); strict: an unknown field or op is an error), writes nothing and judges each edit
 against the project with the edits before it applied. Without `--json` it
 prints a short summary and the diff. Exit 0 even when an edit is blocked.
 
@@ -1609,6 +1616,7 @@ What the settings page reads: the project's choices, env and links.
 | `links[].hidden` | bool | The label is in `hide_links`. |
 | `tasks[]` | array | As `task ls`, by name, with the pack tasks the project hides too: `source: "hidden"`, `command: ""`, `pack` their command (D156). `[]` for none. |
 | `nvim` | object or null | `[tools.nvim]` (D54): `config_repo` and `config_ref`, each `""` when unset. `null` when the project has no nvim. Settings' nvim tab edits it (D246). |
+| `tools` | array | The stack's tool services in model order (the options in a tool slot, `mail` and `browser`, then the tool packages), each `{"service", "start"}`: `start` is `[services.<id>] start`, `up` when unset, or `on-demand` (D248). Settings' Pack tab edits it. `[]` when there are none. |
 
 `project write --if-hash <h>` reads the whole `project.toml` on stdin,
 refuses on a hash mismatch, parse, validation or resolve error (exit 1,

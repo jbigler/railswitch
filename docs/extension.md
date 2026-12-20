@@ -53,8 +53,9 @@ section:
    that element; **drag** annotates an area, described by the smallest
    element that contains it. Each gets a numbered badge, and you can
    type a note for it.
-3. The panel in the corner shows the worktree, its agent and the
-   agent's state (idle, working or not running), the annotations (each
+3. The panel in the corner (light or dark as the system is) shows the
+   worktree, its agent and the agent's state (idle, working or not
+   running), the dashboard's railswitch version, the annotations (each
    removable), and the request text. **Send** sends the request;
    **Clear** drops it. Esc leaves annotate mode and keeps the
    annotations; leaving the page drops them.
@@ -180,7 +181,8 @@ anywhere else. Every refusal is JSON `{"error", "message"}`, and the
 extension shows the message.
 
 - `GET /ext/hello?host=<page host>`: `{"protocol", "min_extension_protocol",
-  "worktree"}`, where `worktree` is `{"project", "prefix", "slug",
+  "version", "worktree"}` (`version` is the dashboard's railswitch, which
+  the panel and the settings' test show), where `worktree` is `{"project", "prefix", "slug",
   "url", "agent": {"name", "state"}}` for the worktree whose app link
   has that host, else `null`. The project is the host's last label
   before `.localhost`, or the whole name (`<prefix>.localhost`).

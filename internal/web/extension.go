@@ -192,8 +192,9 @@ func (s *Server) extHello(w http.ResponseWriter, r *http.Request) {
 	doc := struct {
 		Protocol    int          `json:"protocol"`
 		MinProtocol int          `json:"min_extension_protocol"`
+		Version     string       `json:"version"` // the dashboard's railswitch, for the panel
 		Worktree    *extWorktree `json:"worktree"`
-	}{Protocol: extProtocol, MinProtocol: minExtProtocol}
+	}{Protocol: extProtocol, MinProtocol: minExtProtocol, Version: s.c.Version}
 	p, wt, ok, err := s.worktreeAt(r.Context(), r.URL.Query().Get("host"))
 	if err != nil {
 		extError(w, http.StatusBadGateway, "overview", err.Error())

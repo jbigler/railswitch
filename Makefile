@@ -1,4 +1,5 @@
-VERSION ?= dev
+# dev-<commit>[-dirty] by default, so /healthz and the extension say which build runs.
+VERSION ?= dev-$(shell git describe --always --dirty 2>/dev/null || echo unknown)
 # staticcheck runs at this version through `go run` (built once, then from
 # Go's cache), so `make check` needs nothing on PATH beyond Go. Keep it in
 # step with the workflows' install step.

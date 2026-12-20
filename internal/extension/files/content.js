@@ -10,9 +10,14 @@
 
   const api = globalThis.browser ?? globalThis.chrome;
   const L = globalThis.rsLogic;
-  const colors = { bg: "#16181d", bg2: "#22252c", text: "#e8e8ea", muted: "#9aa0aa", accent: "#4f8cff", mark: "#ff4d6d", ok: "#3ecf8e", warn: "#f5b942" };
+  // The panel follows the system's light or dark setting.
+  const dark = { bg: "#16181d", bg2: "#22252c", line: "#3a3f4b", text: "#e8e8ea", muted: "#9aa0aa", accent: "#4f8cff", mark: "#ff4d6d", ok: "#3ecf8e", warn: "#f5b942", shadow: "rgba(0,0,0,.45)" };
+  const light = { bg: "#ffffff", bg2: "#f2f3f5", line: "#d3d6dc", text: "#1d1f24", muted: "#5f6570", accent: "#2f6fe4", mark: "#e0294c", ok: "#14915a", warn: "#b77a00", shadow: "rgba(0,0,0,.18)" };
+  const scheme = matchMedia("(prefers-color-scheme: dark)");
+  const colors = { ...(scheme.matches ? dark : light) };
 
   let worktree = null;
+  let version = ""; // the dashboard's railswitch
   let annotating = false;
   let items = []; // {kind, el, rel: area box relative to el, note, data}
   let down = null; // pointer down: {x, y}
@@ -36,7 +41,7 @@
   const marks = h("div", { position: "fixed", inset: "0", pointerEvents: "none" });
   const panel = h("div", {
     ...font, position: "fixed", right: "16px", bottom: "16px", width: "360px", maxHeight: "70vh", overflow: "auto",
-    background: colors.bg, border: "1px solid #3a3f4b", borderRadius: "10px", boxShadow: "0 8px 30px rgba(0,0,0,.45)", padding: "12px", pointerEvents: "auto",
+    background: colors.bg, border: "1px solid " + colors.line, borderRadius: "10px", boxShadow: "0 8px 30px " + colors.shadow, padding: "12px", pointerEvents: "auto",
   });
   root.append(layer, marks, hover, drag, panel);
 
@@ -47,7 +52,7 @@
   const sub = h("div", { color: colors.muted, fontSize: "12px", marginBottom: "10px" });
   const modeBtn = button("Annotate", () => setMode(!annotating));
   const list = h("div", { display: "flex", flexDirection: "column", gap: "8px", margin: "10px 0" });
-  const text = h("textarea", { ...font, width: "100%", boxSizing: "border-box", minHeight: "70px", resize: "vertical", background: colors.bg2, border: "1px solid #3a3f4b", borderRadius: "6px", padding: "6px" }, { placeholder: "What should change? Refer to annotations by number: make 1 match 2." });
+  const text = h("textarea", { ...font, width: "100%", boxSizing: "border-box", minHeight: "70px", resize: "vertical", background: colors.bg2, border: "1px solid " + colors.line, borderRadius: "6px", padding: "6px" }, { placeholder: "What should change? Refer to annotations by number: make 1 match 2." });
   const status = h("div", { fontSize: "12px", color: colors.muted, minHeight: "1.4em", margin: "8px 0 0", overflowWrap: "anywhere" });
   const sendBtn = button("Send", send, true);
   const clearBtn = button("Clear", clearAll);
@@ -59,7 +64,7 @@
 
   function button(label, fn, main) {
     const b = h("button", {
-      ...font, cursor: "pointer", padding: "4px 12px", borderRadius: "6px", border: "1px solid " + (main ? colors.accent : "#3a3f4b"),
+      ...font, cursor: "pointer", padding: "4px 12px", borderRadius: "6px", border: "1px solid " + (main ? colors.accent : colors.line),
       background: main ? colors.accent : colors.bg2, color: main ? "#fff" : colors.text, fontWeight: "600",
     }, { type: "button", textContent: label });
     b.addEventListener("click", (e) => {
@@ -87,7 +92,7 @@
     if (!host.isConnected) document.documentElement.append(host);
     const a = worktree.agent;
     title.textContent = "railswitch · " + worktree.slug;
-    sub.textContent = worktree.prefix + " · " + (a ? "agent " + a.name + ": " + a.state : "no agent");
+    sub.textContent = worktree.prefix + " · " + (a ? "agent " + a.name + ": " + a.state : "no agent") + (version ? " · railswitch " + version : "");
     setMode(true);
     draw();
   }
@@ -300,7 +305,7 @@
       }
       const r = h("div", { display: "flex", gap: "6px", alignItems: "center" });
       const num = h("span", { background: colors.mark, color: "#fff", fontWeight: "700", fontSize: "12px", padding: "0 6px", borderRadius: "9px", flex: "none" }, { textContent: String(n) });
-      const note = h("input", { ...font, flex: "1", minWidth: "0", background: colors.bg2, border: "1px solid #3a3f4b", borderRadius: "6px", padding: "3px 6px" }, { value: it.note, placeholder: (it.kind === "area" ? "area in " : "") + it.label + ": a note (optional)" });
+      const note = h("input", { ...font, flex: "1", minWidth: "0", background: colors.bg2, border: "1px solid " + colors.line, borderRadius: "6px", padding: "3px 6px" }, { value: it.note, placeholder: (it.kind === "area" ? "area in " : "") + it.label + ": a note (optional)" });
       note.addEventListener("input", () => (it.note = note.value));
       const rm = button("×", () => {
         items.splice(i, 1);
@@ -345,6 +350,7 @@
   api.runtime.onMessage.addListener((msg) => {
     if (msg.type === "start") {
       worktree = msg.worktree;
+      version = msg.version || "";
       show();
     }
   });

@@ -63,7 +63,7 @@ async function start(tab) {
   if (!hello.body.worktree) return badge(tab.id, "–", "Not a railswitch page: this is no worktree's app");
   await badge(tab.id, "", "Annotate this page for the worktree's agent");
   await api.scripting.executeScript({ target: { tabId: tab.id }, files: ["logic.js", "content.js"] });
-  await api.tabs.sendMessage(tab.id, { type: "start", worktree: hello.body.worktree });
+  await api.tabs.sendMessage(tab.id, { type: "start", worktree: hello.body.worktree, version: hello.body.version });
 }
 
 api.action.onClicked.addListener((tab) => {

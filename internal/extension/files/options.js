@@ -38,7 +38,7 @@ $("f").addEventListener("submit", async (e) => {
     const r = await fetch(dashboard + "/ext/hello?host=", { credentials: "omit", headers: { Authorization: "Bearer " + token, "X-Railswitch-Extension-Protocol": "1" } });
     const b = await r.json().catch(() => ({}));
     if (!r.ok) return say("Saved, but the dashboard refused: " + (b.message || r.statusText), false);
-    say("Saved. The dashboard answers (protocol " + b.protocol + "). Open a worktree's app and click the railswitch button.", true);
+    say("Saved. The dashboard answers: railswitch " + (b.version || "?") + ", protocol " + b.protocol + ". Open a worktree's app and click the railswitch button.", true);
   } catch (err) {
     say("Saved, but the dashboard did not answer at " + dashboard + ": is it running? (" + err.message + ")", false);
   }

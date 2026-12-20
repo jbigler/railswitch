@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go stdlib + `github.com/BurntSushi/toml`.
 
-**Spec:** `docs/superpowers/specs/2026-10-29-railswitch-stage-7d-templates-design.md`
+**Spec:** `docs/history/specs/2026-10-29-railswitch-stage-7d-templates-design.md`
 
 ## Global Constraints
 

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go stdlib + `github.com/BurntSushi/toml`; git; OpenSSH `ssh-keygen`.
 
-**Spec:** `docs/superpowers/specs/2026-10-29-railswitch-stage-7c-libraries-design.md`
+**Spec:** `docs/history/specs/2026-10-29-railswitch-stage-7c-libraries-design.md`
 
 ## Global Constraints
 

@@ -16,7 +16,7 @@
 **Tech Stack:** Go (stdlib + `github.com/BurntSushi/toml`), rootless podman 5+, Quadlet, systemd user units, POSIX sh + `jq` in agent images.
 
 **Spec:**
-- `docs/superpowers/plans/2026-10-25-railswitch-roadmap.md`: the Stage 4 section and decisions D23, D30–D33, D43, D54, D55, D57–D61;
+- `docs/roadmap.md`: the Stage 4 section and decisions D23, D30–D33, D43, D54, D55, D57–D61;
 - `handoff/HANDOFF.md` §6 (agent states, newterm, git safety) and §7 (bind-source gotcha);
 - old tool at `/tmp/rails-dev-podman` (`fd7336b`), used for the ports:
   - `.container-config/Dockerfile` (`claude-cli` stage);

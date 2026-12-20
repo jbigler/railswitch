@@ -72,7 +72,7 @@ closed. Until this note, nothing in this repo mentioned terok.
 ## Candidates
 
 Ranked by value for the effort. Each item adopted gets a D-row in
-`docs/superpowers/plans/2026-10-25-railswitch-roadmap.md`. Each item's
+`docs/roadmap.md`. Each item's
 "Gap" describes main before #140 to #144; the line numbers and claims there
 no longer hold once those merge.
 

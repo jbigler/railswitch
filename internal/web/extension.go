@@ -7,8 +7,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -18,6 +20,7 @@ import (
 	"time"
 
 	"github.com/jbigler/railswitch/internal/attachments"
+	"github.com/jbigler/railswitch/internal/safefile"
 	"github.com/jbigler/railswitch/internal/tomlfile"
 )
 
@@ -243,8 +246,13 @@ func (s *Server) extRequest(w http.ResponseWriter, r *http.Request) {
 		ID     string `json:"id"`
 		Status string `json:"status"`
 	}
-	if err := json.Unmarshal(out, &res); err != nil || !attachments.ValidID(res.ID) {
-		extError(w, http.StatusBadGateway, "request", "agent request printed no request")
+	if !lastJSON(out, &res) || !attachments.ValidID(res.ID) {
+		shown := safefile.Printable(strings.TrimSpace(string(out)))
+		if len(shown) > 300 {
+			shown = shown[:300] + "…"
+		}
+		log.Printf("dashboard: ext: agent request in %s/%s printed no request: %q", p.Prefix, wt.Slug, out)
+		extError(w, http.StatusBadGateway, "request", fmt.Sprintf("agent request printed no request (it may still be queued: see the Requests tab); it printed: %q", shown))
 		return
 	}
 	wake(s.wakeOV) // the queue changed
@@ -273,4 +281,17 @@ func (s *Server) machineExtTokenNew(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = io.WriteString(w, tok)
+}
+
+// lastJSON decodes the last line of out that is a JSON object into v:
+// agent request --json prints its document last, after anything a step
+// before it wrote.
+func lastJSON(out []byte, v any) bool {
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if l := strings.TrimSpace(lines[i]); strings.HasPrefix(l, "{") && json.Unmarshal([]byte(l), v) == nil {
+			return true
+		}
+	}
+	return false
 }

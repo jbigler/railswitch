@@ -181,3 +181,27 @@ func TestExtensionRequestRefused(t *testing.T) {
 		t.Errorf("refusal: %d %s", w.Code, w.Body)
 	}
 }
+
+// Output before the document (a note a step printed) doesn't hide it;
+// output without one is shown in the refusal.
+func TestExtensionRequestOutput(t *testing.T) {
+	f := newFixture(t)
+	f.s.c.Data = t.TempDir()
+	tok, err := f.s.extToken(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "--json -C /ws/ftest -w b agent request"
+	f.cli.mu.Lock()
+	f.cli.out[key] = "note: something\n{\"id\":\"20261220-150000-abcd\",\"status\":\"sent\"}\n"
+	f.cli.mu.Unlock()
+	if w := f.do(extReq("POST", "/ext/requests?host=b.ftest.localhost", tok, "moz-extension://x", `{"v":1}`)); w.Code != 200 || !strings.Contains(w.Body.String(), `"status":"sent"`) {
+		t.Errorf("with a note first: %d %s", w.Code, w.Body)
+	}
+	f.cli.mu.Lock()
+	f.cli.out[key] = "queued request 20261220-150000-abcd\n"
+	f.cli.mu.Unlock()
+	if w := f.do(extReq("POST", "/ext/requests?host=b.ftest.localhost", tok, "moz-extension://x", `{"v":1}`)); w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), "queued request 20261220") {
+		t.Errorf("no document: %d %s", w.Code, w.Body)
+	}
+}

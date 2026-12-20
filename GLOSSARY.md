@@ -92,6 +92,10 @@ _Avoid_: event log, click log, trace
 A recorded request as the agent reads it: the narration, the action log and the frames, merged in order of time.
 _Avoid_: transcript, summary, storyboard
 
+**Snapshot**:
+One picture of the recorded tab's page, taken several times a second while recording; the recording's video is made of them.
+_Avoid_: screen capture, tab capture
+
 **Frame**:
 A still picture taken from a recording at a moment that matters, which the agent can look at.
 _Avoid_: screenshot, thumbnail, keyframe

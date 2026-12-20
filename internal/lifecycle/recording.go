@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -182,6 +183,11 @@ func (l *L) processRecording(ctx context.Context, slug, id string) (attachments.
 	var prev image.Image
 	for i, s := range shots {
 		data, err := safefile.Read(filepath.Join(framesDir, strconv.Itoa(i+1)+".jpg"), attachments.MaxFrameBytes)
+		if errors.Is(err, fs.ErrNotExist) {
+			// a moment the video has no picture for: one frame fewer
+			fmt.Fprintf(l.Err, "frame %d (%s): no picture there\n", i+1, attachments.Clock(s.TMS))
+			continue
+		}
 		if err != nil {
 			return attachments.Record{}, fmt.Errorf("frame %d: %w", i+1, err)
 		}

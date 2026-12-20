@@ -12,7 +12,9 @@ the names, sizes and values itself and writes request.md.
 """
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -113,9 +115,23 @@ def analyze(video, out):
 
 
 def frames(video, out, times):
+    last = None
     for n, t in enumerate(times, 1):
+        path = f"{out}/{n}.jpg"
         run(["ffmpeg", "-v", "error", "-y", "-ss", f"{float(t):.3f}", "-i", video,
-             "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "5", f"{out}/{n}.jpg"])
+             "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "5", path])
+        if os.path.exists(path):
+            continue
+        # past the last picture (a recording of snapshots ends on one, and
+        # its sound runs on): that picture, decoded once
+        if last is None:
+            last = f"{out}/last.jpg"
+            run(["ffmpeg", "-v", "error", "-y", "-i", video, "-an", "-vf", "scale=1280:-2",
+                 "-q:v", "5", "-update", "1", last])
+        if os.path.exists(last):
+            shutil.copyfile(last, path)
+    if last is not None and os.path.exists(last):
+        os.remove(last)
 
 
 def main(argv):

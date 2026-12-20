@@ -68,10 +68,12 @@ AMO_JWT_SECRET`, which prompt for the value.
 
 ## Annotating
 
-1. Open the worktree's app in the browser and click the extension's
-   button (or press its shortcut, Alt+Shift+A). The extension asks the
-   dashboard which worktree serves the page; on any other page it says
-   "Not a railswitch page" and does nothing.
+1. Open the worktree's app in the browser, click the extension's button
+   and choose **Annotate** (or press its shortcut, Alt+Shift+A, which
+   starts annotating at once). The button's menu asks the dashboard
+   which worktree serves the page; on any other page it says "Not a
+   railswitch page" and offers nothing. Its **Record** makes a
+   recorded request instead (`docs/recordings.md`).
 2. In annotate mode, hovering outlines an element. **Click** annotates
    that element; **drag** annotates an area, described by the smallest
    element that contains it. Each gets a numbered badge, and you can
@@ -266,8 +268,6 @@ or `<n>-context.jpg`, only names `agent request` writes, with
 
 ## Later
 
-- **Recorded requests**: a recording of the page with your narration,
-  into the same attachments folder, designed in `docs/recordings.md`.
 - **Send the whiteboard**: the Whiteboard tab's picture as an
   attachment of a new request.
 - An ACP chat with Claude Code (through `claude-agent-acp`) in the

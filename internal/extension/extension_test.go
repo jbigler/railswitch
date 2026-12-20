@@ -27,8 +27,12 @@ func TestManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	var m struct {
-		Version    int      `json:"manifest_version"`
-		Hosts      []string `json:"host_permissions"`
+		Version  int      `json:"manifest_version"`
+		Hosts    []string `json:"host_permissions"`
+		Optional []string `json:"optional_host_permissions"`
+		Action   struct {
+			Popup string `json:"default_popup"`
+		} `json:"action"`
 		Perms      []string `json:"permissions"`
 		Background struct {
 			Scripts []string `json:"scripts"`
@@ -59,7 +63,12 @@ func TestManifest(t *testing.T) {
 			t.Errorf("host permission %q: the extension may reach only the dashboard", h)
 		}
 	}
-	for _, f := range append([]string{m.Background.Worker, m.Options.Page, "content.js", "options.js", "options.css"}, m.Background.Scripts...) {
+	// D271: recording asks for every site, and only when it starts
+	if len(m.Optional) != 1 || m.Optional[0] != "<all_urls>" {
+		t.Errorf("optional host permissions %q: only <all_urls>, which recording asks for", m.Optional)
+	}
+	for _, f := range append([]string{m.Background.Worker, m.Options.Page, m.Action.Popup, "content.js", "options.js", "options.css",
+		"popup.js", "popup.css", "recorder.html", "recorder.js", "recorder.css", "log.js", "dash.js"}, m.Background.Scripts...) {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			t.Errorf("%s: %v", f, err)
 		}
@@ -79,6 +88,23 @@ func TestRequestParses(t *testing.T) {
 	}
 	if len(c.Annotations) != 2 || c.Text != "Make 1 match 2\nplease" {
 		t.Errorf("parsed %+v", c.Request)
+	}
+}
+
+// The recording the recorder builds from testdata/recording-input.json
+// (its node test checks testdata/recording.json is it) is one agent
+// request --recording takes.
+func TestRecordingParses(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "recording.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := attachments.ParseRecording(bytes.TrimSpace(data), "feat.shop.localhost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Actions) != 5 || r.Text != "Make the\nheader blue" || r.VideoBytes != 4096 {
+		t.Errorf("parsed %+v", r)
 	}
 }
 

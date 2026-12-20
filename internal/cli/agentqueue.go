@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jbigler/railswitch/internal/agentqueue"
+	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/lifecycle"
 	"github.com/jbigler/railswitch/internal/prs"
 	"github.com/jbigler/railswitch/internal/render"
@@ -103,12 +105,23 @@ func cmdAgentQueue(ctx context.Context, e *env, args []string) int {
 		if err != nil {
 			return e.usageErr("agent queue rm: %q is not an item id (agent queue ls)", pos[0])
 		}
-		if err := agentqueue.Update(ws, slug, func(q *agentqueue.Queue) error { return agentqueue.Remove(q, id, false) }); err != nil {
+		var gone []agentqueue.Item
+		if err := agentqueue.Update(ws, slug, func(q *agentqueue.Queue) error {
+			gone = slices.DeleteFunc(slices.Clone(q.Items), func(it agentqueue.Item) bool { return it.ID != id })
+			return agentqueue.Remove(q, id, false)
+		}); err != nil {
+			return e.fail(err)
+		}
+		if err := removeRequests(ws, slug, gone); err != nil {
 			return e.fail(err)
 		}
 		fmt.Fprintf(e.stdout, "removed #%d from %s's queue\n", id, slug)
 	case "clear":
-		if err := agentqueue.Update(ws, slug, func(q *agentqueue.Queue) error { q.Items = []agentqueue.Item{}; return nil }); err != nil {
+		var gone []agentqueue.Item
+		if err := agentqueue.Update(ws, slug, func(q *agentqueue.Queue) error { gone, q.Items = q.Items, []agentqueue.Item{}; return nil }); err != nil {
+			return e.fail(err)
+		}
+		if err := removeRequests(ws, slug, gone); err != nil {
 			return e.fail(err)
 		}
 		fmt.Fprintf(e.stdout, "cleared %s's queue\n", slug)
@@ -124,6 +137,18 @@ func cmdAgentQueue(ctx context.Context, e *env, args []string) int {
 		fmt.Fprintf(e.stdout, "delivered #%d to the agent in %s\n", it.ID, slug)
 	}
 	return 0
+}
+
+// removeRequests removes the annotated requests that items delivered
+// (D259): a request leaves the queue only by being typed or removed.
+func removeRequests(ws, slug string, items []agentqueue.Item) error {
+	var errs []error
+	for _, it := range items {
+		if it.Request != "" {
+			errs = append(errs, attachments.Remove(ws, slug, it.Request, true))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // queueText is what agent queue add queues: issue n's prompt, the words

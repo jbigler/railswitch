@@ -32,8 +32,9 @@ var completionFiles = map[string]string{
 // ("dashboard colors") nests. A command with completionArgs too (agent)
 // offers both for its first word.
 var completionSubs = map[string][]string{
-	"agent":              {"add", "default", "ls", "queue", "screen", "send", "setup", "stop", "update", "usage"},
+	"agent":              {"add", "default", "ls", "queue", "request", "screen", "send", "setup", "stop", "update", "usage"},
 	"agent queue":        {"add", "clear", "ls", "next", "rm"},
+	"agent request":      {"ls", "rm"},
 	"agent default":      {"apply", "promote"},
 	"containerfile":      {"eject", "list", "new", "show", "write"},
 	"dashboard":          {"colors", "serve"},

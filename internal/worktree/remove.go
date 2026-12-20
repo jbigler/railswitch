@@ -65,10 +65,13 @@ func (m *Manager) Remove(ctx context.Context, target string, force bool) error {
 	} else {
 		fmt.Fprintf(m.Out, "worktree %s is not registered: no containers to remove\n", w.Slug)
 	}
-	for _, d := range []string{"env", "status", "restore-pending", "create-pending", "whiteboard", "snapshots", "tests", "queue"} { // whiteboard: D151, snapshots: D157, tests: D158, queue: D159
+	for _, d := range []string{"env", "status", "restore-pending", "create-pending", "whiteboard", "snapshots", "tests", "queue", "attachments"} { // whiteboard: D151, snapshots: D157, tests: D158, queue: D159, attachments: D256
 		if err := os.RemoveAll(filepath.Join(m.WS, ".railswitch", d, w.Slug)); err != nil {
 			return err
 		}
+	}
+	if err := os.Remove(filepath.Join(m.WS, ".railswitch", "attachments", w.Slug+".lock")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 	// After its status dir is gone, so that no poll counts its last
 	// sessions again under the old name (D187).

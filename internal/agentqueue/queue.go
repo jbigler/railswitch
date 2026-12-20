@@ -31,6 +31,9 @@ type Item struct {
 	ID    int    `json:"id"`
 	Text  string `json:"text"`
 	Added int64  `json:"added"` // Unix seconds
+	// Request is the annotated request the item delivers (D259), "" for
+	// plain text: removing the item removes the request.
+	Request string `json:"request,omitempty"`
 }
 
 // Queue is a worktree's queue file.
@@ -95,6 +98,12 @@ func Update(ws, slug string, fn func(*Queue) error) error {
 
 // Add appends text and returns its item.
 func Add(ws, slug, text string, now time.Time) (Item, error) {
+	return AddRequest(ws, slug, text, "", now)
+}
+
+// AddRequest appends text, which delivers annotated request request ("":
+// none), and returns its item.
+func AddRequest(ws, slug, text, request string, now time.Time) (Item, error) {
 	if len(text) > MaxText {
 		return Item{}, fmt.Errorf("agent queue: more than %d bytes", MaxText)
 	}
@@ -103,7 +112,7 @@ func Add(ws, slug, text string, now time.Time) (Item, error) {
 		if len(q.Items) >= MaxItems {
 			return fmt.Errorf("agent queue: %s holds %d items already", slug, MaxItems)
 		}
-		it = Item{ID: max(q.Next, 1), Text: text, Added: now.Unix()}
+		it = Item{ID: max(q.Next, 1), Text: text, Added: now.Unix(), Request: request}
 		q.Next = it.ID + 1
 		q.Items = append(q.Items, it)
 		return nil

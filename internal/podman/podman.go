@@ -537,3 +537,13 @@ func (p Podman) Networks(ctx context.Context, container string) ([]string, error
 	s, err := p.inspectContainer(ctx, `{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}`, container)
 	return strings.Fields(s), err
 }
+
+// Mounts are the destinations of a container's mounts; none for a missing
+// container.
+func (p Podman) Mounts(ctx context.Context, name string) ([]string, error) {
+	s, err := p.inspectContainer(ctx, "{{range .Mounts}}{{.Destination}}\n{{end}}", name)
+	if err != nil || s == "" {
+		return nil, err
+	}
+	return strings.Split(s, "\n"), nil
+}

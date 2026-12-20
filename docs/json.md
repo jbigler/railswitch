@@ -850,6 +850,7 @@ as spaces).
 | `items[].id` | number | The item's id in this queue, never reused; `agent queue rm <id>` removes it. |
 | `items[].text` | string | What is typed, as given (UTF-8, line breaks and tabs only). |
 | `items[].added` | number | When it was queued (Unix seconds). |
+| `items[].request` | string | The annotated request the item delivers (D259), left out for plain text; removing the item removes the request and its attachments. |
 
 `agent queue next` types the first item when the default agent runs, its
 status is `idle` or `done` without a question to the user (`reply`), at
@@ -1151,6 +1152,36 @@ row.
 | `worktrees[].diff` | object or null | Its branch's committed changes against its base, counted with the local git (D237): `files`, `additions`, `deletions` (numbers, as GitHub counts a PR: `git diff --numstat base...head`, a binary file a file without lines), `base`, the branch counted against, and `stacked` (boolean, D238): counted against the commit the branch was stacked on, `base`'s tip then, because `base` was rewritten since (the branch needs a restack); the counts are then the branch's own commits. The base: for a branch in a gh stack (its catalog `.git/gh-stack`), the nearest branch under it that exists locally, else the stack's trunk; for any other branch, the project's `base_branch`. The project's base branch is `origin/<name>` when that remote branch exists, else the local one; a trunk that is another branch is the local one first (its unpushed commits are not the stack's). The base's tip counts when it is in the branch's history; otherwise the commit gh-stack recorded the branch was stacked on (the catalog's `base`, a commit name) when that is in the branch's history and after its fork point from the tip (`stacked` true: a branch under it was rewritten, or squash-merged and deleted); else, for a branch of the stack or a trunk that is another branch, `origin/<branch>` when in the branch's history (`base` names it), else `null`; for the project's base, since the merge base. `null` for the base worktree, a detached or unreadable HEAD, a branch the catalog can't place (unreadable, or in several stacks), no base commit, or a failed count. Uncommitted changes don't count. git runs through a gitshadow with `--no-ext-diff --no-textconv`, commit to commit, and only when the worktree's head or a base commit it depends on moved since the last count: the counts are kept by those commits in `~/.local/share/railswitch/diffstat/<prefix>.json` (0600, host-side). |
 | `worktrees[].pushed` | string | The commit `refs/remotes/origin/<branch>` names, read from the base's git files without running git, as a loose ref or a `packed-refs` line (D252): what a push, or a fetch that brought someone else's, last saw on `origin`. A container can write these files: it says when to read the PRs again, nothing more. `""` for a detached or unreadable HEAD, no such ref, or a reftable repository. |
 | `worktrees[].links` | array | The worktree's links, in order: `app` (`App`, `http://<worktree host>/`); `project` (`project.toml [[links]]`, in file order); `pack` (the pack's, then options' in slot order, then enabled tools', each in file order), minus labels in `hide_links`. Placeholders expanded; a URL without a scheme gets `http://`. Each `{"label", "url", "group"}`, `group` one of `app`, `project`, `stack`. |
+
+## `agent request ls`
+
+The current worktree's annotated requests (D255–D259), newest first:
+what the browser extension sent through `agent request`, each with its
+attachments in `<workspace>/.railswitch/attachments/<slug>/<id>/`
+(host 0700, read-only in the worktree's agents at `~/attachments`; `wt
+rm` removes them). The text form is a table `ID STATUS ANNOTATIONS SIZE
+TEXT` with each request's first line (control characters as spaces).
+
+```json
+{"slug": "feat-login", "requests": [{"schema": 1, "id": "20261220-153012-a3f9", "created_ms": 1797752412000, "status": "queued", "text": "Make these match", "annotations": 2, "bytes": 482113, "queue": 4}]}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `slug` | string | The worktree. |
+| `requests` | array | Newest first; never null. |
+| `requests[].schema` | number | `1`. |
+| `requests[].id` | string | `YYYYMMDD-HHMMSS-xxxx`, the time it was written and four random hex digits; `agent request rm <id>` removes it. |
+| `requests[].created_ms` | number | When it was written (Unix milliseconds). |
+| `requests[].status` | string | `queued`: waiting in the worktree's agent queue; `sent`: typed into the default agent. |
+| `requests[].text` | string | The user's text, as given (UTF-8, line breaks and tabs only). |
+| `requests[].annotations` | number | How many annotations it holds. |
+| `requests[].bytes` | number | What its attachments take, counted against the worktree's 500 MB. |
+| `requests[].queue` | number | Its queue item's id while queued; left out once sent. |
+
+`agent request --json` (the request on stdin) prints `{"id", "status"}`
+for the request it wrote: `sent` when the queue typed it at once, else
+`queued`.
 
 ## `lock --review`
 

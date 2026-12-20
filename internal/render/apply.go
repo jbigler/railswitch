@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"github.com/jbigler/railswitch/internal/attachments"
 	"io"
 	"io/fs"
 	"os"
@@ -153,7 +154,8 @@ func (m *Model) Plan() (*Plan, error) {
 		}
 		if hasAgents {
 			status = append(status, path.Join(statusDir, wt.Slug))
-			status = append(status, path.Join(NotesInboxDir, wt.Slug)) // D199
+			status = append(status, path.Join(NotesInboxDir, wt.Slug))   // D199
+			status = append(status, path.Join(attachments.Rel, wt.Slug)) // D256: mounted, so it must exist
 		}
 	}
 	if hasAgents {

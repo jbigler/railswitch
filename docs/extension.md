@@ -1,8 +1,11 @@
 # The browser extension
 
-Status: designed, not built yet (D255–D260). The rest of this page describes
-the feature as it will work. Making the code match it, then removing this
-line and the last section, is building it.
+Status: designed, partly built (D255–D260). Built: `agent request`,
+`agent request ls` and `rm`, the attachments and their mount. Not built:
+the extension, its dashboard routes and token, the Machine page section
+and the Requests tab. The rest of this page describes the feature as it
+will work; building the rest makes the code match it, then removes this
+line and the last section.
 
 The railswitch extension lets you point at a worktree's app in your own
 browser (Firefox, Zen or Chrome) and send the worktree's agent an
@@ -52,9 +55,9 @@ section:
    **Clear** drops it. Esc leaves annotate mode and keeps the
    annotations; leaving the page drops them.
 
-After **Send** the panel says **Sent** (typed into the idle agent) or
-**Queued** (it waits in the worktree's queue until the default agent is
-idle, D159), with a link to the worktree's Requests tab.
+After **Send** the panel says **Sent** (typed into the default agent at
+once) or **Queued** (it waits in the worktree's queue until the default
+agent is idle, D159), with a link to the worktree's Requests tab.
 
 An annotation holds:
 
@@ -106,10 +109,14 @@ the Remove dialog says how many requests go with it.
 
 - `railswitch agent request` (stdin: the request as JSON, below;
   `--json` prints `{"id", "status"}`): checks the request, writes its
-  attachments, then types it into the running agent when its status is
-  `idle`, else adds it to the queue. It refuses a request that fails a
-  check, a full queue (D159's 20 items), and a worktree with no agent
-  configured. It never starts an agent.
+  attachments, adds its message to the worktree's queue for the default
+  agent, then runs the queue once (`agent queue next`), so it is typed
+  at once when the queue's rules allow: the default agent runs and has
+  been idle for 5 seconds. A non-default agent that runs never gets it.
+  It refuses a request that fails a check, a full queue (D159's 20
+  items), a worktree with no agent configured, and a running default
+  agent started before it had `~/attachments` (a railswitch upgrade: stop
+  the agent and start it again). It never starts an agent.
 - `railswitch agent request ls` (`--json`, schema in `docs/json.md`):
   the worktree's requests, newest first: id, time, the first line of the
   text, number of annotations, size, status and reason.
@@ -121,9 +128,9 @@ the Remove dialog says how many requests go with it.
 The worktree is `-w <slug>` as for other commands. `request` is a
 reserved agent name.
 
-A request is `queued`, `sent` or `failed`. A queued request becomes
-`sent` when the queue types it, or `failed`, with the reason, when the
-queue can't. Removing a queued item (`agent queue rm`, `agent queue
+A request is `queued` or `sent`: it becomes `sent` when the queue types
+it, and a delivery that fails leaves it queued for the next try, as any
+queue item. Removing a queued item (`agent queue rm`, `agent queue
 clear` or the dashboard's queue) removes the request and its files too.
 There is no `done`: railswitch can't tell when the agent has acted on a
 request.
@@ -231,7 +238,10 @@ names `agent request` writes, with `X-Content-Type-Options: nosniff`).
 - The extension's Gecko id, which never changes once published.
 - How the base worktree's host maps to a worktree in `/ext/hello`.
 - That the attachments mount reads correctly as the agent's user under
-  rootless podman, as `~/notes` does.
+  rootless podman, as `~/notes` does (the folder is 0700 on the host,
+  as the notes inbox is).
+- How long the dashboard's `/ext/requests` waits: typing waits for the
+  agent's screen to settle (up to 90 s, usually 3).
 - Which docs and rules change with it: `AGENTS.md` (the `/ext/`
   exception to the cookie rule, the attachments exception to `--json`
   reads), `docs/dashboard.md`, `docs/json.md`, `docs/guide/agents.md`,

@@ -53,7 +53,7 @@ func TestAgentRequestCLI(t *testing.T) {
 	if code != 0 || json.Unmarshal([]byte(out), &doc) != nil || doc.Slug != "feat" || len(doc.Requests) != 2 || doc.Requests[0].Status != "queued" {
 		t.Fatalf("ls --json: %d %q %q", code, out, errs)
 	}
-	if code, out, _ := run("agent", "request", "ls"); code != 0 || !strings.Contains(out, "queued  1            2 KB  Fix\n") {
+	if code, out, _ := run("agent", "request", "ls"); code != 0 || !strings.Contains(out, "annotated  queued  1 marked  2 KB  Fix\n") {
 		t.Errorf("ls: %d %q", code, out)
 	}
 	if code, _, errs := run("agent", "request", "rm", "20261220-150000-0001"); code != 0 {

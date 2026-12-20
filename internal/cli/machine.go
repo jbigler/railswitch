@@ -20,6 +20,7 @@ import (
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/podman"
 	"github.com/jbigler/railswitch/internal/render"
+	"github.com/jbigler/railswitch/internal/transcribe"
 	"github.com/jbigler/railswitch/internal/workspace"
 )
 
@@ -60,6 +61,14 @@ type machineState struct {
 	Dozzle          unitState        `json:"dozzle"`
 	Dashboard       dashboardState   `json:"dashboard"`
 	TraefikNetworks []traefikNetwork `json:"traefik_networks"`
+	// Transcribe is the transcription image recordings need (D266): built
+	// the first time one is processed, or by railswitch machine transcribe.
+	Transcribe transcribeState `json:"transcribe"`
+}
+
+type transcribeState struct {
+	Image string `json:"image"`
+	Built bool   `json:"built"`
 }
 
 type unitState struct {
@@ -148,6 +157,9 @@ func reachNote(nets []string, iso map[string]bool) string {
 // and routes; the machine units and Traefik's networks; who reaches whom.
 // It reads the registry without locking or creating it.
 func cmdMachine(ctx context.Context, e *env, args []string) int {
+	if len(args) > 0 && args[0] == "transcribe" {
+		return cmdMachineTranscribe(ctx, e, args[1:])
+	}
 	fs := e.flags("machine")
 	if code, ok := parse(fs, args); !ok {
 		return code
@@ -202,6 +214,11 @@ func (e *env) machineReport(ctx context.Context) (*machineReport, error) {
 	r := &machineReport{Projects: []machineProject{}, Routes: []machineRoute{},
 		Reach: machineReach{Networks: []reachNetwork{{Network: machine.MachineNetwork, Members: withTraefik(attached, machine.MachineNetwork, "Dozzle")}}}}
 	r.Machine.TraefikNetworks = []traefikNetwork{{Network: machine.MachineNetwork, Attached: slices.Contains(attached, machine.MachineNetwork)}}
+	built, err := transcribe.Built(ctx, e.run)
+	if err != nil {
+		return nil, err
+	}
+	r.Machine.Transcribe = transcribeState{Image: transcribe.Tag(), Built: built}
 
 	ps := slices.Clone(reg.Projects)
 	slices.SortFunc(ps, func(a, b machine.ProjectEntry) int { return cmp.Compare(a.Prefix, b.Prefix) })
@@ -381,6 +398,11 @@ func (r *machineReport) print(w io.Writer) error {
 		}
 		fmt.Fprintf(tw, "Traefik on %s\t%s\n", n.Network, state)
 	}
+	transcribing := "not built: railswitch machine transcribe, or the first recording builds it"
+	if r.Machine.Transcribe.Built {
+		transcribing = "built"
+	}
+	fmt.Fprintf(tw, "transcription image\t%s\n", transcribing)
 	if err := tw.Flush(); err != nil {
 		return err
 	}
@@ -396,4 +418,27 @@ func (r *machineReport) print(w io.Writer) error {
 		fmt.Fprintln(w, l)
 	}
 	return nil
+}
+
+// railswitch machine transcribe: builds the transcription image recordings
+// need (D266) ahead of the first one, the dashboard's Prepare recordings.
+func cmdMachineTranscribe(ctx context.Context, e *env, args []string) int {
+	fs := e.flags("machine transcribe")
+	if code, ok := parse(fs, args); !ok {
+		return code
+	}
+	if fs.NArg() != 0 {
+		return e.usageErr("machine transcribe takes no arguments")
+	}
+	if ok, err := transcribe.Built(ctx, e.run); err != nil {
+		return e.fail(err)
+	} else if ok {
+		fmt.Fprintf(e.stdout, "%s is built\n", transcribe.Tag())
+		return 0
+	}
+	if err := transcribe.Ensure(ctx, e.run, e.stderr); err != nil {
+		return e.fail(err)
+	}
+	fmt.Fprintf(e.stdout, "built %s\n", transcribe.Tag())
+	return 0
 }

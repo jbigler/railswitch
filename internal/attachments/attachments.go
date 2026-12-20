@@ -1,4 +1,5 @@
-// Package attachments keeps a worktree's annotated requests (D255, D256):
+// Package attachments keeps a worktree's annotated and recorded requests
+// (D255, D256, D263–D268):
 // what the browser extension sent, checked, written as files the
 // worktree's agents read through a read-only mount, with a record of
 // each request's delivery. Everything in a request came from a web page
@@ -62,7 +63,7 @@ const (
 // capBytes is Cap, lowered by tests.
 var capBytes = Cap
 
-// Statuses of a request.
+// Statuses of a request; a recorded one adds Processing and Failed.
 const (
 	Queued = "queued"
 	Sent   = "sent"
@@ -268,10 +269,60 @@ type Record struct {
 	Annotations int    `json:"annotations"`
 	Bytes       int64  `json:"bytes"`
 	Queue       int    `json:"queue,omitempty"` // its queue item while queued
+	// Kind is KindAnnotated or KindRecorded; a record written before
+	// recordings has none and reads as annotated.
+	Kind       string `json:"kind"`
+	DurationMS int64  `json:"duration_ms,omitempty"` // a recording's length
+	Error      string `json:"error,omitempty"`       // why a recording failed
 }
 
 // Dir is worktree slug's attachments folder.
 func Dir(ws, slug string) string { return filepath.Join(ws, filepath.FromSlash(Rel), slug) }
+
+// WorkDir is worktree slug's scratch folder, beside its attachments and
+// out of the agents' view: uploads being written and recordings being
+// processed. A slug never starts with a dot, so it names no worktree; wt
+// rm removes it.
+func WorkDir(ws, slug string) string {
+	return filepath.Join(ws, filepath.FromSlash(Rel), "."+slug+".work")
+}
+
+// Scratch is a new, empty folder name in worktree slug's WorkDir.
+func Scratch(ws, slug, name string) (string, error) {
+	if err := os.MkdirAll(WorkDir(ws, slug), 0o700); err != nil {
+		return "", err
+	}
+	p := filepath.Join(WorkDir(ws, slug), name)
+	if err := os.RemoveAll(p); err != nil {
+		return "", err
+	}
+	return p, os.Mkdir(p, 0o700)
+}
+
+// staleWork is how old a scratch folder is when nothing can still be
+// using it: longer than an upload or a processing run takes.
+const staleWork = time.Hour
+
+// Sweep removes what a killed upload or processing run left in worktree
+// slug's WorkDir: folders older than staleWork.
+func Sweep(ws, slug string, now time.Time) error {
+	ents, err := os.ReadDir(WorkDir(ws, slug))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, e := range ents {
+		fi, err := e.Info()
+		if err != nil || now.Sub(fi.ModTime()) < staleWork {
+			continue
+		}
+		errs = append(errs, os.RemoveAll(filepath.Join(WorkDir(ws, slug), e.Name())))
+	}
+	return errors.Join(errs...)
+}
 
 // Message is what the agent is typed for request id: the user's text, then
 // a line naming the request's file in mount (the folder as the agent sees
@@ -307,7 +358,7 @@ func Write(ws, slug, id string, c *Checked, mount string, now time.Time) (Record
 			files[fmt.Sprintf("%d-context.jpg", i+1)] = c.jpeg[i]
 		}
 	}
-	rec := Record{Schema: 1, ID: id, Created: now.UnixMilli(), Status: Queued, Text: c.Text, Annotations: len(c.Annotations)}
+	rec := Record{Schema: 1, ID: id, Kind: KindAnnotated, Created: now.UnixMilli(), Status: Queued, Text: c.Text, Annotations: len(c.Annotations)}
 	for _, d := range files {
 		rec.Bytes += int64(len(d))
 	}
@@ -325,8 +376,8 @@ func Write(ws, slug, id string, c *Checked, mount string, now time.Time) (Record
 		return Record{}, err
 	}
 	files["request.json"] = data
-	tmp := filepath.Join(filepath.Dir(Dir(ws, slug)), ".tmp-"+slug+"-"+id)
-	if err := os.Mkdir(tmp, 0o700); err != nil {
+	tmp, err := Scratch(ws, slug, "tmp-"+id)
+	if err != nil {
 		return Record{}, err
 	}
 	for name, d := range files {
@@ -342,8 +393,8 @@ func Write(ws, slug, id string, c *Checked, mount string, now time.Time) (Record
 	return rec, nil
 }
 
-// makeRoom removes the oldest requests that aren't queued until need more
-// bytes fit under Cap; called under the lock.
+// makeRoom removes the oldest requests that aren't queued or being
+// processed until need more bytes fit under Cap; called under the lock.
 func makeRoom(ws, slug string, need int64) error {
 	recs, err := List(ws, slug)
 	if err != nil {
@@ -354,7 +405,7 @@ func makeRoom(ws, slug string, need int64) error {
 		total += r.Bytes
 	}
 	for i := len(recs) - 1; i >= 0 && total+need > capBytes; i-- { // List is newest first
-		if recs[i].Status == Queued {
+		if recs[i].Status == Queued || recs[i].Status == Processing {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(Dir(ws, slug), recs[i].ID)); err != nil {
@@ -411,6 +462,9 @@ func read(ws, slug, id string) (Record, error) {
 		return Record{}, fmt.Errorf("%s was written by a newer railswitch (schema %d)", p, r.Schema)
 	}
 	r.ID = id
+	if r.Kind == "" {
+		r.Kind = KindAnnotated
+	}
 	return r, nil
 }
 

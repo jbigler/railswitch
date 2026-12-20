@@ -1,7 +1,10 @@
 # Recorded requests
 
-Status: designed, not built yet (D263–D269). This page describes the
-feature as it will work; building it makes the code match it, then
+Status: partly built (D263–D269). Built: processing on the host
+(`agent request --recording`, `agent request process`, `agent request
+show`, `machine transcribe`). Not built yet: the dashboard's route, job
+and player, and the extension's recorder. This page describes the
+feature as it will work; building the rest makes the code match it, then
 removes this line and the last section.
 
 A **recorded request** shows a worktree's agent what you want instead
@@ -85,29 +88,47 @@ starts processing (below). It answers `{"id", "status": "processing",
 `agent request --recording` reads one JSON line, then the video, from
 stdin. It checks them as annotated requests are checked (every URL on
 the worktree's host, every string printable and within its size, at
-most 500 actions in time order within the duration) and that the video
-is WebM no longer than 5 minutes 10 seconds. It writes them to the
-request's folder (`<ws>/.railswitch/attachments/<slug>/<id>/`:
-`request.json`, `recording.webm`) with status `processing`, and puts
-nothing in the queue yet.
+most 500 actions in time order within the duration, a clicked
+element's HTML at most 2 KB) and that the video starts as WebM and is at
+most 150 MB; the browser's WebM declares no length, so processing
+checks the 5 minutes 10 seconds. It streams the video to the
+worktree's scratch folder (`<ws>/.railswitch/attachments/.<slug>.work/`,
+out of the agents' view), then moves it into the request's folder
+(`<ws>/.railswitch/attachments/<slug>/<id>/`: `request.json`,
+`recording.json` with the checked request, and `upload.webm`) with
+status `processing`, and puts nothing in the queue yet. A folder a
+killed upload or run leaves in the scratch folder is removed an hour
+later, by the next recording written or processed, or by `wt rm`.
 
 ## Processing
 
 The dashboard runs `railswitch agent request process <id>` as a job for
-the worktree. It runs one container, `podman run --rm`, from the
-machine's transcription image, `railswitch-transcribe`, with:
+the worktree. It runs two containers in turn, each `podman run --rm`
+from the machine's transcription image, `railswitch-transcribe`: one
+transcribes and finds scene changes, the next takes the frames. Each
+has:
 
 - no network (`--network=none`), `--security-opt no-new-privileges`,
   `--cap-drop=all`, 3 GB of memory and a process limit;
-- the request's folder mounted, and nothing else;
+- the video mounted read-only and an empty work folder beside the
+  attachments (out of the agents' view) mounted for what it writes, and
+  nothing else; it runs as your user (`--userns=keep-id`), so the files
+  are yours, on a read-only root;
 - 10 minutes to finish, after which it is stopped and the request
   `failed`.
 
 It turns speech into text with NVIDIA's Parakeet model through
 sherpa-onnx, on the CPU: voice activity detection splits the narration
 at pauses, and each part gets its words and start and end times. The
-model is English only. ffmpeg takes the frames (below). Then the
-command writes `request.md`, marks the request `queued` and adds it to
+model is English only. The image pins sherpa-onnx 2.0.4 and Parakeet
+TDT 0.6B v2 (int8) with Silero VAD, each model by its sha256; a 5 minute
+recording takes well under a minute and about 1.5 GB of memory. ffmpeg
+remuxes the browser's WebM, which has no duration or index, into one a
+player seeks (`recording.webm`), finds scene changes (a threshold of
+0.25), and takes the frames (below). Nothing the container writes is
+trusted: the command reads its analysis with size caps, keeps its text
+only once made printable, decodes each frame as a JPEG at most 1280 px
+wide, and checks the video is WebM; then it writes `request.md`, marks the request `queued` and adds it to
 the worktree's agent queue, which types it when the default agent is
 idle (D159), as for an annotated request.
 
@@ -122,8 +143,8 @@ built the first time a recording is processed (the request shows
 "preparing transcription (first time only)"), or ahead of time with
 **Prepare recordings** on the Machine page. Its Containerfile pins
 sherpa-onnx's release and the Parakeet model's sha256; it builds as
-other images do, downloading outside the firewall. The machine checks
-show whether it is built. It takes about 1 to 1.5 GB on disk, and
+other images do, downloading outside the firewall. `railswitch machine`
+shows whether it is built (and `railswitch machine transcribe` builds it). It takes about 1 to 1.5 GB on disk, and
 nothing runs between recordings.
 
 A request fails, with its reason shown, when the transcriber fails,
@@ -150,8 +171,8 @@ one entry per spoken part:
 
 > this button should be bigger and match the header
 
-- 00:12 clicked button "Buy" (`button.btn`, app/views/products/_buy.html.erb)
-- frames: 4.jpg (before the click), 5.jpg (after)
+- 00:12 clicked "Buy" (button.btn, app/views/products/_buy.html.erb)
+- frames: 4.jpg (before the click, 00:11); 5.jpg (after the click, 00:12)
 ```
 
 Each clicked element's HTML follows its entry in a fenced block, as in
@@ -165,7 +186,13 @@ their own.
 - one after each page change settles;
 - otherwise one at each scene change, or every 5 seconds when nothing
   happens;
-- near-identical frames dropped, at most 40 per recording.
+- near-identical frames dropped (compared at 32 × 18 in grey: a mean
+  difference of 2 levels in 255 or less), never a click's; moments
+  closer than 0.3 s share one frame; at most 40 per recording, a click's
+  frames kept first.
+
+The clicked elements' HTML in `request.md` is at most 2 KB each and
+32 KB in all.
 
 At 1280 px a frame costs a model about 1,200 tokens of context, so a
 recording whose agent reads the timeline and a handful of frames costs
@@ -194,8 +221,11 @@ video there. A failed one has **Process again**.
 - `agent request ls`: each request gains `kind` (`annotated` or
   `recorded`), `duration_ms` for a recording, and `error` for a failed
   one; `status` adds `processing` and `failed`.
-- `railswitch machine` and the machine checks: whether
-  `railswitch-transcribe` is built.
+- `railswitch agent request show <id>`: a request and, for a processed
+  recording, its timeline (the Requests tab's player reads it).
+- `railswitch machine transcribe`: builds the transcription image ahead
+  of the first recording (Prepare recordings).
+- `railswitch machine`: whether `railswitch-transcribe` is built.
 
 ## Security
 
@@ -216,13 +246,8 @@ video there. A failed one has **Process again**.
   `tabCapture` stream id reaches the recorder window.
 - Whether the badge can be kept out of the captured frames, or must hide
   for a moment around each frame the log asks for.
-- sherpa-onnx's command line or Python API for Parakeet with voice
-  activity detection and timestamps, its release to pin, and the
-  model's size and memory use on a 5 minute recording.
-- ffmpeg's scene detection threshold and the near-duplicate test for
-  frames.
 - That the dashboard can stream a 150 MB multipart upload to the
   command's stdin within the dashboard's job and timeout rules.
-- `docs/json.md` (the new `agent request ls` fields), `docs/dashboard.md`
-  (Prepare recordings, the player), the contract files, and the
-  extension's protocol going to 2.
+- `docs/dashboard.md` (Prepare recordings, the player), the contract
+  files for `agent request show`, and the extension's protocol going
+  to 2.

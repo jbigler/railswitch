@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go stdlib + `github.com/BurntSushi/toml`; OpenSSH `ssh-keygen` (≥ 8.2 for `-Y`).
 
-**Spec:** `docs/superpowers/specs/2026-10-28-railswitch-stage-7b-signers-design.md`
+**Spec:** `docs/history/specs/2026-10-28-railswitch-stage-7b-signers-design.md`
 
 ## Global Constraints
 

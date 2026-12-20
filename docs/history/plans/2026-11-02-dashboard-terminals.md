@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go 1.27 stdlib + `github.com/coder/websocket` v1.8.15; `@xterm/xterm` 5.5.0, `@xterm/addon-fit` 0.10.0, `@xterm/addon-webgl` 0.18.0.
 
-**Spec:** `docs/superpowers/specs/2026-11-02-dashboard-terminals-design.md`
+**Spec:** `docs/history/specs/2026-11-02-dashboard-terminals-design.md`
 
 ## Global Constraints
 
@@ -166,7 +166,7 @@ Constants in `terminal.go`: `ttyMax = 8`, `ttyFrameMax = 64 << 10`, `ttyChunk = 
 ### Task 6: Docs
 
 **Files:**
-- Modify: `docs/superpowers/plans/2026-10-25-railswitch-roadmap.md` (D149 row), `docs/dashboard.md`, `docs/guide/agents.md`, `AGENTS.md`
+- Modify: `docs/roadmap.md` (D149 row), `docs/dashboard.md`, `docs/guide/agents.md`, `AGENTS.md`
 
 - [ ] **Step 1:** D149 row summarising the spec's decisions (shell in the app container, WebSocket via `coder/websocket` and why, WebGL renderer for the CSP, limits, close codes, Origin rule).
 - [ ] **Step 2:** `docs/dashboard.md`: a "Terminals" section (where the buttons are, what each kind runs, what closing does per kind, browser-reserved keys and Fullscreen, the Origin rule and limits). `docs/guide/agents.md`: the agent in the browser. `AGENTS.md`: dependency line; a Stage line for `GET /p/{prefix}/{slug}/tty/{kind}`; `internal/pty` in the package map.

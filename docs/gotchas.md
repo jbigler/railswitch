@@ -62,4 +62,4 @@ Render lints (`internal/render/lint.go`) check the rendered unit files; each row
 
 ## History
 
-This list started as §7 of the project's original handoff spec. That spec was removed once the code and `docs/` covered it. Read it with `git show e49f591:handoff/HANDOFF.md`. The plans and specs under `docs/superpowers/` cite it as "HANDOFF §n".
+This list started as §7 of the project's original handoff spec. That spec was removed once the code and `docs/` covered it. Read it with `git show e49f591:handoff/HANDOFF.md`. The archived plans and specs under `docs/history/` cite it as "HANDOFF §n".

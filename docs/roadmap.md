@@ -1,7 +1,7 @@
 # railswitch: roadmap and decisions
 
 **Spec:** the original handoff spec, cited below as "HANDOFF §n". It has been removed from the tree; read it with `git show e49f591:handoff/HANDOFF.md`, and its mock-ups with `git show e49f591:handoff/design/<board>.dc.html`. Its §7 gotchas live on in `docs/gotchas.md`, and its env layers (§3.7) in `docs/packs.md`. Also `/tmp/rails-dev-podman/AGENTS.md` at commit `fd7336b` (the old tool's spec, which records its gotchas), `docs/reference/design-data.md` (the values pulled from the `handoff/design/*.dc.html` mock-ups).
-**Detailed plan for Stages 0–2:** `docs/superpowers/plans/2026-10-25-railswitch-stages-0-2.md`.
+**Detailed plan for Stages 0–2:** `docs/history/plans/2026-10-25-railswitch-stages-0-2.md`.
 Each later stage gets its own detailed plan after the stage before it is accepted. Stages 3–7 depend on design questions that HANDOFF §9 leaves open; each stage below lists the ones it must settle first.
 
 ## Decisions
@@ -290,17 +290,17 @@ Each later stage gets its own detailed plan after the stage before it is accepte
 | 0 Set up | detailed | `make check` passes on an empty module; repo initialised |
 | 1 Engine and lint | detailed | The Filial fixture renders units that behave like `.container-config/quadlet/*`. **The user reviews `docs/stage1-equivalence.md`** |
 | 2 Lifecycle CLI | detailed | A fresh Rails project runs end to end on one machine: `railswitch project new` → `up` → app at `http://master.<prefix>.localhost` → `wt add` → `down` → `wt rm` |
-| 3 Machine layer | detailed (`2026-10-26-railswitch-stage-3.md`) | Two projects run at once without collisions |
-| 4 Run the Filial stack | detailed (`2026-10-26-railswitch-stage-4.md`) | The Filial repo runs end to end from a fresh `new`, using only generic features and its own settings. **v1 acceptance** |
-| 5 Local packs | detailed (`2026-10-27-railswitch-stage-5.md`) | A Phoenix app runs end to end from a pack the user wrote (`local:phoenix@1`), with no framework knowledge added to core |
-| 6a Dashboard | detailed (`2026-10-27-railswitch-stage-6a.md`) | The dashboard shows status, PRs and agents for every worktree, runs up/stop/restart, worktree add/remove and tasks through the CLI, and starts with the first `up` (docs/stage6a-acceptance.md) |
-| 6b Project settings | detailed (`2026-10-28-railswitch-stage-6b.md`) | Stack slots, options, extra services, env, links and secrets (values on stdin) editable from the browser, through the CLI, with each change's data impact shown first; the rest in a raw `project.toml` editor (docs/stage6b-acceptance.md) |
-| 6c New project | detailed (`2026-10-28-railswitch-stage-6c.md`) | Repo, detection, options, review, create from the browser (docs/stage6c-acceptance.md) |
-| 6d Packs and Containerfiles | detailed (`2026-10-28-railswitch-stage-6d.md`) | Containerfiles and local packages edited from the browser with the read-it acknowledgement; new packs and options from a copy or a skeleton (docs/stage6d-acceptance.md) |
-| 7a Update review | detailed (`2026-10-28-railswitch-stage-7a.md`) | A package change (a railswitch upgrade, a local edit outside the dashboard) is shown as per-file diffs with flagged items and accepted only after review; the project runs what it last accepted meanwhile (docs/stage7a-acceptance.md) |
-| 7b Signers | detailed (`2026-10-28-railswitch-stage-7b.md`) | Signer trust, rotation and revocation |
-| 7c Library repositories | detailed (`2026-10-29-railswitch-stage-7c.md`) | Library repos; install and update through 7a's review; Install review |
-| 7d Templates | detailed (`2026-10-29-railswitch-stage-7d.md`) | Export a project as `<name>.stack/`; start a project from one |
+| 3 Machine layer | detailed (`docs/history/plans/2026-10-26-railswitch-stage-3.md`) | Two projects run at once without collisions |
+| 4 Run the Filial stack | detailed (`docs/history/plans/2026-10-26-railswitch-stage-4.md`) | The Filial repo runs end to end from a fresh `new`, using only generic features and its own settings. **v1 acceptance** |
+| 5 Local packs | detailed (`docs/history/plans/2026-10-27-railswitch-stage-5.md`) | A Phoenix app runs end to end from a pack the user wrote (`local:phoenix@1`), with no framework knowledge added to core |
+| 6a Dashboard | detailed (`docs/history/plans/2026-10-27-railswitch-stage-6a.md`) | The dashboard shows status, PRs and agents for every worktree, runs up/stop/restart, worktree add/remove and tasks through the CLI, and starts with the first `up` (docs/stage6a-acceptance.md) |
+| 6b Project settings | detailed (`docs/history/plans/2026-10-28-railswitch-stage-6b.md`) | Stack slots, options, extra services, env, links and secrets (values on stdin) editable from the browser, through the CLI, with each change's data impact shown first; the rest in a raw `project.toml` editor (docs/stage6b-acceptance.md) |
+| 6c New project | detailed (`docs/history/plans/2026-10-28-railswitch-stage-6c.md`) | Repo, detection, options, review, create from the browser (docs/stage6c-acceptance.md) |
+| 6d Packs and Containerfiles | detailed (`docs/history/plans/2026-10-28-railswitch-stage-6d.md`) | Containerfiles and local packages edited from the browser with the read-it acknowledgement; new packs and options from a copy or a skeleton (docs/stage6d-acceptance.md) |
+| 7a Update review | detailed (`docs/history/plans/2026-10-28-railswitch-stage-7a.md`) | A package change (a railswitch upgrade, a local edit outside the dashboard) is shown as per-file diffs with flagged items and accepted only after review; the project runs what it last accepted meanwhile (docs/stage7a-acceptance.md) |
+| 7b Signers | detailed (`docs/history/plans/2026-10-28-railswitch-stage-7b.md`) | Signer trust, rotation and revocation |
+| 7c Library repositories | detailed (`docs/history/plans/2026-10-29-railswitch-stage-7c.md`) | Library repos; install and update through 7a's review; Install review |
+| 7d Templates | detailed (`docs/history/plans/2026-10-29-railswitch-stage-7d.md`) | Export a project as `<name>.stack/`; start a project from one |
 | 8a Sharing templates | bounded, no plan file (D112, D113) | Templates without the editor or agents; `template import` of a folder |
 | 8b Sharing packages | bounded, no plan file (D114) | `pack export`, `pack import` of a folder |
 | 8c Pack picker | bounded, no plan file (D115) | Settings switches the pack |
@@ -308,7 +308,7 @@ Each later stage gets its own detailed plan after the stage before it is accepte
 
 ### Stage 3 — Machine layer
 
-- Settled 2026-10-26: D46 (share), D47 (Dozzle), D48 (live attach), D49 (S3 through Traefik), D50 (isolation), D51 (ports), D52 (project rm), D53 (completion). Router names stay `<prefix>-<slug>-<route>`. The plan is `2026-10-26-railswitch-stage-3.md`.
+- Settled 2026-10-26: D46 (share), D47 (Dozzle), D48 (live attach), D49 (S3 through Traefik), D50 (isolation), D51 (ports), D52 (project rm), D53 (completion). Router names stay `<prefix>-<slug>-<route>`. The plan is `docs/history/plans/2026-10-26-railswitch-stage-3.md`.
 - Build:
   - live `podman network connect --ip 10.214.<n>.2 railswitch-traefik <prefix>_proxy` when a project is registered;
   - `railswitch-dozzle` at `logs.localhost`;
@@ -346,7 +346,7 @@ Filial is an ordinary project. It is created with `railswitch project new` from 
 
 ### Stage 5 — User-supplied local packs, proven with Phoenix (D43)
 
-- Settled 2026-10-27 (design `docs/superpowers/specs/2026-10-27-railswitch-stage-5-design.md`): D65–D71.
+- Settled 2026-10-27 (design `docs/history/specs/2026-10-27-railswitch-stage-5-design.md`): D65–D71.
   - Bind address: no contract field; a pack sets the env its framework reads, or its `README.md` names the app-side change (Phoenix: `mix phx.new --inside-docker-env`).
   - HMR/websocket: Phoenix's live reload rides the app route; other dev servers use a project route (D67).
   - JavaScript package managers: D69.
@@ -362,9 +362,9 @@ Filial is an ordinary project. It is created with `railswitch project new` from 
 
   Any core change Phoenix needs is a leak: move that knowledge into the pack format instead.
 
-### Stage 6 — UI, split into 6a–6d (6a Dashboard: `2026-10-27-railswitch-stage-6a.md`)
+### Stage 6 — UI, split into 6a–6d (6a Dashboard: `docs/history/plans/2026-10-27-railswitch-stage-6a.md`)
 
-Split by D72. 6a, the dashboard, is designed in `docs/superpowers/specs/2026-10-27-railswitch-stage-6a-dashboard-design.md` (D72–D80) and planned in `2026-10-27-railswitch-stage-6a.md`; the screens below are the input for 6b–6d. Install review (screen 6) moves to Stage 7.
+Split by D72. 6a, the dashboard, is designed in `docs/history/specs/2026-10-27-railswitch-stage-6a-dashboard-design.md` (D72–D80) and planned in `docs/history/plans/2026-10-27-railswitch-stage-6a.md`; the screens below are the input for 6b–6d. Install review (screen 6) moves to Stage 7.
 
 - Port from `.dashboard/`:
   - `guard.rb` (Host/Origin/token checks, no framing);

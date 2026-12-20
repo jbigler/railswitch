@@ -14,7 +14,7 @@
 
 **Spec:**
 - `handoff/HANDOFF.md`;
-- the decisions D1–D43 in `docs/superpowers/plans/2026-10-25-railswitch-roadmap.md` (binding: cite them by number);
+- the decisions D1–D43 in `docs/roadmap.md` (binding: cite them by number);
 - the mock-up values in `docs/reference/design-data.md`;
 - the old tool: `https://github.com/jbigler/rails-dev-podman` at commit `fd7336b` (`AGENTS.md` and `.container-config/`).
 

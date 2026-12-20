@@ -42,6 +42,7 @@ var completionSubs = map[string][]string{
 	"db":                 {"dump", "restore", "snapshot"},
 	"db dump":            {"ls", "rm"},
 	"db snapshot":        {"ls", "restore", "rm"},
+	"extension":          {"path"},
 	"fw":                 {"allow", "show"},
 	"hooks":              {"backup", "check", "restore"},
 	"issue":              {"ls"},

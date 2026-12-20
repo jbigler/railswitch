@@ -179,6 +179,29 @@ worktree's agents use far more today than on a usual day. The history is
 recorded while the dashboard runs (or whenever you run `overview` or
 `agent usage`). Cost shows only when the package reports one.
 
+## Pointing at the page: annotated requests
+
+To show the agent what you mean instead of describing it, use the
+railswitch browser extension in your own Firefox, Zen or Chrome:
+
+1. Install it. Until releases carry it, run `railswitch extension path`
+   and load the folder it prints: Chrome's **Load unpacked** at
+   `chrome://extensions` (Developer mode on), or Firefox/Zen's
+   `about:debugging`, **This Firefox**, **Load Temporary Add-on**, its
+   `manifest.json`.
+2. On the dashboard's Machine page, **Browser extension**, click **Show
+   token**, copy it, and paste it into the extension's settings.
+3. Open a worktree's app, click the extension's button (Alt+Shift+A),
+   click elements or drag over areas, write what should change, and
+   **Send**.
+
+The default agent gets your text and a line pointing at
+`~/attachments/<id>/request.md`, which holds each annotation's
+screenshots, HTML and styles. A busy agent gets it when it is idle (the
+worktree's queue). The worktree's **Requests** tab lists what you sent.
+An agent started before railswitch had this needs a restart to see
+`~/attachments`. `docs/extension.md` has the details.
+
 ## Its sandbox
 
 - **Firewall.** An agent's firewall is always enforce: it reaches only its

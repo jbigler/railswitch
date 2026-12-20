@@ -95,8 +95,9 @@ type testRun struct {
 
 // queueItem is a queued prompt (agentqueue.Item).
 type queueItem struct {
-	ID   int    `json:"id"`
-	Text string `json:"text"`
+	ID      int    `json:"id"`
+	Text    string `json:"text"`
+	Request string `json:"request"` // the annotated request it delivers (D259); "" none
 }
 
 type service struct {

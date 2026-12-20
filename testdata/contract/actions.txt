@@ -7,6 +7,7 @@
 ["-C","/ws/ftest","-w","b","agent","queue","clear"]
 ["-C","/ws/ftest","-w","b","agent","queue","next"]
 ["-C","/ws/ftest","-w","b","agent","queue","rm","3"]
+["-C","/ws/ftest","-w","b","agent","request","rm","20261220-150000-abcd"]
 ["-C","/ws/ftest","-w","b","agent","setup","--again","claude"]
 ["-C","/ws/ftest","-w","b","agent","stop","claude"]
 ["-C","/ws/ftest","-w","b","agent","update","claude"]

@@ -1,0 +1,276 @@
+package web
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jbigler/railswitch/internal/attachments"
+	"github.com/jbigler/railswitch/internal/tomlfile"
+)
+
+// The browser extension's routes (D257, D258, docs/extension.md): under
+// /ext/ only, with their own token and an extension Origin; the
+// dashboard's cookie is never accepted there, and the extension token
+// nowhere else.
+const (
+	// extProtocol is the /ext/ routes' protocol; minExtProtocol the
+	// oldest extension protocol they serve.
+	extProtocol    = 1
+	minExtProtocol = 1
+	// extRequestTimeout bounds agent request: typing waits for the
+	// agent's screen to settle (up to 90 s).
+	extRequestTimeout = 2 * time.Minute
+)
+
+// extTokenFile is the extension token's file.
+func (s *Server) extTokenFile() string {
+	return filepath.Join(s.c.Data, "dashboard", "extension-token")
+}
+
+// extToken is the extension token; with create, one is made when there is
+// none. "" without create when there is none.
+func (s *Server) extToken(create bool) (string, error) {
+	data, err := os.ReadFile(s.extTokenFile())
+	if errors.Is(err, fs.ErrNotExist) {
+		if !create {
+			return "", nil
+		}
+		return s.newExtToken()
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(data)), nil
+}
+
+// newExtToken replaces the extension token with a new one (0600, its
+// folder 0700): the old one stops working at once.
+func (s *Server) newExtToken() (string, error) {
+	dir := filepath.Dir(s.extTokenFile())
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	b := make([]byte, 32)
+	rand.Read(b)
+	tok := hex.EncodeToString(b)
+	if err := tomlfile.WriteAtomic(s.extTokenFile(), []byte(tok+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	return tok, nil
+}
+
+// extOrigin reports whether o is a browser extension's origin.
+func extOrigin(o string) bool {
+	for _, p := range []string{"moz-extension://", "chrome-extension://"} {
+		if rest, ok := strings.CutPrefix(o, p); ok {
+			return rest != "" && !strings.ContainsAny(rest, "/?#@ \t\r\n")
+		}
+	}
+	return false
+}
+
+// ext serves /ext/: called by guard before the cookie check.
+func (s *Server) ext(w http.ResponseWriter, r *http.Request) {
+	// A web page's request always names its origin, which is refused
+	// here; an extension's names its own, or none (Firefox sends none on
+	// a GET with host access). The token is what admits it.
+	origin := r.Header.Get("Origin")
+	if origin != "" && !extOrigin(origin) {
+		extError(w, http.StatusForbidden, "origin", "forbidden origin: the /ext/ routes are for the railswitch browser extension")
+		return
+	}
+	h := w.Header()
+	h.Set("Vary", "Origin")
+	if origin != "" {
+		h.Set("Access-Control-Allow-Origin", origin)
+		h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Railswitch-Extension-Protocol")
+		h.Set("Access-Control-Allow-Methods", "GET, POST")
+		h.Set("Access-Control-Max-Age", "600")
+	}
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	tok, err := s.extToken(false)
+	if err != nil {
+		extError(w, http.StatusInternalServerError, "token", err.Error())
+		return
+	}
+	got, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if tok == "" || subtle.ConstantTimeCompare([]byte(got), []byte(tok)) != 1 {
+		extError(w, http.StatusUnauthorized, "token", "The extension's token is not the dashboard's: copy it from the Machine page (Browser extension).")
+		return
+	}
+	if p, err := strconv.Atoi(r.Header.Get("X-Railswitch-Extension-Protocol")); err != nil || p < minExtProtocol {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(map[string]any{"error": "extension_too_old", "message": "Update the railswitch extension: see the dashboard's Machine page.", "protocol": extProtocol, "min_extension_protocol": minExtProtocol})
+		return
+	}
+	switch {
+	case r.Method == http.MethodGet && r.URL.Path == "/ext/hello":
+		s.extHello(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/ext/requests":
+		s.extRequest(w, r)
+	default:
+		extError(w, http.StatusNotFound, "route", "no such extension route")
+	}
+}
+
+func extError(w http.ResponseWriter, code int, kind, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": kind, "message": msg})
+}
+
+// extWorktree is a worktree as the extension sees it.
+type extWorktree struct {
+	Project string    `json:"project"`
+	Prefix  string    `json:"prefix"`
+	Slug    string    `json:"slug"`
+	URL     string    `json:"url"` // its page on the dashboard
+	Agent   *extAgent `json:"agent"`
+}
+
+type extAgent struct {
+	Name  string `json:"name"`
+	State string `json:"state"` // idle, working, …, or "stopped"
+}
+
+// worktreeAt finds the worktree whose app is served at host
+// (<slug>.<prefix>.localhost): the project, its workspace and the
+// worktree; ok false for any other host.
+func (s *Server) worktreeAt(ctx context.Context, host string) (projectRow, worktree, bool, error) {
+	host = strings.ToLower(host)
+	rest, ok := strings.CutSuffix(host, ".localhost")
+	if !ok || rest == "" {
+		return projectRow{}, worktree{}, false, nil
+	}
+	// The project's prefix is the last label (<slug>.<prefix>.localhost),
+	// or the whole name for an app served at <prefix>.localhost. The
+	// worktree is the one whose app link has this host.
+	prefix := rest
+	if i := strings.LastIndexByte(rest, '.'); i >= 0 {
+		prefix = rest[i+1:]
+	}
+	p, ok, err := s.project(ctx, prefix)
+	if err != nil || !ok {
+		return projectRow{}, worktree{}, false, err
+	}
+	ov, err := s.overviewOf(ctx, p.Prefix, p.Workspace)
+	if err != nil {
+		return projectRow{}, worktree{}, false, err
+	}
+	for _, wt := range ov.Worktrees {
+		for _, l := range wt.Links {
+			if u, err := url.Parse(l.URL); err == nil && l.Group == "app" && strings.EqualFold(u.Hostname(), host) {
+				return p, wt, true, nil
+			}
+		}
+	}
+	return projectRow{}, worktree{}, false, nil
+}
+
+// extHello: the protocol, and the worktree whose app is at ?host=.
+func (s *Server) extHello(w http.ResponseWriter, r *http.Request) {
+	doc := struct {
+		Protocol    int          `json:"protocol"`
+		MinProtocol int          `json:"min_extension_protocol"`
+		Worktree    *extWorktree `json:"worktree"`
+	}{Protocol: extProtocol, MinProtocol: minExtProtocol}
+	p, wt, ok, err := s.worktreeAt(r.Context(), r.URL.Query().Get("host"))
+	if err != nil {
+		extError(w, http.StatusBadGateway, "overview", err.Error())
+		return
+	}
+	if ok {
+		e := &extWorktree{Project: p.Prefix, Prefix: p.Prefix, Slug: wt.Slug, URL: "http://" + r.Host + worktreePath(p, wt.Slug)}
+		if wt.Agent != nil {
+			st := wt.Agent.State
+			if !wt.Agent.Running {
+				st = "stopped"
+			}
+			e.Agent = &extAgent{Name: wt.Agent.Name, State: st}
+		}
+		doc.Worktree = e
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(doc)
+}
+
+// extRequest runs agent request with the body on stdin for the worktree
+// whose app is at ?host=, and answers its {"id", "status"}.
+func (s *Server) extRequest(w http.ResponseWriter, r *http.Request) {
+	p, wt, ok, err := s.worktreeAt(r.Context(), r.URL.Query().Get("host"))
+	if err != nil {
+		extError(w, http.StatusBadGateway, "overview", err.Error())
+		return
+	}
+	if !ok {
+		extError(w, http.StatusNotFound, "worktree", "This page is not a railswitch worktree's app.")
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, attachments.MaxStdin+1))
+	if err != nil {
+		extError(w, http.StatusBadRequest, "body", err.Error())
+		return
+	}
+	if len(body) > attachments.MaxStdin {
+		extError(w, http.StatusRequestEntityTooLarge, "body", "the request is over 32 MiB")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), extRequestTimeout)
+	defer cancel()
+	out, err := s.c.CLI.RunInput(ctx, body, "--json", "-C", p.Workspace, "-w", wt.Slug, "agent", "request")
+	if err != nil {
+		extError(w, http.StatusBadRequest, "request", strings.TrimSpace(err.Error()))
+		return
+	}
+	var res struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(out, &res); err != nil || !attachments.ValidID(res.ID) {
+		extError(w, http.StatusBadGateway, "request", "agent request printed no request")
+		return
+	}
+	wake(s.wakeOV) // the queue changed
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": res.ID, "status": res.Status, "requests": "http://" + r.Host + worktreePath(p, wt.Slug) + "#requests"})
+}
+
+// machineExtToken shows the extension token (made when there is none):
+// the Machine page's Show, never in the page itself.
+func (s *Server) machineExtToken(w http.ResponseWriter, r *http.Request) {
+	tok, err := s.extToken(true)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = io.WriteString(w, tok)
+}
+
+// machineExtTokenNew replaces the extension token and shows the new one.
+func (s *Server) machineExtTokenNew(w http.ResponseWriter, r *http.Request) {
+	tok, err := s.newExtToken()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = io.WriteString(w, tok)
+}

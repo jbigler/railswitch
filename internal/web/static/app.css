@@ -671,6 +671,14 @@ body[data-tab=whiteboard] #board{display:block}
 /* The Database tab (#222): the same, its two cards side by side when there is room. */
 #dbpanel{display:none;margin:16px 20px}
 body[data-tab=database] #dbpanel{display:block}
+/* The Requests tab (D260): the same. */
+#reqpanel{display:none;margin:16px 20px}
+body[data-tab=requests] #reqpanel{display:block}
+.req-table summary{cursor:pointer;overflow-wrap:anywhere}
+.req-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:inherit}
+.req-shots{display:flex;flex-wrap:wrap;gap:8px}
+.req-shots img{max-width:16rem;max-height:10rem;border:1px solid var(--border);border-radius:6px;background:var(--bg2)}
+.ext-token{display:block;margin:8px 0;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg2);overflow-wrap:anywhere}
 .db-panel td form{display:inline}
 .db-panel{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(26rem,100%),1fr));align-items:start}
 .board-pic{display:block;max-width:100%;max-height:calc(100vh - 16rem);border:1px solid var(--border);border-radius:6px}

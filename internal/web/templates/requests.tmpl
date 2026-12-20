@@ -1,0 +1,21 @@
+{{/* The Requests tab (D260): a worktree's annotated requests, loaded each
+time the tab shows, outside the detail the event stream redraws. Delete
+selected is a job; it asks first. */}}
+{{define "requests-panel"}}<div class="req-panel" data-slug="{{.Slug}}">
+<section class="dcard"><h2 class="lbl">Requests{{if .Rows}} · {{len .Rows}}{{if .Queued}}, {{.Queued}} queued{{end}} · {{.Size}}{{end}}</h2>
+<p class="muted">What you sent this worktree's agent from the railswitch browser extension: your text and the parts of the page you annotated. A queued request waits until the default agent is idle; deleting one removes its files, and from the queue if it waits there. Each worktree keeps at most 500 MB of them, the oldest sent ones going first.</p>
+{{if .Error}}<p class="red">{{.Error}}</p>
+{{else if .Rows}}<form method="post" action="{{.RmURL}}" data-post data-confirm="Delete the selected requests? Their screenshots and files are deleted, and a queued one is not typed.">
+<table class="set-table req-table">
+<thead><tr><th></th><th>Sent</th><th>Status</th><th>Request</th><th>Annotations</th><th>Size</th></tr></thead>
+<tbody>
+{{range .Rows}}<tr><td><input type="checkbox" name="id" value="{{.ID}}" aria-label="Select request {{.ID}}"></td><td class="mono">{{.When}}</td><td><span class="pill {{if eq .Status "queued"}}yellow{{else}}green{{end}}">{{.Status}}</span></td>
+<td><details><summary>{{.Line}}</summary><pre class="req-text">{{.Text}}</pre><p class="muted mono">~/attachments/{{.ID}}/request.md</p><div class="req-shots">{{range .Shots}}<a href="{{.}}" target="_blank" rel="noopener"><img src="{{.}}" alt="annotation screenshot" loading="lazy"></a>{{end}}</div></details></td>
+<td class="mono">{{.Annotations}}</td><td class="mono">{{.Size}}</td></tr>
+{{end}}</tbody>
+</table>
+<div class="btns"><button class="ln danger">Delete selected</button></div>
+</form>
+{{else}}<p class="muted">No requests yet. Install the browser extension (the Machine page's Browser extension section), open this worktree's app and click the extension's button to annotate the page.</p>
+{{end}}</section>
+</div>{{end}}

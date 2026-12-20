@@ -1183,6 +1183,13 @@ TEXT` with each request's first line (control characters as spaces).
 for the request it wrote: `sent` when the queue typed it at once, else
 `queued`.
 
+## `extension path`
+
+`railswitch --json extension path` writes the browser extension embedded
+in this railswitch to `<data>/extension/` (D255, `docs/extension.md`)
+and prints `{"path": "/home/me/.local/share/railswitch/extension"}`;
+without `--json`, the folder alone.
+
 ## `lock --review`
 
 The review of what `lock --accept` would write against the current

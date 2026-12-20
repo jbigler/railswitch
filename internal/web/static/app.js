@@ -219,6 +219,7 @@ function showTab(tab) {
 const tabPanels = {
   whiteboard: ["#board", "/whiteboard-panel", "The whiteboard"],
   database: ["#dbpanel", "/database-panel", "The database tab"],
+  requests: ["#reqpanel", "/requests-panel", "The requests tab"],
 };
 let panelShown = ""; // "<tab> <worktree>" of the panel shown; "": none
 let wtState = ""; // "<worktree> stopped|running" of the detail last shown
@@ -362,6 +363,26 @@ document.addEventListener("click", (e) => {
     Notification.requestPermission().then(() => afterSwap("header"));
     return;
   }
+  // The Machine page's extension token (D257): read only when asked.
+  const tokBtn = t.closest("[data-ext-token], [data-ext-token-new]");
+  if (tokBtn) {
+    const renew = tokBtn.hasAttribute("data-ext-token-new");
+    if (renew && !confirm("Make a new extension token? The old one stops working at once: paste the new one into the extension's settings.")) return;
+    fetch(renew ? tokBtn.dataset.extTokenNew : tokBtn.dataset.extToken, { method: renew ? "POST" : "GET", credentials: "same-origin" }).then(async (r) => {
+      const text = (await r.text()).trim();
+      if (!r.ok) return toast("The token did not load: " + (text || r.statusText), true);
+      const box = $("#ext-token");
+      box.textContent = text;
+      box.hidden = false;
+      $("[data-ext-copy]").hidden = false;
+      if (renew) toast("New token made: paste it into the extension's settings", false);
+    });
+    return;
+  }
+  if (t.closest("[data-ext-copy]")) {
+    navigator.clipboard.writeText($("#ext-token").textContent).then(() => toast("Token copied", false), () => toast("Copy did not work: select the token and copy it", true));
+    return;
+  }
   // The Whiteboard tab's Clear (D218): refused when the board was saved
   // since the tab read it.
   const clear = t.closest("[data-board-clear]");
@@ -460,8 +481,8 @@ async function post(f, data, url = f.action) {
   });
   if (r.ok) {
     const j = await r.json().catch(() => ({}));
-    // A job the Database tab started rereads it when it ends (#222).
-    if (j.id) followJob(j, f.hasAttribute("data-show-job"), f.closest("#dbpanel") ? loadPanel : null);
+    // A job the Database or Requests tab started rereads it when it ends (#222).
+    if (j.id) followJob(j, f.hasAttribute("data-show-job"), f.closest("#dbpanel, #reqpanel") ? loadPanel : null);
     else toast(j.label ? "Started: " + j.label : "Done", false);
     if (f.hasAttribute("data-close")) {
       const d = f.closest("dialog");

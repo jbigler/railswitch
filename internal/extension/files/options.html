@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>railswitch extension settings</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<h1>railswitch</h1>
+<p>Annotate a railswitch worktree's app and send its agent what you want changed. Copy the token from the dashboard's Machine page, <b>Browser extension</b> section.</p>
+<form id="f">
+<label>Dashboard <input id="dashboard" type="url" required placeholder="http://railswitch.localhost:7700"></label>
+<label>Token <input id="token" type="password" required autocomplete="off" spellcheck="false"></label>
+<p><button>Save and test</button></p>
+</form>
+<p id="status" role="status"></p>
+<script src="options.js"></script>
+</body>
+</html>

@@ -1,11 +1,13 @@
 # The browser extension
 
-Status: designed, partly built (D255–D260). Built: `agent request`,
-`agent request ls` and `rm`, the attachments and their mount. Not built:
-the extension, its dashboard routes and token, the Machine page section
-and the Requests tab. The rest of this page describes the feature as it
-will work; building the rest makes the code match it, then removes this
-line and the last section.
+Status: built, not yet released (D255–D260). Built: `agent request`,
+`agent request ls` and `rm`, the attachments and their mount, the
+dashboard's `/ext/` routes and token, the Machine page section, the
+Requests tab, the extension itself and `railswitch extension path`. Not
+built: release signing and `update_url` (so Firefox and Zen don't update
+it yet), and the release downloads the Machine page links. The Gecko id
+`railswitch@extension.railswitch` is provisional until the first signed
+release, which fixes it. The last section lists what is still to check.
 
 The railswitch extension lets you point at a worktree's app in your own
 browser (Firefox, Zen or Chrome) and send the worktree's agent an
@@ -27,12 +29,14 @@ section:
 
 - **Install** links the signed extension of the latest release
   (`railswitch.xpi`) for Firefox and Zen, which then update it
-  themselves. For Chrome, it links `railswitch-chrome.zip`: unzip it and
-  load the folder at `chrome://extensions` with Developer mode on, or
-  run `railswitch extension path`, which writes the extension embedded
-  in this railswitch to `~/.local/share/railswitch/extension/` and
-  prints that folder. A build from source has no release, so the section
-  shows only that command.
+  themselves, and `railswitch-chrome.zip` for Chrome (unzip it and load
+  the folder at `chrome://extensions` with Developer mode on). Until
+  releases carry them, and with a build from source, run
+  `railswitch extension path`: it writes the extension embedded in this
+  railswitch to `~/.local/share/railswitch/extension/` and prints that
+  folder. Chrome loads it with **Load unpacked**; Firefox and Zen with
+  `about:debugging`, **This Firefox**, **Load Temporary Add-on**, its
+  `manifest.json` (until the browser restarts).
 - **Token**: hidden until you click **Show**, with **Copy** and **New
   token**. Paste it once into the extension's settings, with the
   dashboard's address if it isn't `http://railswitch.localhost:7700`.
@@ -167,19 +171,26 @@ size; a screenshot must decode as the PNG or JPEG it claims, at most
 ## The dashboard routes
 
 The extension talks to the dashboard on two routes under `/ext/`, and
-only there. Each needs `Authorization: Bearer <extension token>` and an
-`Origin` of `moz-extension://…` or `chrome-extension://…`; the
-dashboard's cookie is not accepted on them, and the extension token is
-not accepted anywhere else.
+only there. Each needs `Authorization: Bearer <extension token>`. An
+`Origin`, when the browser sends one, must be `moz-extension://…` or
+`chrome-extension://…` (Firefox sends none on a GET it has host access
+for; a web page always sends its own, and is refused); the dashboard's
+cookie is not accepted on them, and the extension token is not accepted
+anywhere else. Every refusal is JSON `{"error", "message"}`, and the
+extension shows the message.
 
 - `GET /ext/hello?host=<page host>`: `{"protocol", "min_extension_protocol",
   "worktree"}`, where `worktree` is `{"project", "prefix", "slug",
-  "agent": {"name", "state"}}` for the worktree whose app is served at
-  that host, else `null`.
+  "url", "agent": {"name", "state"}}` for the worktree whose app link
+  has that host, else `null`. The project is the host's last label
+  before `.localhost`, or the whole name (`<prefix>.localhost`).
 - `POST /ext/requests?host=<page host>`: the request JSON. The dashboard
-  finds the worktree again, runs `railswitch -C <ws> -w <slug> agent
-  request --json` as a job with the body on stdin, waits for it (30 s),
-  and answers its output, or 400 with the job's error.
+  finds the worktree again (404 for another page), runs `railswitch
+  --json -C <ws> -w <slug> agent request` with the body on stdin, waits
+  for it (2 minutes: typing waits for the agent's screen to settle), and
+  answers `{"id", "status", "requests"}` (the Requests tab's URL), or
+  400 with its error. Before sending, the extension refuses a request
+  whose JSON is over 32 MiB.
 
 The extension sends `X-Railswitch-Extension-Protocol: <n>`. Each side
 refuses only below the other's minimum: an extension older than
@@ -190,15 +201,17 @@ an older extension can still use leaves the protocol alone.
 
 ## The Requests tab
 
-A worktree whose project has agents has a **Requests** card, on its own
-tab and on Overview, its tab titled with the queued count ("Requests ·
-2 queued"). It lists `agent request ls`, newest first: time, status,
+A worktree whose project has agents has a **Requests** tab, titled
+with the queued count ("Requests · 2 queued"). Requests appear only
+there, not on Overview: an open agent hides Overview's other cards
+(D260). The tab lists `agent request ls`, newest first: time, status,
 the first line of the text, annotations and size, each row with a
 checkbox. **Delete selected** asks first, then runs `agent request rm`
 with the ids as a job. Opening a row shows the whole text and the
 screenshots, which the dashboard serves by exact name from the
-request's folder (`/p/<prefix>/<slug>/attachments/<id>/<file>`, only
-names `agent request` writes, with `X-Content-Type-Options: nosniff`).
+request's folder (`/p/<prefix>/<slug>/request-file?id=<id>&file=<n>.png`
+or `<n>-context.jpg`, only names `agent request` writes, with
+`X-Content-Type-Options: nosniff`).
 
 ## Security
 
@@ -223,27 +236,23 @@ names `agent request` writes, with `X-Content-Type-Options: nosniff`).
 
 ## To check while building
 
-- Whether one Manifest V3 manifest serves Firefox and Chrome
-  (`background.scripts` against `service_worker`), or the release
-  writes one per browser.
-- Whether `activeTab` covers `tabs.captureVisibleTab` and script
-  injection in Firefox and Zen, so no `*.localhost` host permission is
-  needed.
-- Whether the background script's `fetch` to the dashboard needs CORS
-  answers (a preflight on `/ext/`) or is exempt with host permission.
+The code is written; these need a browser, a signed release or a
+running agent to confirm:
+
+- That one Manifest V3 manifest loads in Firefox, Zen and Chrome
+  (`background.scripts` beside `service_worker`; Chrome warns about the
+  first and uses the second).
+- That `activeTab` covers `tabs.captureVisibleTab` and script injection
+  in Firefox and Zen, so no `*.localhost` host permission is needed.
+- That the content script decodes the screenshot (a `data:` URL) on an
+  app whose CSP sets `img-src 'self'`. If Firefox blocks it, crop and
+  encode in the background script with `createImageBitmap` and
+  `OffscreenCanvas`.
 - Signing in CI: `web-ext sign --channel unlisted` (Node, in the
   workflow only) or Mozilla's API directly; the AMO keys as repository
   secrets; signing only when the extension's version changed, since a
-  version is signed once.
-- The extension's Gecko id, which never changes once published.
-- How the base worktree's host maps to a worktree in `/ext/hello`.
+  version is signed once; `update_url` and its `updates.json`; the
+  Gecko id, which never changes once published.
 - That the attachments mount reads correctly as the agent's user under
   rootless podman, as `~/notes` does (the folder is 0700 on the host,
   as the notes inbox is).
-- How long the dashboard's `/ext/requests` waits: typing waits for the
-  agent's screen to settle (up to 90 s, usually 3).
-- Which docs and rules change with it: `AGENTS.md` (the `/ext/`
-  exception to the cookie rule, the attachments exception to `--json`
-  reads), `docs/dashboard.md`, `docs/json.md`, `docs/guide/agents.md`,
-  `docs/gotchas.md` (the fence rule), the dashboard contract files, and
-  `make check` running the extension's `node:test` tests.

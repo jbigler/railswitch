@@ -110,6 +110,12 @@ railswitch dashboard
   are a GET, which the POST rule above doesn't cover: the upgrade itself
   refuses an `Origin` other than the request's Host (403 before anything
   runs), so a page on `*.localhost` can't open one with your cookie.
+- **The browser extension's routes** (`/ext/hello`, `/ext/requests`,
+  D257) take its own token, `Authorization: Bearer`, from
+  `<data>/dashboard/extension-token` (0600), never the cookie; an
+  `Origin`, when sent, must be `moz-extension://` or
+  `chrome-extension://`, so a web page can't call them. The token works
+  nowhere else. `docs/extension.md` has the routes.
 - No secret value ever reaches a page, an event, a job log or argv.
 - `/healthz` needs only the Host check and answers `ok <version>`; with
   `?nonce=<32 hex>` it adds the proof, `ok <version> <hmac>` (D127),
@@ -360,6 +366,10 @@ checkboxes wrap under its command together, and an add row wraps.
     table, the bars and the share.
   - **Tests:** as the list says, with the exit code, time and commit,
     and **run tests**.
+  - **Requests** (its own tab, D260; only when the project has agents,
+    titled "Requests · N queued" while any wait): the annotated
+    requests the browser extension sent (`docs/extension.md`), from
+    `railswitch --json agent request ls`, with **Delete selected**.
   - **Database** (its own tab, D208): the snapshots (D157), below, and
     the starting data: the workspace's `db-dumps/`, which a new worktree
     starts from (`railswitch --json db dump ls`): its files, their size
@@ -981,6 +991,14 @@ ids, key types and fingerprints are escaped like any other text.
 - These are machine-level jobs, keyed `~machine` (no valid prefix, so no
   project's jobs mix in); one runs at a time, and the page shows them
   below the forms.
+
+It has a **Browser extension** section (D257, `docs/extension.md`):
+how to install the extension (the release downloads, or `railswitch
+extension path` for a build from source), and its token. **Show token**
+fetches `GET /machine/extension-token` (made, 0600, when there is none)
+and shows it with **Copy**; the page never holds it otherwise. **New
+token**, after a confirm, posts `/machine/extension-token/new`, which
+writes a new one, so the old one stops working at once.
 
 ## Docs
 

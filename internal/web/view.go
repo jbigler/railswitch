@@ -788,6 +788,7 @@ type detailView struct {
 	DownURL                           string
 	PRPageURL                         string // the worktree's PR page (D152)
 	AgentDefaultURL                   string // the agent default config dialog (D135)
+	QueuedRequests                    int    // annotated requests waiting in its queue (D260)
 	SnapshotsURL                      string // the database snapshots dialog (D157); "" without a data service
 	Stacked                           *stackedView
 	SwitchURL                         string // with Stacked: posts a branch to check out
@@ -821,6 +822,13 @@ func (v detailView) Tabs() tabsView {
 	}
 	if v.SnapshotsURL != "" {
 		t = append(t, tabView{Key: "database", Label: "Database"})
+	}
+	if len(v.AgentTerms) > 0 { // D260: the project has agents
+		label := "Requests"
+		if v.QueuedRequests > 0 {
+			label = fmt.Sprintf("Requests · %d queued", v.QueuedRequests)
+		}
+		t = append(t, tabView{Key: "requests", Label: label})
 	}
 	return tabsView{Label: "Worktree sections", Tabs: append(t, tabView{Key: "whiteboard", Label: "Whiteboard"}, tabView{Key: "terminals", Label: "Terminals"}, tabView{Key: "jobs", Label: "Jobs"})}
 }
@@ -939,6 +947,11 @@ func newDetail(prefix string, r row, repo string) detailView {
 		}
 	}
 	v.Queue = newQueue(prefix, wt)
+	for _, it := range wt.Queue {
+		if it.Request != "" {
+			v.QueuedRequests++
+		}
+	}
 	// What the worktree's state allows: a stopped one starts, a running one
 	// restarts or stops, a partial or failed one any of the three.
 	acts := []string{"restart", "stop"}

@@ -133,6 +133,11 @@ func New(c Config) *Server {
 	m.HandleFunc("GET /p/{prefix}/{slug}/snapshots", s.snapshotsDialog)
 	m.HandleFunc("GET /p/{prefix}/{slug}/database-panel", s.databasePanel)
 	m.HandleFunc("GET /p/{prefix}/{slug}/queue", s.queueDialog)
+	m.HandleFunc("GET /p/{prefix}/{slug}/requests-panel", s.requestsPanel)
+	m.HandleFunc("GET /p/{prefix}/{slug}/request-file", s.requestFile) // ?id=&file=
+	m.HandleFunc("POST /p/{prefix}/{slug}/requests/rm", s.requestsRemove)
+	m.HandleFunc("GET /machine/extension-token", s.machineExtToken)
+	m.HandleFunc("POST /machine/extension-token/new", s.machineExtTokenNew)
 	m.HandleFunc("GET /issue", s.issue)
 	m.HandleFunc("GET /colors", s.colorsDialog)
 	m.HandleFunc("GET /theme.css", s.theme)

@@ -7,6 +7,14 @@
 <section class="left set-left">
 <h1>Machine</h1>
 {{template "checks-box"}}
+<section class="card" id="extension">
+<h2>Browser extension</h2>
+<p class="note">The railswitch extension lets you annotate a worktree's app in your own browser (Firefox, Zen or Chrome) and send its agent what you want changed, with screenshots of the parts you marked. It works only on worktrees' apps and talks only to this dashboard. See <code>docs/extension.md</code>.</p>
+<p class="note"><strong>Install:</strong> Firefox and Zen take the signed <a href="https://github.com/jbigler/railswitch/releases/latest/download/railswitch.xpi">railswitch.xpi</a> of the latest release and update it themselves. Chrome takes <a href="https://github.com/jbigler/railswitch/releases/latest/download/railswitch-chrome.zip">railswitch-chrome.zip</a>: unzip it and load the folder at <code>chrome://extensions</code> with Developer mode on. With a railswitch built from source, run <code>railswitch extension path</code>: it writes this railswitch's extension to a folder and prints it. In Firefox or Zen, open <code>about:debugging</code>, This Firefox, <strong>Load Temporary Add-on</strong>, and pick that folder's <code>manifest.json</code> (it stays until the browser restarts).</p>
+<p class="note"><strong>Token:</strong> paste it once into the extension's settings. <strong>New token</strong> stops the old one at once.</p>
+<code class="ext-token mono" id="ext-token" hidden></code>
+<div class="btns"><button type="button" class="ln" data-ext-token="/machine/extension-token">Show token</button><button type="button" class="ln" data-ext-copy hidden>Copy</button><button type="button" class="ln danger" data-ext-token-new="/machine/extension-token/new">New token</button></div>
+</section>
 <section class="card">
 <h2>Library signers</h2>
 <p class="note">A <strong>package library</strong> is a git repository of packs, options and agents that someone else publishes, which your projects can use (the Library page's Libraries tab). Its publisher signs it with an SSH key, and railswitch installs nothing from it until you trust that key here. You need this only if you use someone else's library; the built-in packages need no signers.</p>

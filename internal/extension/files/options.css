@@ -1,0 +1,6 @@
+body{font:14px/1.5 system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;color:#1d1f24;background:#fff}
+@media (prefers-color-scheme: dark){body{color:#e8e8ea;background:#16181d}input{background:#22252c;color:inherit;border-color:#3a3f4b}}
+label{display:block;margin:.8rem 0}
+input{display:block;width:100%;box-sizing:border-box;padding:.4rem;font:inherit;border:1px solid #bbb;border-radius:6px}
+button{font:inherit;padding:.3rem 1rem}
+.ok{color:#1f9d63}.bad{color:#d7263d}

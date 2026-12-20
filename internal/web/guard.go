@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 // cookieName holds the login token.
@@ -47,6 +48,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			http.Error(w, "forbidden host "+strconv.Quote(r.Host)+": the dashboard answers only at "+
 				"http://railswitch.localhost:7700/, http://localhost:7700/ or http://127.0.0.1:7700/ (from another machine, "+
 				"forward the same port: ssh -L 7700:127.0.0.1:7700 <host>)", http.StatusForbidden)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/ext/") { // the browser extension's (D257): its own token, never the cookie
+			s.ext(w, r)
 			return
 		}
 		switch r.URL.Path {

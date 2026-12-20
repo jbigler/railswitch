@@ -70,6 +70,7 @@ var synopses = map[string]string{
 	"doctor":                 "doctor",
 	"down":                   "down [--yes]",
 	"env":                    "env [<service>]",
+	"extension path":         "extension path  (write the browser extension's folder, print it)",
 	"exec":                   "exec [--fresh] -- <command> [<args>...]",
 	"fw allow":               "fw allow [--for <duration>] <service> <host|ip>...",
 	"fw show":                "fw show [<service>]",

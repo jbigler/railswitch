@@ -1,4 +1,5 @@
-VERSION ?= dev
+# dev-<commit>[-dirty] by default, so /healthz and the extension say which build runs.
+VERSION ?= dev-$(shell git describe --always --dirty 2>/dev/null || echo unknown)
 # staticcheck runs at this version through `go run` (built once, then from
 # Go's cache), so `make check` needs nothing on PATH beyond Go. Keep it in
 # step with the workflows' install step.
@@ -11,11 +12,11 @@ check:
 	go vet ./...
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 	go test ./...
-	node --test internal/web/jstest/*.test.js
+	node --test internal/web/jstest/*.test.js internal/extension/jstest/*.test.js
 
 test:
 	go test ./...
-	node --test internal/web/jstest/*.test.js
+	node --test internal/web/jstest/*.test.js internal/extension/jstest/*.test.js
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-X github.com/jbigler/railswitch/internal/buildinfo.Version=$(VERSION)" -o railswitch ./cmd/railswitch

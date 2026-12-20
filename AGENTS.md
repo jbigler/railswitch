@@ -7,12 +7,12 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 - The gotchas that render lints and preflight checks guard against: `docs/gotchas.md`. Add a row when you add a guard.
 - The project's own terms: `GLOSSARY.md`. Add a term there when a change names a new concept.
 - `--json` schemas: `docs/json.md`.
-- Features: `docs/dashboard.md`, `docs/packs.md`, `docs/templates.md`, `docs/libraries.md`, `docs/firewall.md`, `docs/nvim.md`, `docs/completion.md`, and `docs/extension.md` (designed, not built yet). The user guide is `docs/guide/`.
+- Features: `docs/dashboard.md`, `docs/packs.md`, `docs/templates.md`, `docs/libraries.md`, `docs/firewall.md`, `docs/nvim.md`, `docs/completion.md`, and `docs/extension.md`. The user guide is `docs/guide/`.
 
 ## Commands
-- `make check` runs `gofmt -l` (must print nothing), `go vet ./...`, `staticcheck ./...`, `go test ./...`, and `node --test internal/web/jstest/*.test.js`. Staticcheck runs through `go run` at the Makefile's `STATICCHECK_VERSION`, so there is nothing to install. The JS tests need Node 18 or later and no packages.
+- `make check` runs `gofmt -l` (must print nothing), `go vet ./...`, `staticcheck ./...`, `go test ./...`, and `node --test` over `internal/web/jstest/` and `internal/extension/jstest/`. Staticcheck runs through `go run` at the Makefile's `STATICCHECK_VERSION`, so there is nothing to install. The JS tests need Node 18 or later and no packages.
 - The dashboard's JS logic that needs no page lives in `internal/web/static/logic.js` (an ES module `app.js` imports); test it in `internal/web/jstest/` with `node:test`. No npm, no `package.json`.
-- `make build` writes `./railswitch`. `VERSION=` sets `buildinfo.Version`.
+- `make build` writes `./railswitch`. `VERSION=` sets `buildinfo.Version` (default `dev-<git describe>`, so `/healthz` and the extension name the build).
 - `--help`: every `e.flags(name)` has a line in `internal/cli/help.go` `synopses` with its arguments (`TestEveryFlagSetHasSynopsis` checks). Flags print with `--`; one dash still parses.
 - Integration tests carry `//go:build integration`. The full end-to-end test needs a systemd user session, so you run it by hand.
 
@@ -38,11 +38,12 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 - Remove objects by exact name. Never use `--filter` or a regex, and never run `git worktree prune`.
 - Every container has `NoNewPrivileges=true`, `Memory=`, and `PidsLimit=` (D34). App, deps, worker, tool, and agent containers also have `DropCapability=all`. The browser keeps `AddCapability=NET_ADMIN` and `NET_RAW`, with no `DropCapability`.
 - `hook.sh` and `firewall.sh` run with `umask 077` (D117). The hook keeps `state/` at 0700 and its files and `hook.log` at 0600.
-- Every dashboard request needs the token cookie, and every POST also needs `Origin`. Pages have no inline script or style. The dashboard reads only through `railswitch --json`, never a package's files. One exception (D153): it serves an installed office set's files, those its `index.json` lists, from `<data>/office/`, which only `office set add` writes after its checks.
+- Every dashboard request needs the token cookie, and every POST also needs `Origin`. Pages have no inline script or style. The dashboard reads only through `railswitch --json`, never a package's files. One exception (D153): it serves an installed office set's files, those its `index.json` lists, from `<data>/office/`, which only `office set add` writes after its checks. Two more (D257, D260): the browser extension's `/ext/` routes take the extension token as `Authorization: Bearer`, never the cookie, and an `Origin` only of `moz-extension://` or `chrome-extension://`; the Requests tab serves a request's screenshots by exact name from its folder, which only `agent request` writes after its checks.
 
 ## Code conventions
 - Build every worktree path with `naming.WorktreeDir(ws, slug)`, never `filepath.Join(ws, slug)` (D143).
 - Write project files through `env.commit` in `internal/cli/settings.go`. It writes every changed file, then `stack.lock`, then renders. If any step fails, it puts each file back byte for byte. An edit of `project.toml` is text in, text out (`config.<Edit>Text`, or the `Set…`/`Add…` edits that take `data`); only `project new`, which has nothing to put back, uses the edits that take a path (D198).
+- A change to `internal/extension/files/` raises `version` in its `manifest.json`, then `go test ./internal/extension -update` (D262: Mozilla signs a version once).
 - Copy ejected files from `workspace.Accepted`, never from the raw catalog.
 - Never remove a directory in `render.Plan.StatusDirs`. These hold agent status, shared agent memory, and shared notes.
 - Templates hold no personal choices (D112). A template never carries `[tools]`, `[agents]`, or the editor's or agents' Containerfiles.
@@ -80,6 +81,7 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 - `internal/naming`: sanitized names, object and unit names, and worktree paths.
 - `internal/agentstatus`: the agents' status files (D58), read as hostile.
 - `internal/agentqueue`: a worktree's agent work queue (D159), host-side; `lifecycle.QueueNext` delivers it.
+- `internal/extension`: the browser extension's files (`files/`, embedded), which `extension path` writes out; its logic's `node:test` tests in `jstest/`.
 - `internal/attachments`: annotated requests (D255–D259): checks what the browser extension sends, writes the files agents read at `~/attachments`, and keeps each request's record.
 - `internal/gitguard`: git-guard (D60), which checks hooks and git config that containers can write.
 - `internal/gitshadow`: a host-private stand-in for a repository's common git dir.

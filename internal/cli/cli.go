@@ -71,6 +71,7 @@ var commands = map[string]command{
 	"build":         cmdBuild,
 	"deps":          cmdDeps,
 	"doctor":        cmdDoctor,
+	"extension":     cmdExtension,
 	"allow-ports":   cmdAllowPorts,
 	"completion":    cmdCompletion,
 	"agent":         cmdAgent,

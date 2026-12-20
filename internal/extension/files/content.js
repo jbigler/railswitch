@@ -336,7 +336,7 @@
       text.value = "";
       draw();
       status.replaceChildren();
-      status.append(document.createTextNode((b.status === "sent" ? "Sent to the agent" : "Queued: the agent gets it when it is idle") + " (request " + b.id + "). "));
+      status.append(document.createTextNode((b.status === "sent" ? "Sent to the agent" : "Added to the agent's queue: it gets it when it is idle") + " (request " + b.id + "). "));
       // The extension opens it: a link from this page is another site's,
       // and the dashboard's SameSite=Strict cookie wouldn't go with it.
       const a = h("a", { color: colors.accent, cursor: "pointer", textDecoration: "underline" }, { href: b.requests, textContent: "Requests" });

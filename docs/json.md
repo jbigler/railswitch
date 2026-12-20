@@ -1180,8 +1180,8 @@ TEXT` with each request's first line (control characters as spaces).
 | `requests[].queue` | number | Its queue item's id while queued; left out once sent. |
 
 `agent request --json` (the request on stdin) prints `{"id", "status"}`
-for the request it wrote: `sent` when the queue typed it at once, else
-`queued`.
+for the request it wrote, always `queued`: the dashboard's queue delivery
+types it when the agent is idle, and marks it `sent`.
 
 ## `extension path`
 

@@ -53,9 +53,9 @@ func TestAgentRequest(t *testing.T) {
 	ws := e.l.WS.Root
 
 	// not running: queued, nothing typed
-	rec, warn, err := e.l.AgentRequest(ctx, "feat", requestJSON(t, host), nil)
-	if err != nil || warn != "" || rec.Status != attachments.Queued || rec.Queue != 1 {
-		t.Fatalf("stopped agent: %+v %q %v", rec, warn, err)
+	rec, err := e.l.AgentRequest(ctx, "feat", requestJSON(t, host))
+	if err != nil || rec.Status != attachments.Queued || rec.Queue != 1 {
+		t.Fatalf("stopped agent: %+v %v", rec, err)
 	}
 	q, _ := agentqueue.Read(ws, "feat")
 	if len(q.Items) != 1 || q.Items[0].Request != rec.ID || !strings.Contains(q.Items[0].Text, "~/attachments/"+rec.ID+"/request.md") {
@@ -73,14 +73,15 @@ func TestAgentRequest(t *testing.T) {
 	e.agentRunning(probeCtr)
 	mounts := []string{"podman", "container", "inspect", "--format", "{{range .Mounts}}{{.Destination}}\n{{end}}", probeCtr}
 	e.f.On(mounts, sys.Result{Stdout: []byte("/app\n/home/appuser/notes\n")}, nil)
-	if _, _, err := e.l.AgentRequest(ctx, "feat", requestJSON(t, host), nil); err == nil || !strings.Contains(err.Error(), "stop it") {
+	if _, err := e.l.AgentRequest(ctx, "feat", requestJSON(t, host)); err == nil || !strings.Contains(err.Error(), "stop it") {
 		t.Fatalf("no mount: %v", err)
 	}
 	if recs, _ := attachments.List(ws, "feat"); len(recs) != 1 {
 		t.Fatalf("a refused request was written: %+v", recs)
 	}
 
-	// running, mounted, idle: typed at once and marked sent
+	// running, mounted, idle: queued and nothing typed yet; the queue's
+	// delivery types it and marks it sent
 	e.f.On(mounts, sys.Result{Stdout: []byte("/app\n/home/appuser/attachments\n")}, nil)
 	e.f.On([]string{"podman", "exec", probeCtr, "tmux", "-L", "agent", "capture-pane"}, sys.Result{Stdout: []byte("> ready\n")}, nil)
 	dir := filepath.Join(ws, ".railswitch", "status", "feat")
@@ -90,20 +91,26 @@ func TestAgentRequest(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "probe.json"), fmt.Appendf(nil, `{"v":1,"state":"idle","message":"","ts":%d}`, time.Now().Add(-time.Minute).Unix()), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	rec, warn, err = e.l.AgentRequest(ctx, "feat", requestJSON(t, host), nil)
-	if err != nil || warn != "" || rec.Status != attachments.Sent {
-		t.Fatalf("idle agent: %+v %q %v", rec, warn, err)
+	rec, err = e.l.AgentRequest(ctx, "feat", requestJSON(t, host))
+	if err != nil || rec.Status != attachments.Queued {
+		t.Fatalf("idle agent: %+v %v", rec, err)
+	}
+	if strings.Contains(fmt.Sprint(e.calls()), "[Annotated request "+rec.ID) {
+		t.Error("agent request typed the request itself")
+	}
+	if _, _, err := e.l.QueueNext(ctx, "feat", nil); err != nil {
+		t.Fatal(err)
 	}
 	recs, _ := attachments.List(ws, "feat")
 	if len(recs) != 2 || recs[0].ID != rec.ID || recs[0].Status != attachments.Sent || recs[0].Queue != 0 {
-		t.Fatalf("after sending: %+v", recs)
+		t.Fatalf("after delivery: %+v", recs)
 	}
 	if !strings.Contains(fmt.Sprint(e.calls()), "Make it blue\n\n[Annotated request "+rec.ID) {
 		t.Error("the request's message was not typed")
 	}
 
 	// a page on another host is refused
-	if _, _, err := e.l.AgentRequest(ctx, "feat", requestJSON(t, "evil.localhost"), nil); err == nil {
+	if _, err := e.l.AgentRequest(ctx, "feat", requestJSON(t, "evil.localhost")); err == nil {
 		t.Error("a page of another host was accepted")
 	}
 }

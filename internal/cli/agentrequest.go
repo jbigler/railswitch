@@ -59,12 +59,9 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 		if err != nil {
 			return e.fail(err)
 		}
-		rec, warn, err := l.AgentRequest(ctx, slug, data, func(ctx context.Context) string { return e.prLead(ctx, l.WS, slug) })
+		rec, err := l.AgentRequest(ctx, slug, data)
 		if err != nil {
 			return e.fail(err)
-		}
-		if warn != "" {
-			fmt.Fprintf(e.stderr, "railswitch: agent request %s: %s\n", rec.ID, warn)
 		}
 		if e.json {
 			return e.writeJSON(struct {
@@ -72,11 +69,7 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 				Status string `json:"status"`
 			}{rec.ID, rec.Status})
 		}
-		if rec.Status == attachments.Sent {
-			fmt.Fprintf(e.stdout, "sent request %s to the agent in %s\n", rec.ID, slug)
-		} else {
-			fmt.Fprintf(e.stdout, "queued request %s for the agent in %s (#%d)\n", rec.ID, slug, rec.Queue)
-		}
+		fmt.Fprintf(e.stdout, "queued request %s for the agent in %s (#%d): the dashboard types it when the agent is idle\n", rec.ID, slug, rec.Queue)
 	case "ls":
 		recs, err := attachments.List(ws, slug)
 		if err != nil {

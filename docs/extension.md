@@ -60,9 +60,11 @@ section:
    **Clear** drops it. Esc leaves annotate mode and keeps the
    annotations; leaving the page drops them.
 
-After **Send** the panel says **Sent** (typed into the default agent at
-once) or **Queued** (it waits in the worktree's queue until the default
-agent is idle, D159), with a link to the worktree's Requests tab. The
+**Send** returns as soon as the request is in the worktree's queue: the
+panel says it was added to the agent's queue, with a link to the
+worktree's Requests tab. The dashboard types it into the default agent
+once the agent has been idle a few seconds (D159), busy or not when you
+sent it, and the Requests tab then shows it `sent`. The
 extension opens that link itself, in a new tab: from the app's page the
 dashboard's `SameSite=Strict` cookie would not go with it.
 
@@ -190,9 +192,8 @@ extension shows the message.
   before `.localhost`, or the whole name (`<prefix>.localhost`).
 - `POST /ext/requests?host=<page host>`: the request JSON. The dashboard
   finds the worktree again (404 for another page), runs `railswitch
-  --json -C <ws> -w <slug> agent request` with the body on stdin, waits
-  for it (2 minutes: typing waits for the agent's screen to settle), and
-  answers `{"id", "status", "requests"}` (the Requests tab's URL), or
+  --json -C <ws> -w <slug> agent request` with the body on stdin (it
+  writes and queues, typing nothing, so it takes a moment), and answers `{"id", "status", "requests"}` (the Requests tab's URL), or
   400 with its error. Before sending, the extension refuses a request
   whose JSON is over 32 MiB.
 

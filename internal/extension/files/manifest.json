@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "railswitch",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Annotate a railswitch worktree's app and send its agent what you want changed.",
   "action": { "default_title": "Annotate this page for the worktree's agent" },
   "background": { "scripts": ["logic.js", "background.js"], "service_worker": "background.js" },

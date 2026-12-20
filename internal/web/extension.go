@@ -35,7 +35,7 @@ const (
 	minExtProtocol = 1
 	// extRequestTimeout bounds agent request: typing waits for the
 	// agent's screen to settle (up to 90 s).
-	extRequestTimeout = 2 * time.Minute
+	extRequestTimeout = 30 * time.Second
 )
 
 // extTokenFile is the extension token's file.

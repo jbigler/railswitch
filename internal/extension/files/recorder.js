@@ -12,6 +12,18 @@ const tabId = Number(params.get("tab"));
 const host = params.get("host") || "";
 $("where").textContent = "Recording " + (params.get("worktree") || host);
 
+// The button's menu finds this window (extension.getViews) to bring it
+// forward rather than open a second recorder on the tab: two would share
+// its click log, and Stop in one would end the other's.
+globalThis.rsRecorder = {
+  tab: tabId,
+  busy: () => state !== "sent",
+  focus: async () => {
+    const w = await api.windows.getCurrent();
+    await api.windows.update(w.id, { focused: true });
+  },
+};
+
 const FIREFOX = typeof globalThis.browser !== "undefined" && !!api.runtime.getBrowserInfo;
 const MAX_WIDTH = 1920;
 const AFTER_ACTION = 150; // ms after a click or page change, its snapshot

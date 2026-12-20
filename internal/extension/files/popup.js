@@ -43,6 +43,13 @@ $("settings").addEventListener("click", (e) => {
   }
   $("record").disabled = false;
   $("record").addEventListener("click", async () => {
+    // one recorder a tab: an open one comes forward; a sent one makes way
+    const open = api.extension.getViews().find((v) => v.rsRecorder && v.rsRecorder.tab === tab.id);
+    if (open && open.rsRecorder.busy()) {
+      await open.rsRecorder.focus();
+      return close();
+    }
+    if (open) open.close();
     const q = new URLSearchParams({ tab: tab.id, host, worktree: wt.project + " · " + wt.slug });
     await api.windows.create({ url: api.runtime.getURL("recorder.html?" + q), type: "popup", width: 380, height: 420 });
     close();

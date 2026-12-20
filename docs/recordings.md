@@ -22,6 +22,8 @@ to replay.
 1. On a worktree's app, click the extension's button and choose
    **Record** (beside **Annotate**). A small recorder window opens:
    **Start**, **Stop**, a timer, a microphone level, and a note field.
+   A tab has one recorder: **Record** again brings its window forward,
+   unless what it recorded was sent.
 2. **Start** begins. The first time, the extension asks for access to
    all sites (the browser words it "Access your data for all
    websites"), and the browser asks for the microphone. Annotating

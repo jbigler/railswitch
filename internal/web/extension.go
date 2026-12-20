@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -31,11 +32,18 @@ import (
 const (
 	// extProtocol is the /ext/ routes' protocol; minExtProtocol the
 	// oldest extension protocol they serve.
-	extProtocol    = 1
+	extProtocol    = 2 // 2: recordings (D265)
 	minExtProtocol = 1
-	// extRequestTimeout bounds agent request: typing waits for the
-	// agent's screen to settle (up to 90 s).
+	// recordingProtocol is the first extension protocol that records.
+	recordingProtocol = 2
+	// extRequestTimeout bounds agent request: it writes and queues.
 	extRequestTimeout = 30 * time.Second
+	// extRecordingTimeout bounds agent request --recording: it reads up
+	// to 150 MB from the upload as it arrives.
+	extRecordingTimeout = 2 * time.Minute
+	// maxRecordingBody is the most a recording's upload may be: the video,
+	// its request, and the multipart framing.
+	maxRecordingBody = attachments.MaxVideo + attachments.MaxMeta + 64<<10
 )
 
 // extTokenFile is the extension token's file.
@@ -128,6 +136,8 @@ func (s *Server) ext(w http.ResponseWriter, r *http.Request) {
 		s.extHello(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/ext/requests":
 		s.extRequest(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/ext/recordings":
+		s.extRecording(w, r)
 	default:
 		extError(w, http.StatusNotFound, "route", "no such extension route")
 	}
@@ -257,6 +267,82 @@ func (s *Server) extRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	wake(s.wakeOV) // the queue changed
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": res.ID, "status": res.Status, "requests": "http://" + r.Host + worktreePath(p, wt.Slug) + "#requests"})
+}
+
+// extRecording streams a recorded request (D265: multipart, the request
+// JSON then the WebM) to agent request --recording for the worktree whose
+// app is at ?host=, and answers its {"id", "status": "processing"}; the
+// next overview starts processing it.
+func (s *Server) extRecording(w http.ResponseWriter, r *http.Request) {
+	if p, _ := strconv.Atoi(r.Header.Get("X-Railswitch-Extension-Protocol")); p < recordingProtocol {
+		extError(w, http.StatusConflict, "extension_too_old", "Update the railswitch extension to record.")
+		return
+	}
+	if r.ContentLength > maxRecordingBody {
+		extError(w, http.StatusRequestEntityTooLarge, "body", fmt.Sprintf("the recording is over %d MB", attachments.MaxVideo>>20))
+		return
+	}
+	p, wt, ok, err := s.worktreeAt(r.Context(), r.URL.Query().Get("host"))
+	if err != nil {
+		extError(w, http.StatusBadGateway, "overview", err.Error())
+		return
+	}
+	if !ok {
+		extError(w, http.StatusNotFound, "worktree", "This page is not a railswitch worktree's app.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxRecordingBody)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		extError(w, http.StatusBadRequest, "body", "not a multipart upload: "+err.Error())
+		return
+	}
+	part, err := mr.NextPart()
+	if err != nil || part.FormName() != "request" {
+		extError(w, http.StatusBadRequest, "body", "the upload's first part is not the request")
+		return
+	}
+	meta, err := io.ReadAll(io.LimitReader(part, attachments.MaxMeta+1))
+	if err != nil || len(meta) > attachments.MaxMeta {
+		extError(w, http.StatusBadRequest, "body", "the request part is unreadable or too large")
+		return
+	}
+	// agent request --recording reads the request as one line.
+	var line bytes.Buffer
+	if err := json.Compact(&line, meta); err != nil {
+		extError(w, http.StatusBadRequest, "body", "the request part is not JSON")
+		return
+	}
+	line.WriteByte('\n')
+	video, err := mr.NextPart()
+	if err != nil || video.FormName() != "video" {
+		extError(w, http.StatusBadRequest, "body", "the upload's second part is not the video")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), extRecordingTimeout)
+	defer cancel()
+	out, err := s.c.CLI.RunStream(ctx, io.MultiReader(&line, video), "--json", "-C", p.Workspace, "-w", wt.Slug, "agent", "request", "--recording")
+	if err != nil {
+		code := http.StatusBadRequest
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			code = http.StatusRequestEntityTooLarge
+		}
+		extError(w, code, "request", strings.TrimSpace(err.Error()))
+		return
+	}
+	var res struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	}
+	if !lastJSON(out, &res) || !attachments.ValidID(res.ID) {
+		log.Printf("dashboard: ext: agent request --recording in %s/%s printed no request: %q", p.Prefix, wt.Slug, out)
+		extError(w, http.StatusBadGateway, "request", "agent request --recording printed no request: see the Requests tab")
+		return
+	}
+	wake(s.wakeOV) // the next overview starts processing it
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"id": res.ID, "status": res.Status, "requests": "http://" + r.Host + worktreePath(p, wt.Slug) + "#requests"})
 }

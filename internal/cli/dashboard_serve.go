@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -159,10 +160,19 @@ func (c selfCLI) Run(ctx context.Context, args ...string) ([]byte, error) {
 
 // RunInput is Run with stdin on the command's standard input (nil: none).
 func (c selfCLI) RunInput(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
-	cmd := sys.Cmd{Name: c.exe, Args: args, Timeout: cliTimeout, KillGrace: cliGrace}
-	if stdin != nil {
-		cmd.Stdin = bytes.NewReader(stdin)
+	if stdin == nil {
+		return c.run(ctx, nil, args)
 	}
+	return c.run(ctx, bytes.NewReader(stdin), args)
+}
+
+// RunStream is Run with r streamed to the command's standard input.
+func (c selfCLI) RunStream(ctx context.Context, r io.Reader, args ...string) ([]byte, error) {
+	return c.run(ctx, r, args)
+}
+
+func (c selfCLI) run(ctx context.Context, stdin io.Reader, args []string) ([]byte, error) {
+	cmd := sys.Cmd{Name: c.exe, Args: args, Timeout: cliTimeout, KillGrace: cliGrace, Stdin: stdin}
 	res, err := c.r.Run(ctx, cmd)
 	if err == nil {
 		return res.Stdout, nil

@@ -3,10 +3,13 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jbigler/railswitch/internal/attachments"
@@ -14,8 +17,10 @@ import (
 	"github.com/jbigler/railswitch/internal/safefile"
 )
 
-// The Requests tab (D260): a worktree's annotated requests, from agent
-// request ls --json, newest first; selected ones deleted as a job.
+// The Requests tab (D260, D269): a worktree's annotated and recorded
+// requests, from agent request ls --json, newest first; selected ones
+// deleted as a job. A processed recording plays here with its timeline
+// (agent request show --json); a failed one can be processed again.
 
 // requestsDoc is agent request ls --json.
 type requestsDoc struct {
@@ -25,30 +30,74 @@ type requestsDoc struct {
 
 type requestRecord struct {
 	ID          string `json:"id"`
+	Kind        string `json:"kind"`
 	CreatedMS   int64  `json:"created_ms"`
 	Status      string `json:"status"`
 	Text        string `json:"text"`
 	Annotations int    `json:"annotations"`
+	DurationMS  int64  `json:"duration_ms"`
+	Error       string `json:"error"`
 	Bytes       int64  `json:"bytes"`
 }
 
+// requestDoc is agent request show --json: the fields the tab uses.
+type requestDoc struct {
+	Timeline *struct {
+		Narrated bool `json:"narrated"`
+		Entries  []struct {
+			StartMS int64  `json:"start_ms"`
+			Path    string `json:"path"`
+			Said    string `json:"said"`
+			Steps   []struct {
+				TMS  int64  `json:"t_ms"`
+				Text string `json:"text"`
+			} `json:"steps"`
+			Frames []struct {
+				Name string `json:"name"`
+				TMS  int64  `json:"t_ms"`
+				Why  string `json:"why"`
+			} `json:"frames"`
+		} `json:"entries"`
+	} `json:"timeline"`
+}
+
 type requestsView struct {
-	Slug, RmURL string
-	Error       string
-	Rows        []requestRow
-	Queued      int
-	Size        string
+	Slug, RmURL, ProcessURL string
+	Error                   string
+	Rows                    []requestRow
+	Queued                  int
+	Size                    string
 }
 
 type requestRow struct {
 	ID, When, Status, Line, Text, Size string
-	Annotations                        int
+	Recorded                           bool
+	What                               string   // "2 marked", or a recording's length
 	Shots                              []string // the element screenshots' URLs
+	Video                              string   // a processed recording's video URL
+	Failed                             string   // why it failed
+	Timeline                           []timelineRow
+	Narrated                           bool
 }
 
+// timelineRow is a timeline entry as the tab shows it: clicking it seeks
+// the video to Seek seconds.
+type timelineRow struct {
+	At, Path, Said string
+	Seek           string
+	Steps          []string
+	Frames         []frameLink
+}
+
+type frameLink struct{ URL, Title string }
+
 // requestFileRE are the files of a request the tab shows: what agent
-// request writes, by its names.
-var requestFileRE = regexp.MustCompile(`^[0-9]{1,2}(\.png|-context\.jpg)$`)
+// request writes, by its names: screenshots, and a recording's frames.
+var requestFileRE = regexp.MustCompile(`^[0-9]{1,2}(\.png|-context\.jpg|\.jpg)$`)
+
+// clock is a moment in a recording, ms as m:ss, cut to the second it
+// falls in (a length is rounded: attachments.Clock).
+func clock(ms int64) string { return fmt.Sprintf("%d:%02d", ms/60000, ms/1000%60) }
 
 func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
 	p, wt, ok := s.lookup(w, r)
@@ -56,7 +105,7 @@ func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	base := worktreePath(p, wt.Slug)
-	v := requestsView{Slug: wt.Slug, RmURL: base + "/requests/rm"}
+	v := requestsView{Slug: wt.Slug, RmURL: base + "/requests/rm", ProcessURL: base + "/requests/process"}
 	doc, err := readJSON[requestsDoc](r.Context(), s.c.CLI, "-C", p.Workspace, "-w", wt.Slug, "agent", "request", "ls")
 	if err != nil {
 		v.Error = err.Error()
@@ -68,9 +117,13 @@ func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
 		}
 		line, _, _ := strings.Cut(rec.Text, "\n")
 		row := requestRow{
-			ID: rec.ID, Status: rec.Status, Annotations: rec.Annotations, Size: byteSize(rec.Bytes),
+			ID: rec.ID, Status: rec.Status, Size: byteSize(rec.Bytes),
 			When: time.UnixMilli(rec.CreatedMS).Local().Format("2006-01-02 15:04"),
 			Line: cutRunes(safefile.Printable(line), 80), Text: cutRunes(rec.Text, 3072),
+			What: fmt.Sprintf("%d marked", rec.Annotations),
+		}
+		if rec.Kind == attachments.KindRecorded {
+			s.recordingRow(r, p, wt.Slug, base, rec, &row)
 		}
 		for i := 1; i <= min(rec.Annotations, attachments.MaxAnnotations); i++ {
 			row.Shots = append(row.Shots, fmt.Sprintf("%s/request-file?id=%s&file=%d.png", base, rec.ID, i))
@@ -84,6 +137,101 @@ func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
 	v.Size = byteSize(total)
 	w.Header().Set("Cache-Control", "no-store")
 	s.html(w, http.StatusOK, "requests-panel", v)
+}
+
+// recordingRow fills row for recorded request rec: its length, why it
+// failed, and once processed its video and timeline.
+func (s *Server) recordingRow(r *http.Request, p projectRow, slug, base string, rec requestRecord, row *requestRow) {
+	row.Recorded, row.What = true, "recording"
+	if rec.DurationMS > 0 {
+		row.What = attachments.Clock(rec.DurationMS)
+	}
+	if row.Line == "" {
+		row.Line = "(recorded, no note)"
+	}
+	switch rec.Status {
+	case attachments.Failed:
+		row.Failed = cutRunes(safefile.Printable(rec.Error), 500)
+		return
+	case attachments.Queued, attachments.Sent:
+	default:
+		return
+	}
+	row.Video = fmt.Sprintf("%s/request-video?id=%s", base, rec.ID)
+	doc, err := readJSON[requestDoc](r.Context(), s.c.CLI, "-C", p.Workspace, "-w", slug, "agent", "request", "show", rec.ID)
+	if err != nil || doc.Timeline == nil {
+		return
+	}
+	row.Narrated = doc.Timeline.Narrated
+	for _, e := range doc.Timeline.Entries {
+		tr := timelineRow{At: clock(e.StartMS), Path: cutRunes(safefile.Printable(e.Path), 200), Said: cutRunes(safefile.Printable(e.Said), 4096),
+			Seek: strconv.FormatFloat(float64(e.StartMS)/1000, 'f', 1, 64)}
+		for _, st := range e.Steps {
+			tr.Steps = append(tr.Steps, clock(st.TMS)+" "+cutRunes(safefile.Printable(st.Text), 300))
+		}
+		for _, f := range e.Frames {
+			if !requestFileRE.MatchString(f.Name) {
+				continue
+			}
+			tr.Frames = append(tr.Frames, frameLink{URL: fmt.Sprintf("%s/request-file?id=%s&file=%s", base, rec.ID, f.Name),
+				Title: f.Name + " · " + cutRunes(safefile.Printable(f.Why), 60) + " · " + clock(f.TMS)})
+		}
+		row.Timeline = append(row.Timeline, tr)
+	}
+}
+
+// requestVideo serves a processed recording's video by exact name from
+// its folder (D269: written only by agent request process, after its
+// checks), with range requests so the player seeks.
+func (s *Server) requestVideo(w http.ResponseWriter, r *http.Request) {
+	p, wt, ok := s.lookup(w, r)
+	if !ok {
+		return
+	}
+	id := r.URL.Query().Get("id")
+	if !attachments.ValidID(id) {
+		http.Error(w, "no such file", http.StatusNotFound)
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(attachments.Dir(p.Workspace, wt.Slug), id, attachments.VideoFile), os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		http.Error(w, "no such file", http.StatusNotFound)
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > attachments.MaxVideo+(1<<20) {
+		http.Error(w, "no such file", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "video/webm")
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	http.ServeContent(w, r, "", fi.ModTime(), f)
+}
+
+// requestsProcess processes a failed recording again (form value
+// process): Process again, a side job like the first run (D267).
+func (s *Server) requestsProcess(w http.ResponseWriter, r *http.Request) {
+	p, wt, ok := s.lookup(w, r)
+	if !ok {
+		return
+	}
+	id := r.PostFormValue("process")
+	if !attachments.ValidID(id) {
+		http.Error(w, "no such request", http.StatusBadRequest)
+		return
+	}
+	doc, err := readJSON[requestsDoc](r.Context(), s.c.CLI, "-C", p.Workspace, "-w", wt.Slug, "agent", "request", "ls")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	i := slices.IndexFunc(doc.Requests, func(rec requestRecord) bool { return rec.ID == id })
+	if i < 0 || doc.Requests[i].Kind != attachments.KindRecorded || doc.Requests[i].Status != attachments.Failed {
+		http.Error(w, "only a failed recording is processed again", http.StatusBadRequest)
+		return
+	}
+	s.start(w, r, s.processSpec(p, wt.Slug, id), nil, worktreePath(p, wt.Slug))
 }
 
 // requestFile serves a request's screenshot by exact name from its folder
@@ -158,4 +306,10 @@ func byteSize(n int64) string {
 		return fmt.Sprintf("%d KB", (n+1023)>>10)
 	}
 	return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+}
+
+// recordingsPrepare builds the transcription image ahead of the first
+// recording (D266): Prepare recordings on the Machine page.
+func (s *Server) recordingsPrepare(w http.ResponseWriter, r *http.Request) {
+	s.machineJob(w, r, "prepare recordings", []string{"machine", "transcribe"})
 }

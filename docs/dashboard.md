@@ -111,7 +111,7 @@ railswitch dashboard
   refuses an `Origin` other than the request's Host (403 before anything
   runs), so a page on `*.localhost` can't open one with your cookie.
 - **The browser extension's routes** (`/ext/hello`, `/ext/requests`,
-  D257) take its own token, `Authorization: Bearer`, from
+  `/ext/recordings`, D257) take its own token, `Authorization: Bearer`, from
   `<data>/dashboard/extension-token` (0600), never the cookie; an
   `Origin`, when sent, must be `moz-extension://` or
   `chrome-extension://`, so a web page can't call them. The token works
@@ -1481,7 +1481,10 @@ Every action is a job (below).
   list, secret value or project.toml text is written to the child's stdin
   and kept nowhere else (not the job's label, log, page or events).
 - One job at a time per worktree; a project-level job (`wt add`) blocks the
-  whole project. A second request answers "busy: <running job>".
+  whole project. A second request answers "busy: <running job>". A
+  recording's processing is a **side job** (D270): it neither waits for
+  the worktree's other jobs nor holds them up, since it waits its turn
+  on the machine itself and touches only the request's own files.
 - A worktree's Jobs list shows its own jobs, the project-level ones and
   those of removed worktrees (so a `wt rm`'s output stays visible).
 - Cancel sends SIGTERM to the job's process group, SIGKILL 3 s later.

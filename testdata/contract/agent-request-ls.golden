@@ -1,2 +1,2 @@
 ["-C","/ws","-w","feat","agent","request","ls"]
-{"slug":"feat","requests":[]}
+{"slug":"feat","requests":[{"schema":1,"id":"20261220-150000-0001","created_ms":1797778800000,"status":"queued","text":"make it green","annotations":0,"bytes":6839,"kind":"recorded","duration_ms":12000}]}

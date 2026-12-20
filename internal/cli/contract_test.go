@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/doctor"
 	"github.com/jbigler/railswitch/internal/prs/prstest"
 	"github.com/jbigler/railswitch/internal/sys"
@@ -82,6 +83,8 @@ func TestDashboardContract(t *testing.T) {
 	mustRunStdin(t, f, "", "-C", ws, "-w", "feat", "agent", "queue", "add", "fix", "the", "build")
 	// A whiteboard with both pictures (D218).
 	mustRunStdin(t, f, `{"scene":{"type":"excalidraw","version":2,"elements":[{"id":"a"}],"appState":{},"files":{}},"png":"`+pngB64(t, 2, 1)+`","png_light":"`+pngB64(t, 1, 2)+`"}`, "-C", ws, "-w", "feat", "whiteboard", "write", "--if-hash", "")
+	// A processed recording (D268), for agent request ls and show.
+	recordingFixture(t, ws, "feat")
 	// Written now, so agent usage counts it today whatever day the test runs;
 	// clean puts both times back to fixed ones.
 	now := time.Now().Unix()
@@ -292,4 +295,38 @@ func contractHead(head []byte) (args []string, stdin string, err error) {
 		return nil, "", fmt.Errorf("line 1 is neither a JSON array of arguments nor {\"args\", \"stdin\"}: %v", err)
 	}
 	return h.Args, h.Stdin, nil
+}
+
+// recordingFixture writes a processed recorded request, 20261220-150000-0001,
+// as agent request process leaves one, without the transcriber.
+func recordingFixture(t *testing.T, ws, slug string) {
+	t.Helper()
+	const id = "20261220-150000-0001"
+	rec := &attachments.Recording{V: 1, Text: "make it green", URL: "http://feat.filial.localhost/", DurationMS: 12000, VideoBytes: 4100,
+		Viewport: attachments.Viewport{W: 1280, H: 720, DPR: 1},
+		Actions:  []attachments.Action{{TMS: 4000, Kind: "click", URL: "http://feat.filial.localhost/", Box: &attachments.Box{W: 5, H: 5}, Label: "button", Text: "Save"}}}
+	video := append([]byte{0x1A, 0x45, 0xDF, 0xA3}, bytes.Repeat([]byte{7}, 4096)...)
+	if _, err := attachments.WriteRecording(ws, slug, id, rec, bytes.NewReader(video), time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	staged, err := attachments.Scratch(ws, slug, "work-"+id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frames := []attachments.Frame{{Name: "1.jpg", TMS: 3850, Why: "before the click"}}
+	an := &attachments.Analysis{DurationMS: 12000, Segments: []attachments.Segment{{StartMS: 3000, EndMS: 5000, Text: "save should be green"}}}
+	tl := attachments.BuildTimeline(rec, an, frames)
+	tlData, err := json.Marshal(tl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{
+		"1.jpg": []byte("a frame: fixed bytes, so the size never moves"), attachments.VideoFile: video, attachments.TimelineFile: tlData,
+		"request.md": []byte(attachments.TimelineMarkdown(rec, tl, id, "~/attachments")),
+	} {
+		writeFile(t, filepath.Join(staged, name), string(data))
+	}
+	if _, err := attachments.Finish(ws, slug, id, staged, 12000); err != nil {
+		t.Fatal(err)
+	}
 }

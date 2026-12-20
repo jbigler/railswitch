@@ -24,6 +24,8 @@ import (
 const (
 	// MaxVideo is the most a recording's video may be.
 	MaxVideo = 150 << 20
+	// minVideo is the least: a WebM header and a frame.
+	minVideo = 1 << 10
 	// MaxMeta bounds the request JSON line before the video.
 	MaxMeta = 2 << 20
 	// MaxDuration is the longest recording, with a little room past the
@@ -75,10 +77,13 @@ type Action struct {
 // Recording is a recorded request's JSON line, as agent request
 // --recording reads it before the video.
 type Recording struct {
-	V          int      `json:"v"`
-	Text       string   `json:"text"` // the user's note, may be empty
-	URL        string   `json:"url"`
-	DurationMS int64    `json:"duration_ms"`
+	V          int    `json:"v"`
+	Text       string `json:"text"` // the user's note, may be empty
+	URL        string `json:"url"`
+	DurationMS int64  `json:"duration_ms"`
+	// VideoBytes is the video's exact size: a shorter one is an upload
+	// cut off, never a recording.
+	VideoBytes int64    `json:"video_bytes"`
 	Viewport   Viewport `json:"viewport"`
 	Actions    []Action `json:"actions"`
 }
@@ -103,6 +108,9 @@ func ParseRecording(data []byte, host string) (*Recording, error) {
 	}
 	if err := pageURL(r.URL, host); err != nil {
 		return nil, fmt.Errorf("agent request: %w", err)
+	}
+	if r.VideoBytes < minVideo || r.VideoBytes > MaxVideo {
+		return nil, fmt.Errorf("agent request: a video of %d bytes: %d to %d MB", r.VideoBytes, minVideo, MaxVideo>>20)
 	}
 	if r.DurationMS < 0 || r.DurationMS > MaxDuration {
 		return nil, fmt.Errorf("agent request: a recording of %d ms: at most %d", r.DurationMS, MaxDuration)
@@ -254,7 +262,7 @@ func WriteRecording(ws, slug, id string, rec *Recording, video io.Reader, now ti
 			os.RemoveAll(tmp)
 		}
 	}()
-	n, err := writeVideo(filepath.Join(tmp, UploadFile), video)
+	n, err := writeVideo(filepath.Join(tmp, UploadFile), video, rec.VideoBytes)
 	if err != nil {
 		return Record{}, err
 	}
@@ -290,7 +298,7 @@ func WriteRecording(ws, slug, id string, rec *Recording, video io.Reader, now ti
 	return r, nil
 }
 
-func writeVideo(p string, video io.Reader) (int64, error) {
+func writeVideo(p string, video io.Reader, want int64) (int64, error) {
 	f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return 0, err
@@ -303,16 +311,13 @@ func writeVideo(p string, video io.Reader) (int64, error) {
 	if _, err := f.Write(head); err != nil {
 		return 0, err
 	}
-	n, err := io.Copy(f, io.LimitReader(video, MaxVideo+1-int64(len(head))))
+	n, err := io.Copy(f, io.LimitReader(video, want+1-int64(len(head))))
 	if err != nil {
 		return 0, fmt.Errorf("agent request: reading the video: %w", err)
 	}
 	n += int64(len(head))
-	if n > MaxVideo {
-		return 0, fmt.Errorf("agent request: the video is more than %d MB", MaxVideo>>20)
-	}
-	if n < 1<<10 {
-		return 0, errors.New("agent request: the video is empty")
+	if n != want {
+		return 0, fmt.Errorf("agent request: the video is %d bytes, not the %d its request says: the upload was cut off", n, want)
 	}
 	return n, f.Close()
 }

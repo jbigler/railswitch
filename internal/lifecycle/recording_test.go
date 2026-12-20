@@ -22,7 +22,7 @@ import (
 
 func recordingStream(t *testing.T, host, text string) []byte {
 	t.Helper()
-	data, err := json.Marshal(attachments.Recording{V: 1, Text: text, URL: "http://" + host + "/", DurationMS: 12000,
+	data, err := json.Marshal(attachments.Recording{V: 1, Text: text, URL: "http://" + host + "/", DurationMS: 12000, VideoBytes: 4100,
 		Viewport: attachments.Viewport{W: 1280, H: 720, DPR: 1},
 		Actions:  []attachments.Action{{TMS: 4000, Kind: "click", URL: "http://" + host + "/", Box: &attachments.Box{W: 5, H: 5}, Label: "button", Text: "Save"}}})
 	if err != nil {

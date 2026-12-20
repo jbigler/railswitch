@@ -16,6 +16,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/agentusage"
+	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/diffstat"
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/prs"
@@ -61,6 +62,10 @@ type OverviewWorktree struct {
 	Stale    bool              `json:"stale"` // a running container was created from an older unit (D85)
 	Tests    *TestStatus       `json:"tests"` // its test task's last run (D158); nil: the project has no test task
 	Queue    []agentqueue.Item `json:"queue"` // its agent work queue, in order (D159); never nil
+	// Processing is its recorded requests waiting to be processed (D266),
+	// oldest first: the dashboard runs agent request process for each one
+	// with no job running. Never nil.
+	Processing []string `json:"processing"`
 	// Diff is its branch's committed changes against its base, counted
 	// with the local git (D237); nil when there is none to count.
 	Diff *diffstat.Stat `json:"diff"`
@@ -269,6 +274,14 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 		ow.Queue = []agentqueue.Item{}
 		if q, err := agentqueue.Read(l.WS.Root, w.Slug); err == nil { // a broken one: agent queue ls says why
 			ow.Queue = q.Items
+		}
+		ow.Processing = []string{}
+		if recs, err := attachments.List(l.WS.Root, w.Slug); err == nil { // a broken one: agent request ls says why
+			for i := len(recs) - 1; i >= 0; i-- { // List is newest first
+				if recs[i].Status == attachments.Processing {
+					ow.Processing = append(ow.Processing, recs[i].ID)
+				}
+			}
 		}
 		ov.Worktrees = append(ov.Worktrees, ow)
 	}

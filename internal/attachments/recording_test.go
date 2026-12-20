@@ -17,7 +17,7 @@ const recHost = "feat.shop.localhost"
 
 func recordingJSON(t *testing.T, mod func(*Recording)) []byte {
 	t.Helper()
-	r := Recording{V: 1, Text: "Make it pop", URL: "http://feat.shop.localhost/products", DurationMS: 30000,
+	r := Recording{V: 1, Text: "Make it pop", URL: "http://feat.shop.localhost/products", DurationMS: 30000, VideoBytes: 4100,
 		Viewport: Viewport{W: 1440, H: 900, DPR: 2},
 		Actions: []Action{
 			{TMS: 12000, Kind: "click", URL: "http://feat.shop.localhost/products", Box: &Box{X: 1, Y: 2, W: 3, H: 4}, Label: "button.btn", Text: "Buy",
@@ -89,6 +89,10 @@ func TestWriteRecording(t *testing.T) {
 	if err != nil || len(back.Actions) != 4 {
 		t.Fatalf("recording.json: %+v %v", back, err)
 	}
+	// cut off: shorter than its request says
+	if _, err := WriteRecording(ws, "feat", "20261221-101503-0000", rec, bytes.NewReader(webm(2048)), time.Now()); err == nil || !strings.Contains(err.Error(), "cut off") {
+		t.Errorf("a cut-off upload: %v", err)
+	}
 	// not a WebM
 	if _, err := WriteRecording(ws, "feat", "20261221-101501-0000", rec, bytes.NewReader([]byte("<html>")), time.Now()); err == nil || !strings.Contains(err.Error(), "WebM") {
 		t.Errorf("a non-WebM: %v", err)
@@ -117,7 +121,7 @@ func TestWriteRecording(t *testing.T) {
 	old := capBytes
 	t.Cleanup(func() { capBytes = old })
 	capBytes = 10 << 10
-	if _, err := WriteRecording(ws, "feat", "20261221-101502-0000", rec, bytes.NewReader(webm(2048)), time.Now()); err == nil {
+	if _, err := WriteRecording(ws, "feat", "20261221-101502-0000", rec, bytes.NewReader(webm(4096)), time.Now()); err == nil || !strings.Contains(err.Error(), "MB of the") {
 		t.Error("room was made by evicting a request being processed")
 	}
 	// a record written before kinds reads as annotated

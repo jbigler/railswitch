@@ -147,9 +147,11 @@ func TestRequestsTab(t *testing.T) {
 }
 
 // The Requests tab reads the records agent request ls prints: every field
-// it shows comes through (the contract fixture holds no request, D197).
+// it shows comes through, a failed recording's too (the contract fixture's
+// request didn't fail, D197).
 func TestRequestRecordRoundTrip(t *testing.T) {
-	in := attachments.Record{Schema: 1, ID: "20261220-150000-abcd", Created: 1797750000123, Status: attachments.Queued, Text: "t", Annotations: 3, Bytes: 4096, Queue: 2}
+	in := attachments.Record{Schema: 1, ID: "20261220-150000-abcd", Created: 1797750000123, Status: attachments.Failed, Text: "t", Annotations: 3, Bytes: 4096, Queue: 2,
+		Kind: attachments.KindRecorded, DurationMS: 83000, Error: "why"}
 	data, err := json.Marshal(in)
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +160,7 @@ func TestRequestRecordRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(data, &out); err != nil {
 		t.Fatal(err)
 	}
-	want := requestRecord{ID: in.ID, CreatedMS: in.Created, Status: in.Status, Text: in.Text, Annotations: in.Annotations, Bytes: in.Bytes}
+	want := requestRecord{ID: in.ID, Kind: in.Kind, CreatedMS: in.Created, Status: in.Status, Text: in.Text, Annotations: in.Annotations, DurationMS: in.DurationMS, Error: in.Error, Bytes: in.Bytes}
 	if out != want {
 		t.Errorf("got %+v, want %+v", out, want)
 	}

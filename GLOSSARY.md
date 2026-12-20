@@ -96,6 +96,10 @@ _Avoid_: transcript, summary, storyboard
 A still picture taken from a recording at a moment that matters, which the agent can look at.
 _Avoid_: screenshot, thumbnail, keyframe
 
+**Side job**:
+A dashboard job that runs beside a worktree's other jobs instead of waiting for them, because it guards itself; processing a recording is one.
+_Avoid_: background job
+
 **Attachment**:
 A file that comes with an annotated or recorded request, such as a screenshot, kept on the host for the worktree's agents to read but never change, and deleted with the worktree.
 _Avoid_: upload, handoff, inbox item

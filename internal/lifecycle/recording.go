@@ -70,10 +70,11 @@ func (l *L) ProcessRequest(ctx context.Context, slug, id string) (attachments.Re
 		return r, l.failRecording(slug, id, err)
 	}
 	defer unlock()
-	// a run started twice: the other finished it while this one waited
+	// a run started twice: the other finished it while this one waited,
+	// which is what this one was for
 	if r, err = attachments.Get(ws, slug, id); err != nil || r.Status != attachments.Processing {
-		if err == nil {
-			err = ErrProcessed
+		if err == nil && r.Status == attachments.Failed {
+			err = fmt.Errorf("agent request %s failed: %s", id, r.Error)
 		}
 		return r, err
 	}

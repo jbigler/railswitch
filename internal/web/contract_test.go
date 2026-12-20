@@ -88,7 +88,8 @@ var contractRepeats = []func() *http.Request{
 // contractSkip are the readJSON calls the contract does not cover, as
 // "<file>:<function>", each with its reason.
 var contractSkip = map[string]string{
-	"requests.go:requestsRemove": "a POST: the Requests tab's read again (requests-panel), to check the ids it deletes",
+	"requests.go:requestsRemove":  "a POST: the Requests tab's read again (requests-panel), to check the ids it deletes",
+	"requests.go:requestsProcess": "a POST: the Requests tab's read again (requests-panel), to check the request is a failed recording",
 }
 
 // A contract file "<command>.<case>.golden" is one of several documents of
@@ -100,7 +101,7 @@ var contractSkip = map[string]string{
 // here is not checked.
 var contractAbsent = map[string]string{
 	"agent-ls [].default.":                     "no agent has a default",
-	"agent-request-ls .requests[].":            "the fixture worktree has sent no annotated request",
+	"agent-request-ls .requests[].error":       "omitempty: the fixture's recording didn't fail",
 	"overview .worktrees[].queue[].request":    "omitempty: no queued item delivers an annotated request",
 	"agent-usage .rows[].removed":              "omitempty: no removed worktree",
 	"containerfile-check .used":                "containerfile write prints no used key; pack file write does",

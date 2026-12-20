@@ -466,12 +466,14 @@ document.addEventListener("submit", (e) => {
   }
   if (!f.matches("form[data-post]")) return;
   e.preventDefault();
-  if (f.dataset.confirm && !confirm(f.dataset.confirm)) return;
+  const by = e.submitter;
+  // A button's own data-confirm (even "": ask nothing) wins over its form's.
+  const ask = by && by.hasAttribute("data-confirm") ? by.dataset.confirm : f.dataset.confirm;
+  if (ask && !confirm(ask)) return;
   const remove = f.classList.contains("remove");
   if (remove && f.elements.confirm && f.elements.confirm.value !== f.dataset.slug) {
     return toast("Type " + f.dataset.slug + " to confirm.", true);
   }
-  const by = e.submitter;
   post(f, new URLSearchParams(new FormData(f, by)), by && by.hasAttribute("formaction") ? by.formAction : f.action);
 });
 
@@ -2257,3 +2259,14 @@ function mdFormat(box) {
   }
 }
 document.querySelectorAll("[data-md]").forEach(mdFormat);
+
+// A recorded request's timeline (D269): an entry's time plays the video
+// from there.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-seek]");
+  if (!b) return;
+  const v = b.closest("details")?.querySelector("video.req-video");
+  if (!v) return;
+  v.currentTime = Number(b.dataset.seek) || 0;
+  v.play().catch(() => {});
+});

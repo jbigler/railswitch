@@ -678,6 +678,12 @@ body[data-tab=requests] #reqpanel{display:block}
 .req-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:inherit}
 .req-shots{display:flex;flex-wrap:wrap;gap:8px}
 .req-shots img{max-width:16rem;max-height:10rem;border:1px solid var(--border);border-radius:6px;background:var(--bg2)}
+.req-video{display:block;width:100%;max-width:56rem;margin:8px 0;border-radius:6px;background:#000}
+.req-timeline{margin:8px 0;padding-left:1.2rem}
+.req-timeline>li{margin:0 0 10px}
+.req-timeline blockquote{margin:4px 0;padding-left:8px;border-left:3px solid var(--border)}
+.req-timeline ul{margin:4px 0;padding-left:1.2rem}
+.req-timeline .req-shots img{max-width:10rem;max-height:6rem}
 .ext-token{display:block;margin:8px 0;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg2);overflow-wrap:anywhere}
 .db-panel td form{display:inline}
 .db-panel{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(26rem,100%),1fr));align-items:start}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 )
@@ -17,6 +18,9 @@ type CLI interface {
 	// RunInput is Run with stdin written to the command (D86: settings
 	// edits and secret values travel only this way, never in argv).
 	RunInput(ctx context.Context, stdin []byte, args ...string) ([]byte, error)
+	// RunStream is RunInput with stdin read from r as the command reads
+	// it: a recording's video is never held in memory (D265).
+	RunStream(ctx context.Context, r io.Reader, args ...string) ([]byte, error)
 }
 
 // The JSON documents of the read commands, as docs/json.md has them; only
@@ -62,10 +66,12 @@ type worktree struct {
 	Services []service   `json:"services"`
 	Agent    *agent      `json:"agent"`
 	Links    []link      `json:"links"`
-	Tests    *tests      `json:"tests"`  // nil: the project has no test task
-	Queue    []queueItem `json:"queue"`  // the agent work queue (D159)
-	Diff     *diffStat   `json:"diff"`   // its branch's committed changes against its base, local git (D237)
-	Pushed   string      `json:"pushed"` // the commit origin/<branch> names locally (D252); "" none
+	Tests    *tests      `json:"tests"` // nil: the project has no test task
+	Queue    []queueItem `json:"queue"` // the agent work queue (D159)
+	// Processing is its recorded requests waiting to be processed (D266).
+	Processing []string  `json:"processing"`
+	Diff       *diffStat `json:"diff"`   // its branch's committed changes against its base, local git (D237)
+	Pushed     string    `json:"pushed"` // the commit origin/<branch> names locally (D252); "" none
 }
 
 // diffStat is a branch's committed changes against Base, counted with the

@@ -376,7 +376,7 @@ func Finish(ws, slug, id, staged string, durationMS int64) (Record, error) {
 	if !ValidID(id) {
 		return Record{}, fmt.Errorf("agent request: %q is not a request id", id)
 	}
-	unlock, err := lock(ws, slug)
+	unlock, err := lockExisting(ws, slug)
 	if err != nil {
 		return Record{}, err
 	}

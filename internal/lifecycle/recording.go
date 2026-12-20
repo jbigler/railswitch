@@ -65,6 +65,16 @@ func (l *L) ProcessRequest(ctx context.Context, slug, id string) (attachments.Re
 	if err := attachments.Update(ws, slug, id, func(r *attachments.Record) { r.Status, r.Error = attachments.Processing, "" }); err != nil {
 		return r, err
 	}
+	// Stopped (a job cancelled, a signal): failed at once, before the
+	// containers are cleaned up, so it never stays processing with nothing
+	// on it, and Process again can run it.
+	defer context.AfterFunc(ctx, func() {
+		_ = attachments.Update(ws, slug, id, func(r *attachments.Record) {
+			if r.Status == attachments.Processing {
+				r.Status, r.Error = attachments.Failed, errStopped.Error()
+			}
+		})
+	})()
 	unlock, err := transcribe.Lock(ctx, l.WS.Dirs.Data, func() { fmt.Fprintln(l.Err, "waiting to process: another recording is being processed") })
 	if err != nil {
 		return r, l.failRecording(slug, id, err)
@@ -85,13 +95,19 @@ func (l *L) ProcessRequest(ctx context.Context, slug, id string) (attachments.Re
 	defer cancel()
 	done, err := l.processRecording(pctx, slug, id)
 	if err != nil {
-		if errors.Is(pctx.Err(), context.DeadlineExceeded) {
+		switch {
+		case ctx.Err() != nil:
+			err = errStopped
+		case errors.Is(pctx.Err(), context.DeadlineExceeded):
 			err = fmt.Errorf("processing took more than %s", transcribe.Timeout)
 		}
 		return r, l.failRecording(slug, id, err)
 	}
 	return done, nil
 }
+
+// errStopped is why a recording whose processing was stopped failed.
+var errStopped = errors.New("processing was stopped: process it again")
 
 func (l *L) failRecording(slug, id string, err error) error {
 	msg := safefile.Printable(strings.TrimSpace(err.Error()))

@@ -73,8 +73,25 @@ function connection(text) {
 }
 
 function handle(ev) {
-  if (ev.type === "html" || ev.type === "job") swap(ev.id, ev.html);
-  else if (ev.type === "notify") notify(ev);
+  if (ev.type === "html" || ev.type === "job") {
+    swap(ev.id, ev.html);
+    processJobs(false);
+  } else if (ev.type === "notify") notify(ev);
+}
+
+// processJobs reloads the Requests tab when a recording's processing job
+// starts or ends (D269): its row's status changes. seed only notes what
+// the page shows now.
+const processSeen = new Map(); // job element id to state
+function processJobs(seed) {
+  let changed = false;
+  $$(".job[data-process]").forEach((j) => {
+    if (processSeen.get(j.id) !== j.dataset.state) {
+      processSeen.set(j.id, j.dataset.state);
+      changed = true;
+    }
+  });
+  if (changed && !seed && panelShown.startsWith("requests ")) loadPanel();
 }
 
 function swap(id, html) {
@@ -2259,6 +2276,29 @@ function mdFormat(box) {
   }
 }
 document.querySelectorAll("[data-md]").forEach(mdFormat);
+
+processJobs(true);
+
+// A processed recording's player and timeline (D269) load when its row
+// opens (toggle doesn't bubble: caught on the way down).
+document.addEventListener(
+  "toggle",
+  async (e) => {
+    const box = e.target.open && e.target.querySelector?.(":scope > .req-rec[data-timeline]");
+    if (!box || box.dataset.loaded) return;
+    box.dataset.loaded = "1";
+    try {
+      const r = await fetch(box.dataset.timeline, { credentials: "same-origin" });
+      const html = await r.text();
+      if (!r.ok) throw new Error(html.trim() || r.statusText);
+      box.innerHTML = html;
+    } catch (err) {
+      box.dataset.loaded = "";
+      box.textContent = "The recording did not load: " + err.message;
+    }
+  },
+  true,
+);
 
 // A recorded request's timeline (D269): an entry's time plays the video
 // from there.

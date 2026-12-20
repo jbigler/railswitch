@@ -430,6 +430,16 @@ func cmdMachineTranscribe(ctx context.Context, e *env, args []string) int {
 	if fs.NArg() != 0 {
 		return e.usageErr("machine transcribe takes no arguments")
 	}
+	dirs, err := machine.DefaultDirs()
+	if err != nil {
+		return e.fail(err)
+	}
+	// One build at a time: a recording being processed may be building it.
+	unlock, err := transcribe.Lock(ctx, dirs.Data, func() { fmt.Fprintln(e.stderr, "waiting: a recording is being processed") })
+	if err != nil {
+		return e.fail(err)
+	}
+	defer unlock()
 	if ok, err := transcribe.Built(ctx, e.run); err != nil {
 		return e.fail(err)
 	} else if ok {

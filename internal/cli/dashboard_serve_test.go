@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -167,5 +168,37 @@ func TestDashboardServeUsage(t *testing.T) {
 	dashEnv(t)
 	if code, _, errs := runWith(t, &systest.Fake{}, "dashboard", "serve", "x"); code != 2 || errs == "" {
 		t.Errorf("serve x: %d %q", code, errs)
+	}
+}
+
+// zeros is an endless stream of zero bytes.
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) { clear(p); return len(p), nil }
+
+// D265: RunStream streams stdin to the real command as it reads it, and a
+// command that refuses without reading answers at once with its message.
+func TestSelfCLIStream(t *testing.T) {
+	dir := t.TempDir()
+	reads := filepath.Join(dir, "reads")
+	refuses := filepath.Join(dir, "refuses")
+	if err := os.WriteFile(reads, []byte("#!/bin/sh\nn=$(wc -c)\necho \"{\\\"bytes\\\":$n}\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(refuses, []byte("#!/bin/sh\necho 'railswitch: agent request: the agent started before it had attachments' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const size = 64 << 20
+	out, err := (selfCLI{r: sys.Exec{}, exe: reads}).RunStream(context.Background(), io.LimitReader(zeros{}, size))
+	if err != nil || strings.TrimSpace(string(out)) != fmt.Sprintf(`{"bytes":%d}`, size) {
+		t.Fatalf("streamed: %q %v", out, err)
+	}
+	start := time.Now()
+	_, err = (selfCLI{r: sys.Exec{}, exe: refuses}).RunStream(context.Background(), io.LimitReader(zeros{}, 1<<40))
+	if err == nil || !strings.Contains(err.Error(), "started before it had attachments") {
+		t.Fatalf("refusal: %v", err)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("a refusal without reading took %s", d)
 	}
 }

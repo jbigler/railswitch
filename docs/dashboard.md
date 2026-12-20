@@ -367,11 +367,17 @@ checkboxes wrap under its command together, and an add row wraps.
   - **Tests:** as the list says, with the exit code, time and commit,
     and **run tests**.
   - **Requests** (its own tab, D260; only when the project has agents,
-    titled "Requests · N queued" while any wait): the annotated
-    requests the browser extension sent (`docs/extension.md`), from
-    `railswitch --json agent request ls`, with **Delete selected**. A
-    link to the worktree page ending `#requests` (or any tab's key)
-    opens on that tab.
+    titled "Requests · N queued" while any wait): the annotated and
+    recorded requests the browser extension sent (`docs/extension.md`,
+    `docs/recordings.md`), from `railswitch --json agent request ls`,
+    with **Delete selected**. Opening a processed recording loads its
+    player and timeline (`GET /p/<prefix>/<slug>/request-timeline?id=`,
+    from `agent request show`; the video from `request-video?id=`, by
+    exact name with range requests); a failed one, or one processing
+    with no job on it, has **Process again** (`POST
+    /p/<prefix>/<slug>/requests/process`). The tab reloads when a
+    recording's processing job starts or ends. A link to the worktree
+    page ending `#requests` (or any tab's key) opens on that tab.
   - **Database** (its own tab, D208): the snapshots (D157), below, and
     the starting data: the workspace's `db-dumps/`, which a new worktree
     starts from (`railswitch --json db dump ls`): its files, their size
@@ -1001,6 +1007,12 @@ fetches `GET /machine/extension-token` (made, 0600, when there is none)
 and shows it with **Copy**; the page never holds it otherwise. **New
 token**, after a confirm, posts `/machine/extension-token/new`, which
 writes a new one, so the old one stops working at once.
+
+Its **Recordings** section (D266, `docs/recordings.md`) has **Prepare
+recordings**, which posts `/machine/recordings/prepare`: a machine job
+running `railswitch machine transcribe`, which builds the transcription
+image now, so the first recording doesn't wait for it, and does nothing
+once it is built.
 
 ## Docs
 

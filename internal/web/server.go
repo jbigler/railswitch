@@ -137,6 +137,7 @@ func New(c Config) *Server {
 	m.HandleFunc("GET /p/{prefix}/{slug}/request-file", s.requestFile) // ?id=&file=
 	m.HandleFunc("POST /p/{prefix}/{slug}/requests/rm", s.requestsRemove)
 	m.HandleFunc("GET /p/{prefix}/{slug}/request-video", s.requestVideo)        // ?id=
+	m.HandleFunc("GET /p/{prefix}/{slug}/request-timeline", s.requestTimeline)  // ?id=
 	m.HandleFunc("POST /p/{prefix}/{slug}/requests/process", s.requestsProcess) // Process again
 	m.HandleFunc("GET /machine/extension-token", s.machineExtToken)
 	m.HandleFunc("POST /machine/extension-token/new", s.machineExtTokenNew)

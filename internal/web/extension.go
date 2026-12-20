@@ -276,49 +276,55 @@ func (s *Server) extRequest(w http.ResponseWriter, r *http.Request) {
 // app is at ?host=, and answers its {"id", "status": "processing"}; the
 // next overview starts processing it.
 func (s *Server) extRecording(w http.ResponseWriter, r *http.Request) {
-	if p, _ := strconv.Atoi(r.Header.Get("X-Railswitch-Extension-Protocol")); p < recordingProtocol {
-		extError(w, http.StatusConflict, "extension_too_old", "Update the railswitch extension to record.")
-		return
-	}
 	if r.ContentLength > maxRecordingBody {
 		extError(w, http.StatusRequestEntityTooLarge, "body", fmt.Sprintf("the recording is over %d MB", attachments.MaxVideo>>20))
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxRecordingBody)
+	// refuse reads the rest of the upload first: a browser still sending
+	// when the answer comes may show a network error, not the message.
+	refuse := func(code int, kind, msg string) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		extError(w, code, kind, msg)
+	}
+	if p, _ := strconv.Atoi(r.Header.Get("X-Railswitch-Extension-Protocol")); p < recordingProtocol {
+		refuse(http.StatusConflict, "extension_too_old", "Update the railswitch extension to record.")
+		return
+	}
 	p, wt, ok, err := s.worktreeAt(r.Context(), r.URL.Query().Get("host"))
 	if err != nil {
-		extError(w, http.StatusBadGateway, "overview", err.Error())
+		refuse(http.StatusBadGateway, "overview", err.Error())
 		return
 	}
 	if !ok {
-		extError(w, http.StatusNotFound, "worktree", "This page is not a railswitch worktree's app.")
+		refuse(http.StatusNotFound, "worktree", "This page is not a railswitch worktree's app.")
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxRecordingBody)
 	mr, err := r.MultipartReader()
 	if err != nil {
-		extError(w, http.StatusBadRequest, "body", "not a multipart upload: "+err.Error())
+		refuse(http.StatusBadRequest, "body", "not a multipart upload: "+err.Error())
 		return
 	}
 	part, err := mr.NextPart()
 	if err != nil || part.FormName() != "request" {
-		extError(w, http.StatusBadRequest, "body", "the upload's first part is not the request")
+		refuse(http.StatusBadRequest, "body", "the upload's first part is not the request")
 		return
 	}
 	meta, err := io.ReadAll(io.LimitReader(part, attachments.MaxMeta+1))
 	if err != nil || len(meta) > attachments.MaxMeta {
-		extError(w, http.StatusBadRequest, "body", "the request part is unreadable or too large")
+		refuse(http.StatusBadRequest, "body", "the request part is unreadable or too large")
 		return
 	}
 	// agent request --recording reads the request as one line.
 	var line bytes.Buffer
 	if err := json.Compact(&line, meta); err != nil {
-		extError(w, http.StatusBadRequest, "body", "the request part is not JSON")
+		refuse(http.StatusBadRequest, "body", "the request part is not JSON")
 		return
 	}
 	line.WriteByte('\n')
 	video, err := mr.NextPart()
 	if err != nil || video.FormName() != "video" {
-		extError(w, http.StatusBadRequest, "body", "the upload's second part is not the video")
+		refuse(http.StatusBadRequest, "body", "the upload's second part is not the video")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), extRecordingTimeout)
@@ -330,7 +336,7 @@ func (s *Server) extRecording(w http.ResponseWriter, r *http.Request) {
 		if errors.As(err, &tooBig) {
 			code = http.StatusRequestEntityTooLarge
 		}
-		extError(w, code, "request", strings.TrimSpace(err.Error()))
+		refuse(code, "request", strings.TrimSpace(err.Error()))
 		return
 	}
 	var res struct {
@@ -339,7 +345,7 @@ func (s *Server) extRecording(w http.ResponseWriter, r *http.Request) {
 	}
 	if !lastJSON(out, &res) || !attachments.ValidID(res.ID) {
 		log.Printf("dashboard: ext: agent request --recording in %s/%s printed no request: %q", p.Prefix, wt.Slug, out)
-		extError(w, http.StatusBadGateway, "request", "agent request --recording printed no request: see the Requests tab")
+		refuse(http.StatusBadGateway, "request", "agent request --recording printed no request: see the Requests tab")
 		return
 	}
 	wake(s.wakeOV) // the next overview starts processing it

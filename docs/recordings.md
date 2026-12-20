@@ -215,7 +215,7 @@ dashboard serves by exact name with range requests so it seeks
 (`/p/<prefix>/<slug>/request-video?id=<id>`, only `recording.webm`,
 never a link), and shows the timeline beneath it (`agent request show`)
 with each entry's words, actions and frames: an entry's time plays the
-video from there. A failed one has **Process again**, which runs
+video from there. A failed one, or one left processing with no job on it, has **Process again**, which runs
 `agent request process` again.
 
 Processing is a dashboard job, a **side job** (D270): the worktree's

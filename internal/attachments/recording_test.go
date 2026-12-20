@@ -262,3 +262,36 @@ func TestTimeline(t *testing.T) {
 		t.Errorf("message %q", got)
 	}
 }
+
+// wt rm while a recording is processed: finishing or failing it makes
+// nothing again in the removed worktree's place.
+func TestRemovedWhileProcessing(t *testing.T) {
+	ws := t.TempDir()
+	rec, err := ParseRecording(recordingJSON(t, nil), recHost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := WriteRecording(ws, "feat", "20261221-101500-a3f9", rec, bytes.NewReader(webm(4096)), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged, err := Scratch(ws, "feat", "work-"+r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// what wt rm removes
+	for _, p := range []string{Dir(ws, "feat"), Dir(ws, "feat") + ".lock", WorkDir(ws, "feat")} {
+		if err := os.RemoveAll(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Finish(ws, "feat", r.ID, staged, 1000); err == nil {
+		t.Error("finished a request whose worktree is gone")
+	}
+	if err := Update(ws, "feat", r.ID, func(r *Record) { r.Status = Failed }); err != nil {
+		t.Error(err)
+	}
+	if ents, _ := os.ReadDir(filepath.Dir(Dir(ws, "feat"))); len(ents) != 0 {
+		t.Errorf("made again after wt rm: %v", ents)
+	}
+}

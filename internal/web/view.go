@@ -1025,6 +1025,7 @@ type jobView struct {
 	Earlier                                     int // kept lines not shown
 	Dropped                                     bool
 	Conflict                                    bool // refused: the file changed since it was read
+	Process                                     bool // processes a recording: the Requests tab reloads when it ends
 	Lines                                       []string
 }
 
@@ -1048,7 +1049,7 @@ func newJobs(snaps []jobs.Snapshot, rows []row, slug string) jobsView {
 			ID: "job-" + j.ID, Label: j.Spec.Label, State: string(j.State), Class: jobClasses[j.State],
 			Started: j.Started.Local().Format("15:04:05"), Exit: j.Exit,
 			Running: j.State == jobs.StateRunning, CancelURL: "/jobs/" + j.ID + "/cancel",
-			Dropped: j.Dropped, Lines: j.Lines,
+			Dropped: j.Dropped, Lines: j.Lines, Process: strings.HasPrefix(j.Spec.Label, processLabel("")),
 			Conflict: j.State == jobs.StateFailed && slices.ContainsFunc(j.Lines, func(l string) bool { return conflictRe.MatchString(l) }),
 		}
 		if n := len(j.Lines); n > viewLines {

@@ -86,6 +86,14 @@ func TestExtensionRecording(t *testing.T) {
 			t.Errorf("%s: %d, want %d", name, res.StatusCode, c.code)
 		}
 	}
+	// past the 32 MiB of an annotated request: nothing in front caps it
+	video = append(video[:4], bytes.Repeat([]byte{3}, 40<<20)...)
+	if res := send("2", "request", `{"v":1}`); res.StatusCode != 200 {
+		t.Fatalf("40 MB: %d", res.StatusCode)
+	}
+	if in, _ := f.cli.stdinOf(key); len(in) != len(`{"v":1}`)+1+len(video) {
+		t.Errorf("40 MB: the command read %d bytes", len(in))
+	}
 	r := extReq("POST", "/ext/recordings?host=b.ftest.localhost", tok, "moz-extension://x", "")
 	r.Header.Set("X-Railswitch-Extension-Protocol", "2")
 	r.ContentLength = maxRecordingBody + 1
@@ -143,16 +151,32 @@ func TestRequestsTabRecordings(t *testing.T) {
 	w := f.do(req("GET", "/p/ftest/b/requests-panel", nil))
 	body := w.Body.String()
 	for _, want := range []string{
-		"1:23", "(recorded, no note)", `src="/p/ftest/b/request-video?id=20261221-101500-a3f9"`, `data-seek="12.0"`,
-		"this &lt;b&gt;button&lt;/b&gt; should be bigger", "0:12 clicked", "request-file?id=20261221-101500-a3f9&amp;file=4.jpg",
+		"1:23", "(recorded, no note)", `data-timeline="/p/ftest/b/request-timeline?id=20261221-101500-a3f9"`,
 		"Processing failed: nothing was said", `formaction="/p/ftest/b/requests/process"`, `value="20261221-090000-0000"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("panel lacks %q:\n%s", want, body)
 		}
 	}
-	if strings.Contains(body, "\x1b") || strings.Contains(body, "../x") || strings.Contains(body, "20261221-090000-0000/request.md") {
-		t.Error("the panel shows a control character, a name it shouldn't, or a failed recording's request.md")
+	if strings.Contains(body, "\x1b") || strings.Contains(body, "20261221-090000-0000/request.md") || strings.Contains(body, "<video") {
+		t.Error("the panel shows a control character, a failed recording's request.md, or a player before its row opens")
+	}
+	// opened: the player and the timeline
+	w = f.do(req("GET", "/p/ftest/b/request-timeline?id=20261221-101500-a3f9", nil))
+	body = w.Body.String()
+	for _, want := range []string{
+		`src="/p/ftest/b/request-video?id=20261221-101500-a3f9"`, `data-seek="12.0"`,
+		"this &lt;b&gt;button&lt;/b&gt; should be bigger", "0:12 clicked", "request-file?id=20261221-101500-a3f9&amp;file=4.jpg",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("timeline lacks %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "../x") {
+		t.Error("the timeline links a frame name it shouldn't")
+	}
+	if w := f.do(req("GET", "/p/ftest/b/request-timeline?id=../x", nil)); w.Code != http.StatusNotFound {
+		t.Errorf("timeline of a bad id: %d", w.Code)
 	}
 	// the video, with a range
 	dir := filepath.Join(attachments.Dir(ws, "b"), "20261221-101500-a3f9")
@@ -197,6 +221,30 @@ func TestProcessAgain(t *testing.T) {
 	want := []string{testExe, "-C", "/ws/ftest", "-w", "b", "agent", "request", "process", "20261221-090000-0000"}
 	if got := f.run.wait(t, 1); !slices.Equal(got[0], want) {
 		t.Errorf("ran %q, want %q", got[0], want)
+	}
+}
+
+// A recording left processing with no job on it (its run killed outright)
+// can be processed now; one a job is processing can't.
+func TestProcessStuck(t *testing.T) {
+	f := newFixture(t)
+	f.cli.set("--json -C /ws/ftest -w b agent request ls", `{"slug":"b","requests":[
+		{"schema":1,"id":"20261221-090000-0000","kind":"recorded","created_ms":1797740000000,"status":"processing","text":"x","annotations":0,"bytes":5000}]}`)
+	if w := f.do(req("GET", "/p/ftest/b/requests-panel", nil)); !strings.Contains(w.Body.String(), "Process now") {
+		t.Errorf("a stuck recording has no Process now:\n%s", w.Body)
+	}
+	f.run.mu.Lock()
+	f.run.block = make(chan struct{})
+	f.run.mu.Unlock()
+	if w := f.do(req("POST", "/p/ftest/b/requests/process", form("process", "20261221-090000-0000"))); w.Code != http.StatusAccepted {
+		t.Fatalf("process now: %d %s", w.Code, w.Body)
+	}
+	f.run.wait(t, 1)
+	if w := f.do(req("GET", "/p/ftest/b/requests-panel", nil)); strings.Contains(w.Body.String(), "Process now") {
+		t.Error("Process now offered while a job processes it")
+	}
+	if w := f.do(req("POST", "/p/ftest/b/requests/process", form("process", "20261221-090000-0000"))); w.Code != http.StatusBadRequest {
+		t.Errorf("processed twice at once: %d", w.Code)
 	}
 }
 

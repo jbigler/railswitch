@@ -425,8 +425,12 @@ func (s *Server) applyOverview(prefix string, ov overview, err error) {
 		}
 		if _, err := s.c.Jobs.Start(context.Background(), spec); err != nil {
 			s.mu.Lock()
-			if p := s.state[prefix]; p != nil {
-				delete(p.queueTried, spec.Slug) // busy: try again at the next overview
+			if p := s.state[prefix]; p != nil { // try again at the next overview
+				if id, ok := strings.CutPrefix(spec.Label, processLabel("")); ok {
+					delete(p.processTried, id)
+				} else {
+					delete(p.queueTried, spec.Slug) // busy
+				}
 			}
 			s.mu.Unlock()
 		}

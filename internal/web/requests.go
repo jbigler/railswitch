@@ -74,10 +74,9 @@ type requestRow struct {
 	Recorded                           bool
 	What                               string   // "2 marked", or a recording's length
 	Shots                              []string // the element screenshots' URLs
-	Video                              string   // a processed recording's video URL
+	TimelineURL                        string   // a processed recording's player and timeline
 	Failed                             string   // why it failed
-	Timeline                           []timelineRow
-	Narrated                           bool
+	Stuck                              bool     // processing, with no job on it
 }
 
 // timelineRow is a timeline entry as the tab shows it: clicking it seeks
@@ -123,7 +122,7 @@ func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
 			What: fmt.Sprintf("%d marked", rec.Annotations),
 		}
 		if rec.Kind == attachments.KindRecorded {
-			s.recordingRow(r, p, wt.Slug, base, rec, &row)
+			s.recordingRow(p, wt.Slug, base, rec, &row)
 		}
 		for i := 1; i <= min(rec.Annotations, attachments.MaxAnnotations); i++ {
 			row.Shots = append(row.Shots, fmt.Sprintf("%s/request-file?id=%s&file=%d.png", base, rec.ID, i))
@@ -140,8 +139,9 @@ func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
 }
 
 // recordingRow fills row for recorded request rec: its length, why it
-// failed, and once processed its video and timeline.
-func (s *Server) recordingRow(r *http.Request, p projectRow, slug, base string, rec requestRecord, row *requestRow) {
+// failed, and once processed where its player and timeline load from
+// (when the row is opened: one agent request show each).
+func (s *Server) recordingRow(p projectRow, slug, base string, rec requestRecord, row *requestRow) {
 	row.Recorded, row.What = true, "recording"
 	if rec.DurationMS > 0 {
 		row.What = attachments.Clock(rec.DurationMS)
@@ -152,17 +152,43 @@ func (s *Server) recordingRow(r *http.Request, p projectRow, slug, base string, 
 	switch rec.Status {
 	case attachments.Failed:
 		row.Failed = cutRunes(safefile.Printable(rec.Error), 500)
-		return
+	case attachments.Processing:
+		row.Stuck = !s.processing(p.Prefix, slug, rec.ID)
 	case attachments.Queued, attachments.Sent:
-	default:
+		row.TimelineURL = fmt.Sprintf("%s/request-timeline?id=%s", base, rec.ID)
+	}
+}
+
+// timelineView is a processed recording's player and timeline.
+type timelineView struct {
+	Video    string
+	Narrated bool
+	Entries  []timelineRow
+}
+
+// requestTimeline is a processed recording's player and timeline, from
+// agent request show: the Requests tab loads it when its row opens.
+func (s *Server) requestTimeline(w http.ResponseWriter, r *http.Request) {
+	p, wt, ok := s.lookup(w, r)
+	if !ok {
 		return
 	}
-	row.Video = fmt.Sprintf("%s/request-video?id=%s", base, rec.ID)
-	doc, err := readJSON[requestDoc](r.Context(), s.c.CLI, "-C", p.Workspace, "-w", slug, "agent", "request", "show", rec.ID)
-	if err != nil || doc.Timeline == nil {
+	id := r.URL.Query().Get("id")
+	if !attachments.ValidID(id) {
+		http.Error(w, "no such request", http.StatusNotFound)
 		return
 	}
-	row.Narrated = doc.Timeline.Narrated
+	doc, err := readJSON[requestDoc](r.Context(), s.c.CLI, "-C", p.Workspace, "-w", wt.Slug, "agent", "request", "show", id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	if doc.Timeline == nil {
+		http.Error(w, "this request has no timeline", http.StatusNotFound)
+		return
+	}
+	base := worktreePath(p, wt.Slug)
+	v := timelineView{Video: fmt.Sprintf("%s/request-video?id=%s", base, id), Narrated: doc.Timeline.Narrated}
 	for _, e := range doc.Timeline.Entries {
 		tr := timelineRow{At: clock(e.StartMS), Path: cutRunes(safefile.Printable(e.Path), 200), Said: cutRunes(safefile.Printable(e.Said), 4096),
 			Seek: strconv.FormatFloat(float64(e.StartMS)/1000, 'f', 1, 64)}
@@ -173,11 +199,13 @@ func (s *Server) recordingRow(r *http.Request, p projectRow, slug, base string, 
 			if !requestFileRE.MatchString(f.Name) {
 				continue
 			}
-			tr.Frames = append(tr.Frames, frameLink{URL: fmt.Sprintf("%s/request-file?id=%s&file=%s", base, rec.ID, f.Name),
+			tr.Frames = append(tr.Frames, frameLink{URL: fmt.Sprintf("%s/request-file?id=%s&file=%s", base, id, f.Name),
 				Title: f.Name + " · " + cutRunes(safefile.Printable(f.Why), 60) + " · " + clock(f.TMS)})
 		}
-		row.Timeline = append(row.Timeline, tr)
+		v.Entries = append(v.Entries, tr)
 	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.html(w, http.StatusOK, "request-timeline", v)
 }
 
 // requestVideo serves a processed recording's video by exact name from
@@ -227,8 +255,16 @@ func (s *Server) requestsProcess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	i := slices.IndexFunc(doc.Requests, func(rec requestRecord) bool { return rec.ID == id })
-	if i < 0 || doc.Requests[i].Kind != attachments.KindRecorded || doc.Requests[i].Status != attachments.Failed {
-		http.Error(w, "only a failed recording is processed again", http.StatusBadRequest)
+	if i < 0 || doc.Requests[i].Kind != attachments.KindRecorded {
+		http.Error(w, "no such recording", http.StatusBadRequest)
+		return
+	}
+	switch st := doc.Requests[i].Status; {
+	case st == attachments.Failed:
+	case st == attachments.Processing && !s.processing(p.Prefix, wt.Slug, id):
+		// left processing with nothing on it (a run killed outright)
+	default:
+		http.Error(w, "only a failed recording, or one no job is processing, is processed again", http.StatusBadRequest)
 		return
 	}
 	s.start(w, r, s.processSpec(p, wt.Slug, id), nil, worktreePath(p, wt.Slug))
@@ -306,6 +342,14 @@ func byteSize(n int64) string {
 		return fmt.Sprintf("%d KB", (n+1023)>>10)
 	}
 	return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+}
+
+// processing reports whether a job of this dashboard is processing
+// recorded request id.
+func (s *Server) processing(prefix, slug, id string) bool {
+	return slices.ContainsFunc(s.c.Jobs.Jobs(prefix, slug), func(j jobs.Snapshot) bool {
+		return j.State == jobs.StateRunning && j.Spec.Label == processLabel(id)
+	})
 }
 
 // recordingsPrepare builds the transcription image ahead of the first

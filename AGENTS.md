@@ -7,7 +7,7 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 - The gotchas that render lints and preflight checks guard against: `docs/gotchas.md`. Add a row when you add a guard.
 - The project's own terms: `GLOSSARY.md`. Add a term there when a change names a new concept.
 - `--json` schemas: `docs/json.md`.
-- Features: `docs/dashboard.md`, `docs/packs.md`, `docs/templates.md`, `docs/libraries.md`, `docs/firewall.md`, `docs/nvim.md`, `docs/completion.md`, and `docs/extension.md`. The user guide is `docs/guide/`.
+- Features: `docs/dashboard.md`, `docs/packs.md`, `docs/templates.md`, `docs/libraries.md`, `docs/firewall.md`, `docs/nvim.md`, `docs/completion.md`, `docs/extension.md`, and `docs/recordings.md` (designed, not built yet). The user guide is `docs/guide/`.
 
 ## Commands
 - `make check` runs `gofmt -l` (must print nothing), `go vet ./...`, `staticcheck ./...`, `go test ./...`, and `node --test` over `internal/web/jstest/` and `internal/extension/jstest/`. Staticcheck runs through `go run` at the Makefile's `STATICCHECK_VERSION`, so there is nothing to install. The JS tests need Node 18 or later and no packages.

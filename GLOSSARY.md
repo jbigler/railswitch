@@ -80,6 +80,22 @@ _Avoid_: annotation message, pick message, feedback
 What the user asks an agent to do, shown in a recording of the page with their narration, delivered to the worktree's agent as one message.
 _Avoid_: recording message, video feedback
 
+**Narration**:
+What the user says while recording a recorded request, turned into text for the agent.
+_Avoid_: voice-over, audio, commentary
+
+**Action log**:
+What the user did during a recording, each with its moment: the clicks, page changes, where scrolling stopped and the form fields they moved to, never what they typed.
+_Avoid_: event log, click log, trace
+
+**Timeline**:
+A recorded request as the agent reads it: the narration, the action log and the frames, merged in order of time.
+_Avoid_: transcript, summary, storyboard
+
+**Frame**:
+A still picture taken from a recording at a moment that matters, which the agent can look at.
+_Avoid_: screenshot, thumbnail, keyframe
+
 **Attachment**:
 A file that comes with an annotated or recorded request, such as a screenshot, kept on the host for the worktree's agents to read but never change, and deleted with the worktree.
 _Avoid_: upload, handoff, inbox item

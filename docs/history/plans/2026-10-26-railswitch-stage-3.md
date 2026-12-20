@@ -18,7 +18,7 @@ Sharing is a new env layer (7) plus `tailscale serve` on each worktree's own HTT
 
 **Spec:**
 - `handoff/HANDOFF.md`: §4 Machine-wide layer, §3.7 layer 7, §7, §8 Stage 3, §9 open items;
-- the roadmap's Stage 3 section and decisions D1–D45 in `docs/superpowers/plans/2026-10-25-railswitch-roadmap.md`;
+- the roadmap's Stage 3 section and decisions D1–D45 in `docs/roadmap.md`;
 - the Machine board in `docs/reference/design-data.md` §6.
 
 **User decisions, 2026-10-26, binding:**
@@ -30,7 +30,7 @@ Sharing is a new env layer (7) plus `tailscale serve` on each worktree's own HTT
 
 ## Global Constraints
 
-Every Global Constraint of `docs/superpowers/plans/2026-10-25-railswitch-stages-0-2.md` still holds: names, paths, argv-only runner, timeouts, secrets, hardening, schema versions, `--json`, loopback-only publishing, exact names, no prune, `safefile`, the pinned port table and `make check` before every commit. Added or changed here:
+Every Global Constraint of `docs/history/plans/2026-10-25-railswitch-stages-0-2.md` still holds: names, paths, argv-only runner, timeouts, secrets, hardening, schema versions, `--json`, loopback-only publishing, exact names, no prune, `safefile`, the pinned port table and `make check` before every commit. Added or changed here:
 
 - **Subnets:**
   - projects get `10.214.<n>.0/24` with n in **0..254**;

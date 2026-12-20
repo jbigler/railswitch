@@ -14,7 +14,7 @@ import (
 // sides' lines: this catches two branches taking one number, and a row both
 // edited, now there twice.
 func TestRoadmapRows(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "docs", "superpowers", "plans", "2026-10-25-railswitch-roadmap.md"))
+	data, err := os.ReadFile(filepath.Join("..", "docs", "roadmap.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

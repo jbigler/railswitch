@@ -128,7 +128,7 @@ func TestRequestsTab(t *testing.T) {
 	f.cli.mu.Unlock()
 	w := f.do(req("GET", "/p/ftest/b/requests-panel", nil))
 	body := w.Body.String()
-	for _, want := range []string{"Make it &lt;b&gt;blue&lt;/b&gt;", "/p/ftest/b/request-file?id=20261220-150000-abcd&amp;file=2.png", "1 queued", `value="20261220-150000-abcd"`} {
+	for _, want := range []string{"Make it &lt;b&gt;blue&lt;/b&gt;", "/p/ftest/b/request-file?id=20261220-150000-abcd&amp;file=2.png", "1 queued", `value="20261220-150000-abcd"`, `data-select-all="id"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("panel lacks %q:\n%s", want, body)
 		}

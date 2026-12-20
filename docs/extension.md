@@ -210,7 +210,7 @@ with the queued count ("Requests · 2 queued"). Requests appear only
 there, not on Overview: an open agent hides Overview's other cards
 (D260). The tab lists `agent request ls`, newest first: time, status,
 the first line of the text, annotations and size, each row with a
-checkbox. **Delete selected** asks first, then runs `agent request rm`
+checkbox, and one in the header that selects them all. **Delete selected** asks first, then runs `agent request rm`
 with the ids as a job. Opening a row shows the whole text and the
 screenshots, which the dashboard serves by exact name from the
 request's folder (`/p/<prefix>/<slug>/request-file?id=<id>&file=<n>.png`

@@ -886,6 +886,23 @@ document.addEventListener("change", (e) => {
   if (e.target.matches("select[data-submit]")) e.target.form.submit();
 });
 
+// A select-all checkbox (the Requests tab's): ticks or clears its form's
+// boxes named data-select-all, and shows mixed when only some are.
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  const f = t.form;
+  if (!f || t.type !== "checkbox") return;
+  const all = f.querySelector("[data-select-all]");
+  if (!all) return;
+  const boxes = [...f.elements].filter((b) => b.type === "checkbox" && b.name === all.dataset.selectAll);
+  if (t === all) boxes.forEach((b) => (b.checked = all.checked));
+  else if (t.name === all.dataset.selectAll) {
+    const n = boxes.filter((b) => b.checked).length;
+    all.checked = n === boxes.length;
+    all.indeterminate = n > 0 && n < boxes.length;
+  }
+});
+
 document.addEventListener("change", (e) => {
   if (!e.target.matches(".colors-form select.preset")) return;
   const f = e.target.form;

@@ -1,13 +1,10 @@
 # The browser extension
 
-Status: built, not yet released (D255–D260). Built: `agent request`,
-`agent request ls` and `rm`, the attachments and their mount, the
-dashboard's `/ext/` routes and token, the Machine page section, the
-Requests tab, the extension itself and `railswitch extension path`. Not
-built: release signing and `update_url` (so Firefox and Zen don't update
-it yet), and the release downloads the Machine page links. The Gecko id is
-`railswitch@jbigler.github.io` (D261), fixed for good by the first
-signed release. The last section lists what is still to check.
+Status: built (D255–D262); signing not yet run. A release signs the
+extension for Firefox and Zen once the repository has the AMO keys
+(`AMO_JWT_ISSUER`, `AMO_JWT_SECRET`); until a release carries
+`railswitch.xpi`, install it with `railswitch extension path`. The last
+section lists what is still to check.
 
 The railswitch extension lets you point at a worktree's app in your own
 browser (Firefox, Zen or Chrome) and send the worktree's agent an
@@ -42,6 +39,32 @@ section:
   dashboard's address if it isn't `http://railswitch.localhost:7700`.
   **New token** stops the old one at once; the extension then asks for
   the new one.
+
+## Releasing it
+
+The extension has its own version, `version` in
+`internal/extension/files/manifest.json`, apart from railswitch's.
+Mozilla signs a version once, so any change to the extension's files
+raises it (`TestVersionBumped` fails until it does, then `go test
+./internal/extension -update` records it). A release (`v*` tag) runs
+`tools/extension/release.sh` (D262):
+
+- `railswitch-chrome.zip`: the folder, for Chrome.
+- `railswitch.xpi`: signed by Mozilla as **unlisted** (not on the add-on
+  store; `web-ext sign --channel unlisted` with the AMO keys from the
+  repository's secrets, through the environment). A version the previous
+  release already signed is reused from it, not signed again.
+- `updates.json`: the extension's version, its `.xpi`'s link and
+  sha256. The manifest's `update_url` is
+  `https://github.com/jbigler/railswitch/releases/latest/download/updates.json`,
+  so Firefox and Zen update an installed extension from the latest
+  release.
+
+To set it up once: sign in at `https://addons.mozilla.org/developers/`
+with a Firefox account and accept the developer agreement; make API
+credentials at `https://addons.mozilla.org/developers/addon/api/key/`;
+store them with `gh secret set AMO_JWT_ISSUER` and `gh secret set
+AMO_JWT_SECRET`, which prompt for the value.
 
 ## Annotating
 
@@ -253,10 +276,10 @@ running agent to confirm:
   app whose CSP sets `img-src 'self'`. If Firefox blocks it, crop and
   encode in the background script with `createImageBitmap` and
   `OffscreenCanvas`.
-- Signing in CI: `web-ext sign --channel unlisted` (Node, in the
-  workflow only) or Mozilla's API directly; the AMO keys as repository
-  secrets; signing only when the extension's version changed, since a
-  version is signed once; `update_url` and its `updates.json`.
+- The first signed release: that `web-ext sign` creates the unlisted
+  add-on under the Gecko id, that AMO's checks pass the manifest (both
+  `background.scripts` and `service_worker`), and that Firefox and Zen
+  then update from `updates.json` (GitHub's `latest/download` redirect).
 - That the attachments mount reads correctly as the agent's user under
   rootless podman, as `~/notes` does (the folder is 0700 on the host,
   as the notes inbox is).

@@ -1,0 +1,8 @@
+:root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+body { margin: 0; padding: 12px; width: 260px; }
+p { margin: 0 0 10px; }
+.muted { opacity: 0.7; }
+.warn { color: #c0392b; }
+.row { display: flex; gap: 8px; margin-bottom: 10px; }
+button { flex: 1; padding: 8px; font: inherit; cursor: pointer; }
+button:disabled { cursor: default; }

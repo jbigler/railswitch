@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>railswitch recorder</title>
+<link rel="stylesheet" href="recorder.css">
+</head>
+<body>
+<p id="where" class="muted"></p>
+<div class="row">
+<span id="timer" class="timer">0:00</span>
+<meter id="level" min="0" max="1" value="0" title="Microphone"></meter>
+</div>
+<div class="row">
+<button id="start">Start</button>
+<button id="stop" disabled>Stop</button>
+</div>
+<label for="note">Note (optional)</label>
+<textarea id="note" rows="4" maxlength="3000" placeholder="What you want, if you'd rather type it"></textarea>
+<div class="row">
+<button id="send" disabled>Send</button>
+</div>
+<p id="status" role="status"></p>
+<p class="muted small">Keep this window open while recording: it holds the recording. It may sit behind the browser.</p>
+<script src="logic.js"></script>
+<script src="dash.js"></script>
+<script src="recorder.js"></script>
+</body>
+</html>

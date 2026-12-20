@@ -1,15 +1,16 @@
 {
   "manifest_version": 3,
   "name": "railswitch",
-  "version": "1.0.3",
-  "description": "Annotate a railswitch worktree's app and send its agent what you want changed.",
-  "action": { "default_title": "Annotate this page for the worktree's agent" },
-  "background": { "scripts": ["logic.js", "background.js"], "service_worker": "background.js" },
+  "version": "1.1.1",
+  "description": "Annotate or record a railswitch worktree's app and send its agent what you want changed.",
+  "action": { "default_title": "railswitch: annotate or record this page", "default_popup": "popup.html" },
+  "background": { "scripts": ["logic.js", "dash.js", "background.js"], "service_worker": "background.js" },
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["http://railswitch.localhost/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "optional_host_permissions": ["<all_urls>"],
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "commands": {
-    "_execute_action": { "suggested_key": { "default": "Alt+Shift+A" }, "description": "Annotate this page" }
+    "annotate": { "suggested_key": { "default": "Alt+Shift+A" }, "description": "Annotate this page" }
   },
   "browser_specific_settings": {
     "gecko": { "id": "railswitch@jbigler.github.io", "strict_min_version": "140.0", "update_url": "https://github.com/jbigler/railswitch/releases/latest/download/updates.json", "data_collection_permissions": { "required": ["none"] } }

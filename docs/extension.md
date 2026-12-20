@@ -68,10 +68,12 @@ AMO_JWT_SECRET`, which prompt for the value.
 
 ## Annotating
 
-1. Open the worktree's app in the browser and click the extension's
-   button (or press its shortcut, Alt+Shift+A). The extension asks the
-   dashboard which worktree serves the page; on any other page it says
-   "Not a railswitch page" and does nothing.
+1. Open the worktree's app in the browser, click the extension's button
+   and choose **Annotate** (or press its shortcut, Alt+Shift+A, which
+   starts annotating at once). The button's menu asks the dashboard
+   which worktree serves the page; on any other page it says "Not a
+   railswitch page" and offers nothing. Its **Record** makes a
+   recorded request instead (`docs/recordings.md`).
 2. In annotate mode, hovering outlines an element. **Click** annotates
    that element; **drag** annotates an area, described by the smallest
    element that contains it. Each gets a numbered badge, and you can
@@ -260,14 +262,14 @@ or `<n>-context.jpg`, only names `agent request` writes, with
 - Screenshots and the page go only to the worktree's own agents.
 - The extension asks for `activeTab`, `scripting` and `storage`, and
   host access to the dashboard only: it reads a page only after you
-  click its button there.
+  click its button there. Recording alone asks for all-sites access,
+  optional and only when you first start one (D271,
+  `docs/recordings.md`).
 - Attachments are read-only inside containers, and railswitch writes
   every file name.
 
 ## Later
 
-- **Recorded requests**: a recording of the page with your narration,
-  into the same attachments folder, designed in `docs/recordings.md`.
 - **Send the whiteboard**: the Whiteboard tab's picture as an
   attachment of a new request.
 - An ACP chat with Claude Code (through `claude-agent-acp`) in the
@@ -282,7 +284,9 @@ running agent to confirm:
   (`background.scripts` beside `service_worker`; Chrome warns about the
   first and uses the second).
 - That `activeTab` covers `tabs.captureVisibleTab` and script injection
-  in Firefox and Zen, so no `*.localhost` host permission is needed.
+  in Firefox and Zen, so annotating needs no host permission for the
+  app (from Firefox 126 it does: `captureVisibleTab` takes `activeTab`
+  or `<all_urls>`).
 - That the content script decodes the screenshot (a `data:` URL) on an
   app whose CSP sets `img-src 'self'`. If Firefox blocks it, crop and
   encode in the background script with `createImageBitmap` and

@@ -191,9 +191,15 @@ railswitch browser extension in your own Firefox, Zen or Chrome:
    `manifest.json`.
 2. On the dashboard's Machine page, **Browser extension**, click **Show
    token**, copy it, and paste it into the extension's settings.
-3. Open a worktree's app, click the extension's button (Alt+Shift+A),
-   click elements or drag over areas, write what should change, and
-   **Send**.
+3. Open a worktree's app, click the extension's button, choose
+   **Annotate** (or press Alt+Shift+A), click elements or drag over
+   areas, write what should change, and **Send**.
+4. Or choose **Record**: click through the app and say what you want,
+   then **Stop** and **Send**. railswitch turns what you said and
+   clicked into text and stills on your machine, and the agent gets
+   them a minute or so later (`docs/recordings.md`). The first
+   recording builds a 1.4 GB transcription image; the Machine page's
+   **Prepare recordings** builds it ahead.
 
 The default agent gets your text and a line pointing at
 `~/attachments/<id>/request.md`, which holds each annotation's

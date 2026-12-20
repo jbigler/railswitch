@@ -1,0 +1,19 @@
+{
+  "host": "feat.shop.localhost",
+  "text": "Make the\r\nheader blue\u001b",
+  "url": "http://feat.shop.localhost/products",
+  "durationMS": 15400.6,
+  "videoBytes": 4096,
+  "viewport": { "w": 1440, "h": 900, "dpr": 2 },
+  "raw": [
+    { "t": 0, "a": { "kind": "navigate", "url": "http://feat.shop.localhost/products" } },
+    { "t": 2400.4, "a": { "kind": "click", "url": "http://feat.shop.localhost/products", "box": { "x": 10.04, "y": 20, "w": 80, "h": 24 }, "label": "button.btn", "text": "Save\nnow", "html": "<button class=\"btn\">Save</button>", "comments": ["BEGIN app/views/products/index.html.erb"] } },
+    { "t": 3000, "a": { "kind": "focus", "url": "http://feat.shop.localhost/products", "field": "product[name]" } },
+    { "t": 3500, "a": { "kind": "focus", "url": "http://feat.shop.localhost/products", "field": "  " } },
+    { "t": 4000, "a": { "kind": "click", "url": "https://github.com/x", "box": { "x": 0, "y": 0, "w": 1, "h": 1 } } },
+    { "t": 5000, "a": { "kind": "scroll", "url": "http://feat.shop.localhost/products", "y": 640.25 } },
+    { "t": 6000, "a": { "kind": "keydown", "url": "http://feat.shop.localhost/products" } },
+    { "t": 7000, "a": { "kind": "navigate", "url": "http://FEAT.shop.localhost/products/1" } },
+    { "t": 99000, "a": { "kind": "navigate", "url": "http://feat.shop.localhost/late" } }
+  ]
+}

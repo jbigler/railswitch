@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+body { margin: 0; padding: 12px; }
+p { margin: 0 0 10px; }
+.muted { opacity: 0.7; }
+.small { font-size: 12px; }
+.row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.timer { font: 600 22px ui-monospace, monospace; min-width: 4.5em; }
+.timer.ending { color: #c0392b; }
+meter { flex: 1; height: 12px; }
+button { flex: 1; padding: 8px; font: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+label { display: block; margin-bottom: 4px; }
+textarea { box-sizing: border-box; width: 100%; font: inherit; margin-bottom: 10px; }
+.ok { color: #1e8449; }
+.warn { color: #c0392b; }
+a { cursor: pointer; }

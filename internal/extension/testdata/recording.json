@@ -1,0 +1,53 @@
+{
+  "v": 1,
+  "text": "Make the\nheader blue",
+  "url": "http://feat.shop.localhost/products",
+  "duration_ms": 15401,
+  "video_bytes": 4096,
+  "viewport": {
+    "w": 1440,
+    "h": 900,
+    "dpr": 2
+  },
+  "actions": [
+    {
+      "t_ms": 0,
+      "kind": "navigate",
+      "url": "http://feat.shop.localhost/products"
+    },
+    {
+      "t_ms": 2400,
+      "kind": "click",
+      "url": "http://feat.shop.localhost/products",
+      "box": {
+        "x": 10,
+        "y": 20,
+        "w": 80,
+        "h": 24
+      },
+      "label": "button.btn",
+      "text": "Save now",
+      "html": "<button class=\"btn\">Save</button>",
+      "comments": [
+        "BEGIN app/views/products/index.html.erb"
+      ]
+    },
+    {
+      "t_ms": 3000,
+      "kind": "focus",
+      "url": "http://feat.shop.localhost/products",
+      "field": "product[name]"
+    },
+    {
+      "t_ms": 5000,
+      "kind": "scroll",
+      "url": "http://feat.shop.localhost/products",
+      "y": 640.3
+    },
+    {
+      "t_ms": 7000,
+      "kind": "navigate",
+      "url": "http://FEAT.shop.localhost/products/1"
+    }
+  ]
+}

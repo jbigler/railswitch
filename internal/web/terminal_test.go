@@ -416,7 +416,8 @@ func TestTTYDetach(t *testing.T) {
 // TestTTYEndedUnseen: a program that ends with no page attached keeps its
 // last output and exit code for the next page, once.
 func TestTTYEndedUnseen(t *testing.T) {
-	f, srv := ttyFixture(t, "echo started; read x; echo result; exit 4")
+	// the pause lets the server see the page go before the program ends
+	f, srv := ttyFixture(t, "echo started; read x; sleep 0.5; echo result; exit 4")
 	const path = "/p/ftest/tty/b/shell?cols=80&rows=24"
 	c, _, err := dialTTY(t, srv, path, "", true)
 	if err != nil {

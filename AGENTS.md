@@ -7,7 +7,7 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 - The gotchas that render lints and preflight checks guard against: `docs/gotchas.md`. Add a row when you add a guard.
 - The project's own terms: `GLOSSARY.md`. Add a term there when a change names a new concept.
 - `--json` schemas: `docs/json.md`.
-- Features: `docs/dashboard.md`, `docs/packs.md`, `docs/templates.md`, `docs/libraries.md`, `docs/firewall.md`, `docs/nvim.md`, `docs/completion.md`, `docs/extension.md`, and `docs/recordings.md` (partly built). The user guide is `docs/guide/`.
+- Features: `docs/dashboard.md`, `docs/packs.md`, `docs/templates.md`, `docs/libraries.md`, `docs/firewall.md`, `docs/nvim.md`, `docs/completion.md`, `docs/extension.md`, and `docs/recordings.md`. The user guide is `docs/guide/`.
 
 ## Commands
 - `make check` runs `gofmt -l` (must print nothing), `go vet ./...`, `staticcheck ./...`, `go test ./...`, and `node --test` over `internal/web/jstest/` and `internal/extension/jstest/`. Staticcheck runs through `go run` at the Makefile's `STATICCHECK_VERSION`, so there is nothing to install. The JS tests need Node 18 or later and no packages.
@@ -82,7 +82,7 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 - `internal/agentstatus`: the agents' status files (D58), read as hostile.
 - `internal/agentqueue`: a worktree's agent work queue (D159), host-side; `lifecycle.QueueNext` delivers it.
 - `internal/extension`: the browser extension's files (`files/`, embedded), which `extension path` writes out; its logic's `node:test` tests in `jstest/`.
-- `internal/attachments`: annotated and recorded requests (D255–D259, D263–D268): checks what the browser extension sends, writes the files agents read at `~/attachments`, keeps each request's record, and builds a recording's timeline from what `internal/transcribe` found.
+- `internal/attachments`: annotated and recorded requests (D255–D259, D263–D271): checks what the browser extension sends, writes the files agents read at `~/attachments`, keeps each request's record, and builds a recording's timeline from what `internal/transcribe` found.
 - `internal/transcribe`: the machine's transcription image (D266), embedded and built at first use, and its locked-down runs; all it writes is hostile.
 - `internal/gitguard`: git-guard (D60), which checks hooks and git config that containers can write.
 - `internal/gitshadow`: a host-private stand-in for a repository's common git dir.

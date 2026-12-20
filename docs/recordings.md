@@ -1,12 +1,8 @@
 # Recorded requests
 
-Status: partly built (D263–D270). Built: processing on the host
-(`agent request --recording`, `agent request process`, `agent request
-show`, `machine transcribe`) and the dashboard (`POST /ext/recordings`,
-the processing job, the Requests tab's player, Prepare recordings). Not
-built yet: the extension's recorder. This page describes the feature as
-it will work; building the rest makes the code match it, then removes
-this line and the last section.
+Status: built (D263–D271). The recorder ran end to end in Chromium and
+in release Firefox (162), driven by a script with fake media; the last
+section lists what only a person at the browser can check.
 
 A **recorded request** shows a worktree's agent what you want instead
 of describing it: you record the app's tab while you click through it
@@ -23,20 +19,20 @@ to replay.
 
 ## Recording
 
-1. On a worktree's app, open the extension's button menu and choose
-   **Record** (beside **Annotate**). The first time, the extension asks
-   for access to `http://*.localhost/*` (to follow you across the app's
-   pages) and the browser asks for the microphone. Annotating needs
-   neither and keeps working if you refuse.
-2. A small recorder window opens: **Start**, **Stop**, a timer, a
-   microphone level, and a note field. **Start** captures that one tab:
-   Chrome records it directly (its "this tab is being shared" bar
-   shows); Firefox and Zen show their picker with that tab offered.
-   Never the whole screen.
-3. Click through the app and say what you want. Each worktree app page
-   you open while recording shows a small "● Recording 01:23 · Stop"
-   badge, kept out of the frames where the browser allows. Other sites
-   get nothing.
+1. On a worktree's app, click the extension's button and choose
+   **Record** (beside **Annotate**). A small recorder window opens:
+   **Start**, **Stop**, a timer, a microphone level, and a note field.
+   A tab has one recorder: **Record** again brings its window forward,
+   unless what it recorded was sent.
+2. **Start** begins. The first time, the extension asks for access to
+   all sites (the browser words it "Access your data for all
+   websites"), and the browser asks for the microphone. Annotating
+   needs neither and keeps working if you refuse. Without the
+   microphone it records silently, and your note says what you want.
+3. Click through the app and say what you want. The extension's button
+   shows **REC** on the recorded tab. Nothing is added to the page, so
+   nothing of the extension's shows in the frames. The recorder window
+   may sit behind the browser, but it must stay open.
 4. **Stop** (or the 5 minute limit; a countdown shows in the last 30
    seconds) ends it. Type a note if you like, then **Send**. The window
    says the request was received and is being processed, with a link to
@@ -44,8 +40,13 @@ to replay.
 
 What is recorded:
 
-- The tab's picture, at 15 frames a second and the tab's size up to
-  1920 px wide, about 2.5 Mbit/s (5 minutes is about 95 MB), as WebM.
+- **Snapshots** of the tab: the extension takes the visible page's
+  picture (`tabs.captureVisibleTab`) about 4 times a second (2 in
+  Chrome, its limit), and once more just after each click and page
+  change, and records them as WebM video at most 1920 px wide. Only
+  the page itself, never the browser's own bars, other tabs or other
+  windows. While the tab shows another site, or another tab is in
+  front, the video shows a "paused" card instead.
 - Your microphone. Not the tab's own sound.
 - The **action log**: each click, with the clicked element described as
   an annotation describes it (tag, id or class, its text, trimmed HTML,
@@ -53,8 +54,10 @@ What is recorded:
   view's template); each page change with its URL, in-app navigation
   included; where scrolling stopped, once each time it stops; and a
   form field getting focus, by its name or label only. Key presses and
-  field values are never recorded, so a password typed while recording
-  reaches neither the disk nor the agent.
+  field values are never logged, so a password typed while recording
+  reaches neither the log nor the agent. The snapshots show the page as
+  you see it, though: text in a field shows as you typed it (a password
+  field shows dots).
 
 The recorder window, not the page, holds the recording, so it survives
 the page reloading as you click. The extension needs the dashboard to
@@ -247,19 +250,25 @@ lock, then finds the request done and ends.
 - The video, audio and log never leave the machine. Transcription runs
   with no network.
 - Field values and key presses are never logged.
-- The extension's `*.localhost` access is optional and asked for only
-  when you first record; it runs its log and badge only in worktree app
-  pages, and only while a recording runs.
+- The extension's all-sites access is optional and asked for only when
+  you first record. It needs it because only that lets a snapshot
+  follow the tab across page loads (Firefox's `activeTab` ends at each
+  one). It uses it only on the recorded tab, while a recording runs:
+  its log goes only into worktree app pages, and snapshots of any
+  other site are never taken.
 - Everything from the page is hostile: checked, size-capped, fenced in
   `request.md`, and passed through `safefile.Printable` before a
   terminal shows it.
 
 ## To check while building
 
-- That `getDisplayMedia` works from an extension window in Firefox and
-  Zen, and which tab their picker offers first; that Chrome's
-  `tabCapture` stream id reaches the recorder window.
-- Whether the badge can be kept out of the captured frames, or must hide
-  for a moment around each frame the log asks for.
-- That a 150 MB upload streams from the browser through the dashboard
-  within its 2 minute bound.
+Driven runs covered recording, the action log across page loads and
+`pushState`, the upload, its checks, and processing with narration.
+They couldn't cover:
+
+- The prompts: Start's all-sites prompt and the microphone prompt in
+  the recorder window (the runs granted both ahead).
+- A form field getting focus in Firefox (the driven app window sat
+  behind the recorder, so it got no focus events).
+- Snapshots on a large real page: about 4 a second without slowing it.
+- Zen, and Alt+Shift+A still annotating in one step.

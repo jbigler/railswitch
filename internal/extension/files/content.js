@@ -179,16 +179,6 @@
 
   // comments are the HTML comments before el and before each of its
   // ancestors, nearest first: where a framework names the template.
-  function comments(el) {
-    const out = [];
-    for (let n = el; n && n !== document && out.length < L.limits.comments; n = n.parentNode) {
-      for (let s = n.previousSibling; s && out.length < L.limits.comments; s = s.previousSibling) {
-        if (s.nodeType === Node.COMMENT_NODE) out.push(L.clean(s.data.trim(), L.limits.comment, true));
-      }
-    }
-    return out;
-  }
-
   function styles(el) {
     const cs = getComputedStyle(el);
     const out = {};
@@ -199,13 +189,6 @@
     return out;
   }
 
-  function label(el) {
-    let s = el.tagName.toLowerCase();
-    if (el.id) s += "#" + el.id;
-    else if (typeof el.className === "string" && el.className.trim()) s += "." + el.className.trim().split(/\s+/).slice(0, 2).join(".");
-    return L.clean(s, 80, false);
-  }
-
   async function annotate(kind, el, box) {
     busy = true;
     say("Taking the screenshot…");
@@ -213,7 +196,7 @@
       const shots = await screenshots(box);
       const eb = boxOf(el);
       items.push({
-        kind, el, note: "", label: label(el),
+        kind, el, note: "", label: L.label(el),
         rel: { x: box.x - eb.x, y: box.y - eb.y, w: box.w, h: box.h },
         data: {
           kind,
@@ -221,7 +204,7 @@
           viewport: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 },
           box,
           html: L.trimHTML(el.outerHTML, L.limits.html),
-          comments: comments(el),
+          comments: L.comments(el),
           styles: styles(el),
           screenshot: shots.element,
           context: shots.context,

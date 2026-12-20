@@ -256,7 +256,7 @@ or `<n>-context.jpg`, only names `agent request` writes, with
 ## Later
 
 - **Recorded requests**: a recording of the page with your narration,
-  into the same attachments folder.
+  into the same attachments folder, designed in `docs/recordings.md`.
 - **Send the whiteboard**: the Whiteboard tab's picture as an
   attachment of a new request.
 - An ACP chat with Claude Code (through `claude-agent-acp`) in the

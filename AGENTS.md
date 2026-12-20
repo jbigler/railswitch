@@ -7,7 +7,7 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 - The gotchas that render lints and preflight checks guard against: `docs/gotchas.md`. Add a row when you add a guard.
 - The project's own terms: `GLOSSARY.md`. Add a term there when a change names a new concept.
 - `--json` schemas: `docs/json.md`.
-- Features: `docs/dashboard.md`, `docs/packs.md`, `docs/templates.md`, `docs/libraries.md`, `docs/firewall.md`, `docs/nvim.md`, and `docs/completion.md`. The user guide is `docs/guide/`.
+- Features: `docs/dashboard.md`, `docs/packs.md`, `docs/templates.md`, `docs/libraries.md`, `docs/firewall.md`, `docs/nvim.md`, `docs/completion.md`, and `docs/extension.md` (designed, not built yet). The user guide is `docs/guide/`.
 
 ## Commands
 - `make check` runs `gofmt -l` (must print nothing), `go vet ./...`, `staticcheck ./...`, `go test ./...`, and `node --test internal/web/jstest/*.test.js`. Staticcheck runs through `go run` at the Makefile's `STATICCHECK_VERSION`, so there is nothing to install. The JS tests need Node 18 or later and no packages.
@@ -19,6 +19,7 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 ## Every change
 - Run `make check` before every commit.
 - A behaviour change updates its doc in `docs/`. A new design choice gets a Dnn row in the roadmap.
+- Design a new feature in the doc it will have once built, before any code: `docs/<feature>.md` describes the finished behaviour, starts with `Status: designed, not built yet`, and ends with a `To check while building` list of the open facts. Its decisions go in as Dnn rows and its new terms in `GLOSSARY.md`, in the same PR. That doc is the feature's only design document; building it makes the code match the doc, then removes the status line and the list.
 - Every read command takes `--json` and prints one JSON document (D40). Its schema goes in `docs/json.md`.
 - A read the dashboard makes has a file in `testdata/contract/` (the dashboard contract, D197). A new or changed read: add the file with its arguments on line 1 (`{"args", "stdin"}` for a read with stdin), run `go test ./internal/cli -run TestDashboardContract -update`, then `go test ./internal/web`. A new or changed action: test its route, run `go test ./internal/web -update` (it rewrites `testdata/contract/actions.txt`), then `go test ./internal/cli`.
 - Dependencies are the standard library, `github.com/BurntSushi/toml` and `github.com/coder/websocket` (the dashboard's terminals, D149: a WebSocket parser is security-sensitive); a new one needs as good a reason. The no-echo prompt uses `syscall` TCGETS and TCSETS.

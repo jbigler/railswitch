@@ -66,6 +66,24 @@ _Avoid_: orphan branch, stale branch
 A branch's committed changes against its base, counted with the local git: files changed, lines added, lines removed, shown as `(3/+200/−54)` after the branch. The base is the branch under it in its stack, else the base branch; when that branch was rewritten under it (it needs a restack), the commit it was stacked on, so the counts are its own commits, what its pull request shows once restacked. They cover commits not pushed yet and branches with no pull request; a pull request's own counts, from GitHub, are its **PR counts**.
 _Avoid_: diff size, local diff, change count
 
+### Annotations
+
+**Annotation**:
+One element or area of a page that the user marked in their own browser for an agent, together with what the page showed there. It is not one of Rails' view annotations, the template comments that name a view's file.
+_Avoid_: pick, selection, highlight
+
+**Annotated request**:
+What the user asks an agent to do, written in their own words, together with the annotations it refers to by number (`[Annotation 1]`), delivered to the worktree's agent as one message.
+_Avoid_: annotation message, pick message, feedback
+
+**Recorded request**:
+What the user asks an agent to do, shown in a recording of the page with their narration, delivered to the worktree's agent as one message.
+_Avoid_: recording message, video feedback
+
+**Attachment**:
+A file that comes with an annotated or recorded request, such as a screenshot, kept on the host for the worktree's agents to read but never change, and deleted with the worktree.
+_Avoid_: upload, handoff, inbox item
+
 ### Notes
 
 **Note**:

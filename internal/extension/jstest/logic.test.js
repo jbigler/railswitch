@@ -145,3 +145,13 @@ test("label, comments, fieldName: from element-like objects, never a value", () 
   assert.equal(L.fieldName(field, ""), "Password");
   assert.equal(L.fieldName({ ...field, name: "user[password]" }, "Your password"), "user[password]");
 });
+
+test("action: a click's HTML holds no field's value", () => {
+  const html =
+    '<form><input type="hidden" name="authenticity_token" value="tok3n" autocomplete="off"><input value="secret" id="n">' +
+    '<textarea name="body">my text\n</textarea><button>Save</button></form>';
+  const a = L.action({ kind: "click", url: "http://h/", box: { x: 0, y: 0, w: 1, h: 1 }, html }, 1, "h");
+  assert.ok(!/tok3n|secret|my text/.test(a.html), a.html);
+  assert.match(a.html, /<input type="hidden" name="authenticity_token" autocomplete="off">/);
+  assert.match(a.html, /<textarea name="body"><\/textarea>/);
+});

@@ -20,7 +20,7 @@ let state = "idle"; // idle, recording, stopped, sending, sent
 let minGap = FIREFOX ? 250 : 550; // Chrome takes 2 captures a second
 let t0 = 0;
 let durationMS = 0;
-let canvas, ctx, track, recorder, mic, audio;
+let canvas, ctx, canvasStream, recorder, mic, audio;
 let chunks = [];
 let bytes = 0;
 let video = null;
@@ -178,7 +178,10 @@ function level() {
 // frame adds the canvas's picture to the video.
 let lastFrame = 0;
 function frame() {
-  track.requestFrame();
+  // Chrome has requestFrame on the track, Firefox on the stream
+  const t = canvasStream.getVideoTracks()[0];
+  if (typeof t.requestFrame === "function") t.requestFrame();
+  else canvasStream.requestFrame();
   lastFrame = now();
 }
 
@@ -240,8 +243,8 @@ async function start() {
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, size.w, size.h);
   if (first) ctx.drawImage(first, 0, 0, size.w, size.h);
-  const stream = canvas.captureStream(0);
-  track = stream.getVideoTracks()[0];
+  canvasStream = canvas.captureStream(0);
+  const stream = new MediaStream(canvasStream.getVideoTracks());
   if (mic) {
     for (const t of mic.getAudioTracks()) stream.addTrack(t);
     const ac = new AudioContext();
@@ -333,6 +336,12 @@ $("start").addEventListener("click", () =>
 );
 $("stop").addEventListener("click", () => finish(""));
 $("send").addEventListener("click", () => send().catch((e) => say("Not sent: " + e.message, "warn")));
+// closed while recording: no REC badge or log left behind
+addEventListener("pagehide", () => {
+  if (state !== "recording") return;
+  badge("");
+  api.tabs.sendMessage(tabId, { type: "rec-stop" }).catch(() => {});
+});
 addEventListener("beforeunload", (e) => {
   if (state === "recording" || state === "stopped" || state === "sending") e.preventDefault();
 });

@@ -262,7 +262,9 @@ or `<n>-context.jpg`, only names `agent request` writes, with
 - Screenshots and the page go only to the worktree's own agents.
 - The extension asks for `activeTab`, `scripting` and `storage`, and
   host access to the dashboard only: it reads a page only after you
-  click its button there.
+  click its button there. Recording alone asks for all-sites access,
+  optional and only when you first start one (D271,
+  `docs/recordings.md`).
 - Attachments are read-only inside containers, and railswitch writes
   every file name.
 
@@ -282,7 +284,9 @@ running agent to confirm:
   (`background.scripts` beside `service_worker`; Chrome warns about the
   first and uses the second).
 - That `activeTab` covers `tabs.captureVisibleTab` and script injection
-  in Firefox and Zen, so no `*.localhost` host permission is needed.
+  in Firefox and Zen, so annotating needs no host permission for the
+  app (from Firefox 126 it does: `captureVisibleTab` takes `activeTab`
+  or `<all_urls>`).
 - That the content script decodes the screenshot (a `data:` URL) on an
   app whose CSP sets `img-src 'self'`. If Firefox blocks it, crop and
   encode in the background script with `createImageBitmap` and

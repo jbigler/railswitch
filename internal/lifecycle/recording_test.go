@@ -35,8 +35,9 @@ func recordingStream(t *testing.T, host, text string) []byte {
 }
 
 // fakeTranscriber answers the transcriber's runs as the image would: it
-// writes into the folder mounted at /out.
-func fakeTranscriber(t *testing.T, analysis string) func([]string) {
+// writes into the folder mounted at /out, every frame but those in
+// missing (1-based).
+func fakeTranscriber(t *testing.T, analysis string, missing ...int) func([]string) {
 	return func(argv []string) {
 		if len(argv) < 2 || argv[1] != "run" {
 			return
@@ -55,6 +56,9 @@ func fakeTranscriber(t *testing.T, analysis string) func([]string) {
 			os.WriteFile(filepath.Join(out, "recording.webm"), append([]byte{0x1A, 0x45, 0xDF, 0xA3}, 1, 2, 3), 0o600)
 		case "frames":
 			for i := range argv[at+4:] {
+				if slices.Contains(missing, i+1) {
+					continue
+				}
 				pic := image.NewRGBA(image.Rect(0, 0, 64, 36))
 				for p := range pic.Pix {
 					pic.Pix[p] = byte(i * 40)
@@ -203,5 +207,40 @@ func TestProcessRecordingStopped(t *testing.T) {
 	}
 	if got, _ := attachments.Get(e.l.WS.Root, "feat", rec.ID); got.Status != attachments.Failed || !strings.Contains(got.Error, "stopped") {
 		t.Errorf("stopped: %+v", got)
+	}
+}
+
+// A moment the video has no picture for (a recording of snapshots can
+// end on one) is one frame fewer, not a failed recording.
+func TestProcessRecordingMissingFrame(t *testing.T) {
+	e := setup(t)
+	e.editProject(t, func(s string) string {
+		return strings.Replace(s, "use = \"local:probe@1\"\nrun = \"service\"", "use = \"local:probe@1\"\nrun = \"service\"\ndefault = true", 1)
+	})
+	_, in, err := e.l.load(ctx, "feat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := e.l.AgentRecording(ctx, "feat", bytes.NewReader(recordingStream(t, in.Values["worktree.host"], "make it green")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	analysis := `{"duration_ms":12000,"segments":[],"scenes_ms":[]}`
+	shots := attachments.PlanFrames(12000, []attachments.Action{{TMS: 4000, Kind: "click"}}, nil)
+	e.f.Before = fakeTranscriber(t, analysis, len(shots))
+	done, err := e.l.ProcessRequest(ctx, "feat", rec.ID)
+	if err != nil || done.Status != attachments.Queued {
+		t.Fatalf("processed: %+v %v", done, err)
+	}
+	tl, err := attachments.ReadTimeline(e.l.WS.Root, "feat", rec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, en := range tl.Entries {
+		n += len(en.Frames)
+	}
+	if n == 0 || n >= len(shots) {
+		t.Errorf("%d frames of %d planned, one missing", n, len(shots))
 	}
 }

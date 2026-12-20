@@ -27,7 +27,8 @@
       kind: "click",
       box: { x: r.x, y: r.y, w: r.width, h: r.height },
       label: L.label(el),
-      text: (el.innerText || "").slice(0, 1000), // what it shows, never a field's value
+      // what it shows; a field's text is what it holds, so none
+      text: el.closest("input, textarea, select") ? "" : (el.innerText || "").slice(0, 1000),
       html: L.trimHTML(el.outerHTML, L.limits.actionHTML),
       comments: L.comments(el),
     });

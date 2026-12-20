@@ -185,6 +185,15 @@
     return { x: Math.round((cw - dw) / 2), y: Math.round((ch - dh) / 2), w: dw, h: dh };
   }
 
+  // noValues is outerHTML without what a form field holds: input value
+  // attributes (a CSRF token, a pre-filled field) and textarea text. A
+  // browser's outerHTML quotes every attribute with ".
+  function noValues(html) {
+    return String(html)
+      .replace(/(<input\b[^>]*?)\s+value="[^"]*"/gi, "$1")
+      .replace(/(<textarea\b[^>]*>)[\s\S]*?(<\/textarea>)/gi, "$1$2");
+  }
+
   // action is a logged action as the host takes it, or null when it is
   // on another host or has nothing to say. t is ms since the start.
   function action(a, t, host) {
@@ -198,7 +207,7 @@
         out.box = { x: num(a.box.x), y: num(a.box.y), w: num(a.box.w), h: num(a.box.h) };
         out.label = clean(a.label, limits.label, false);
         out.text = clean(a.text, limits.label, false).trim();
-        out.html = trimHTML(a.html || "", limits.actionHTML);
+        out.html = trimHTML(noValues(a.html || ""), limits.actionHTML);
         out.comments = (a.comments || []).slice(0, limits.comments).map((c) => clean(c, limits.comment, true));
         break;
       case "scroll":
@@ -273,6 +282,6 @@
 
   root.rsLogic = {
     limits, styleKeys, bytes, clean, cutBytes, trimHTML, contains, dragBox, isDrag, smallestHolding, cropBox, fitScale, protocolCheck, request, tooBig,
-    label, comments, fieldName, hostOf, canRecord, nextSnapshot, videoSize, fit, action, recording, clock,
+    label, comments, fieldName, noValues, hostOf, canRecord, nextSnapshot, videoSize, fit, action, recording, clock,
   };
 })(globalThis);

@@ -16,7 +16,7 @@ import (
 )
 
 // The manifest parses, names the files it loads, and asks for no host but
-// the dashboard's.
+// the dashboard's, beside recording's optional <all_urls> (D271).
 func TestManifest(t *testing.T) {
 	dir := t.TempDir()
 	if err := Write(dir); err != nil {

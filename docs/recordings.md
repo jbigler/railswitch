@@ -1,7 +1,8 @@
 # Recorded requests
 
-Status: built (D263–D271). The recorder is tried in Chromium; the last
-section lists what to try in Firefox and Zen.
+Status: built (D263–D271). The recorder ran end to end in Chromium and
+in release Firefox (162), driven by a script with fake media; the last
+section lists what only a person at the browser can check.
 
 A **recorded request** shows a worktree's agent what you want instead
 of describing it: you record the app's tab while you click through it
@@ -259,12 +260,13 @@ lock, then finds the request done and ends.
 
 ## To check while building
 
-The recorder ran end to end in Chromium (a real recording, uploaded,
-checked and processed). These need Firefox or Zen:
+Driven runs covered recording, the action log across page loads and
+`pushState`, the upload, its checks, and processing with narration.
+They couldn't cover:
 
-- That `permissions.request` for all sites prompts from the recorder
-  window's Start, and the microphone prompt shows for an extension
-  window.
-- That `captureVisibleTab` with `scale` keeps about 4 snapshots a second
-  on a large page without slowing it.
-- That `tabs.onUpdated` reports in-app (`pushState`) page changes.
+- The prompts: Start's all-sites prompt and the microphone prompt in
+  the recorder window (the runs granted both ahead).
+- A form field getting focus in Firefox (the driven app window sat
+  behind the recorder, so it got no focus events).
+- Snapshots on a large real page: about 4 a second without slowing it.
+- Zen, and Alt+Shift+A still annotating in one step.

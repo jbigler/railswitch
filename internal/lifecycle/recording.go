@@ -60,11 +60,18 @@ func (l *L) ProcessRequest(ctx context.Context, slug, id string) (attachments.Re
 	if r.Kind != attachments.KindRecorded {
 		return r, fmt.Errorf("agent request: %s is not a recorded request", id)
 	}
-	if r.Status != attachments.Processing && r.Status != attachments.Failed {
-		return r, ErrProcessed
-	}
-	if err := attachments.Update(ws, slug, id, func(r *attachments.Record) { r.Status, r.Error = attachments.Processing, "" }); err != nil {
+	// claimed under the requests' lock: a run that finished it just now
+	// (queued) is never undone
+	claimed := false
+	if err := attachments.Update(ws, slug, id, func(r *attachments.Record) {
+		if r.Status == attachments.Processing || r.Status == attachments.Failed {
+			r.Status, r.Error, claimed = attachments.Processing, "", true
+		}
+	}); err != nil {
 		return r, err
+	}
+	if !claimed {
+		return r, ErrProcessed
 	}
 	// Stopped (a job cancelled, a signal): failed at once, before the
 	// containers are cleaned up, so it never stays processing with nothing

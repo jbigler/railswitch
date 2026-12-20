@@ -134,6 +134,36 @@ func TestProcessDue(t *testing.T) {
 	}
 }
 
+// A recording a job already processes (Process again, after a dashboard
+// restart forgot what it tried) gets no second job from the overview.
+func TestProcessDueSkipsRunning(t *testing.T) {
+	f := newFixture(t)
+	if err := f.s.loadProjects(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	const id = "20261221-090000-0000"
+	f.cli.set("--json -C /ws/ftest -w b agent request ls", `{"slug":"b","requests":[
+		{"schema":1,"id":"`+id+`","kind":"recorded","created_ms":1797740000000,"status":"failed","error":"x","text":"x","annotations":0,"bytes":5000}]}`)
+	f.run.mu.Lock()
+	f.run.block = make(chan struct{}) // jobs keep running
+	f.run.mu.Unlock()
+	if w := f.do(req("POST", "/p/ftest/b/requests/process", form("process", id))); w.Code != http.StatusAccepted {
+		t.Fatalf("process again: %d %s", w.Code, w.Body)
+	}
+	f.run.wait(t, 1)
+	js := ftestOverview("jb/b", "up", agentJSON("idle", "", false))
+	js = strings.Replace(js, `"links":[{"label":"App","url":"http://b.`, `"processing":["`+id+`"],"links":[{"label":"App","url":"http://b.`, 1)
+	var ov overview
+	if err := json.Unmarshal([]byte(js), &ov); err != nil {
+		t.Fatal(err)
+	}
+	f.s.applyOverview("ftest", ov, nil)
+	time.Sleep(20 * time.Millisecond)
+	if got := f.run.Argvs(); len(got) != 1 {
+		t.Errorf("ran %q: processing started twice", got)
+	}
+}
+
 // D269: the Requests tab plays a processed recording with its timeline,
 // shows why one failed with Process again, and serves the video by exact
 // name with range requests.

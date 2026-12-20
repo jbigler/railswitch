@@ -566,12 +566,13 @@ func (s *Server) processSpec(row projectRow, slug, id string) jobs.Spec {
 
 // processDue is the recorded requests of ov still processing with no job
 // of this dashboard on them: just sent, or left when a dashboard stopped.
-// It marks them tried. s.mu is held.
+// One a job already processes (Process again after a restart) is left to
+// it. It marks them tried. s.mu is held (the jobs hub never takes it).
 func (s *Server) processDue(p *projectState, ov overview) []jobs.Spec {
 	var out []jobs.Spec
 	for _, wt := range ov.Worktrees {
 		for _, id := range wt.Processing {
-			if !attachments.ValidID(id) || p.processTried[id] {
+			if !attachments.ValidID(id) || p.processTried[id] || s.processing(p.row.Prefix, wt.Slug, id) {
 				continue
 			}
 			if p.processTried == nil {

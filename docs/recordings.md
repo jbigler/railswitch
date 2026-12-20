@@ -88,17 +88,25 @@ starts processing (below). It answers `{"id", "status": "processing",
 `agent request --recording` reads one JSON line, then the video, from
 stdin. It checks them as annotated requests are checked (every URL on
 the worktree's host, every string printable and within its size, at
-most 500 actions in time order within the duration) and that the video
-is WebM no longer than 5 minutes 10 seconds. It writes them to the
-request's folder (`<ws>/.railswitch/attachments/<slug>/<id>/`:
-`request.json`, `recording.webm`) with status `processing`, and puts
-nothing in the queue yet.
+most 500 actions in time order within the duration, a clicked
+element's HTML at most 2 KB) and that the video starts as WebM and is at
+most 150 MB; the browser's WebM declares no length, so processing
+checks the 5 minutes 10 seconds. It streams the video to the
+worktree's scratch folder (`<ws>/.railswitch/attachments/.<slug>.work/`,
+out of the agents' view), then moves it into the request's folder
+(`<ws>/.railswitch/attachments/<slug>/<id>/`: `request.json`,
+`recording.json` with the checked request, and `upload.webm`) with
+status `processing`, and puts nothing in the queue yet. A folder a
+killed upload or run leaves in the scratch folder is removed an hour
+later, by the next recording written or processed, or by `wt rm`.
 
 ## Processing
 
 The dashboard runs `railswitch agent request process <id>` as a job for
-the worktree. It runs one container, `podman run --rm`, from the
-machine's transcription image, `railswitch-transcribe`, with:
+the worktree. It runs two containers in turn, each `podman run --rm`
+from the machine's transcription image, `railswitch-transcribe`: one
+transcribes and finds scene changes, the next takes the frames. Each
+has:
 
 - no network (`--network=none`), `--security-opt no-new-privileges`,
   `--cap-drop=all`, 3 GB of memory and a process limit;

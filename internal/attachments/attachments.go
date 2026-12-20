@@ -279,6 +279,51 @@ type Record struct {
 // Dir is worktree slug's attachments folder.
 func Dir(ws, slug string) string { return filepath.Join(ws, filepath.FromSlash(Rel), slug) }
 
+// WorkDir is worktree slug's scratch folder, beside its attachments and
+// out of the agents' view: uploads being written and recordings being
+// processed. A slug never starts with a dot, so it names no worktree; wt
+// rm removes it.
+func WorkDir(ws, slug string) string {
+	return filepath.Join(ws, filepath.FromSlash(Rel), "."+slug+".work")
+}
+
+// Scratch is a new, empty folder name in worktree slug's WorkDir.
+func Scratch(ws, slug, name string) (string, error) {
+	if err := os.MkdirAll(WorkDir(ws, slug), 0o700); err != nil {
+		return "", err
+	}
+	p := filepath.Join(WorkDir(ws, slug), name)
+	if err := os.RemoveAll(p); err != nil {
+		return "", err
+	}
+	return p, os.Mkdir(p, 0o700)
+}
+
+// staleWork is how old a scratch folder is when nothing can still be
+// using it: longer than an upload or a processing run takes.
+const staleWork = time.Hour
+
+// Sweep removes what a killed upload or processing run left in worktree
+// slug's WorkDir: folders older than staleWork.
+func Sweep(ws, slug string, now time.Time) error {
+	ents, err := os.ReadDir(WorkDir(ws, slug))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, e := range ents {
+		fi, err := e.Info()
+		if err != nil || now.Sub(fi.ModTime()) < staleWork {
+			continue
+		}
+		errs = append(errs, os.RemoveAll(filepath.Join(WorkDir(ws, slug), e.Name())))
+	}
+	return errors.Join(errs...)
+}
+
 // Message is what the agent is typed for request id: the user's text, then
 // a line naming the request's file in mount (the folder as the agent sees
 // it).
@@ -331,8 +376,8 @@ func Write(ws, slug, id string, c *Checked, mount string, now time.Time) (Record
 		return Record{}, err
 	}
 	files["request.json"] = data
-	tmp := filepath.Join(filepath.Dir(Dir(ws, slug)), ".tmp-"+slug+"-"+id)
-	if err := os.Mkdir(tmp, 0o700); err != nil {
+	tmp, err := Scratch(ws, slug, "tmp-"+id)
+	if err != nil {
 		return Record{}, err
 	}
 	for name, d := range files {

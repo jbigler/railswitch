@@ -241,8 +241,11 @@ func WriteRecording(ws, slug, id string, rec *Recording, video io.Reader, now ti
 	if err := os.MkdirAll(Dir(ws, slug), 0o700); err != nil {
 		return Record{}, err
 	}
-	tmp := filepath.Join(filepath.Dir(Dir(ws, slug)), ".tmp-"+slug+"-"+id)
-	if err := os.Mkdir(tmp, 0o700); err != nil {
+	if err := Sweep(ws, slug, now); err != nil {
+		return Record{}, err
+	}
+	tmp, err := Scratch(ws, slug, "tmp-"+id)
+	if err != nil {
 		return Record{}, err
 	}
 	keep := false

@@ -18,10 +18,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/jbigler/railswitch/internal/podman"
+	"github.com/jbigler/railswitch/internal/safefile"
 	"github.com/jbigler/railswitch/internal/sys"
 )
 
@@ -168,14 +170,17 @@ func (c Run) run(ctx context.Context, args ...string) error {
 	return nil
 }
 
+// tail is the end of the transcriber's stderr, made printable: it is about
+// a hostile file.
 func tail(b []byte) string {
-	if len(b) == 0 {
-		return ""
-	}
 	if len(b) > 400 {
 		b = b[len(b)-400:]
 	}
-	return ": " + string(b)
+	s := strings.TrimSpace(safefile.Printable(strings.ToValidUTF8(string(b), "")))
+	if s == "" {
+		return ""
+	}
+	return ": " + s
 }
 
 // Analyze writes <out>/analysis.json and <out>/recording.webm.

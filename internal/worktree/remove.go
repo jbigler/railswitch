@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jbigler/railswitch/internal/agentusage"
+	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/podman"
 )
@@ -71,6 +72,9 @@ func (m *Manager) Remove(ctx context.Context, target string, force bool) error {
 		}
 	}
 	if err := os.Remove(filepath.Join(m.WS, ".railswitch", "attachments", w.Slug+".lock")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.RemoveAll(attachments.WorkDir(m.WS, w.Slug)); err != nil { // D266: uploads and processing
 		return err
 	}
 	// After its status dir is gone, so that no poll counts its last

@@ -114,13 +114,16 @@ func (l *L) processRecording(ctx context.Context, slug, id string) (attachments.
 	if _, err := os.Stat(video); err != nil {
 		video = filepath.Join(dir, attachments.VideoFile) // processed before: its remuxed copy
 	}
-	// The work folders sit beside the attachments, out of the agents' view.
-	work := filepath.Join(filepath.Dir(attachments.Dir(ws, slug)), ".work-"+slug+"-"+id)
-	if err := os.RemoveAll(work); err != nil {
+	// The work folder sits beside the attachments, out of the agents' view.
+	if err := attachments.Sweep(ws, slug, time.Now()); err != nil {
+		return attachments.Record{}, err
+	}
+	work, err := attachments.Scratch(ws, slug, "work-"+id)
+	if err != nil {
 		return attachments.Record{}, err
 	}
 	analysisDir, framesDir, staged := filepath.Join(work, "analysis"), filepath.Join(work, "frames"), filepath.Join(work, "staged")
-	for _, d := range []string{work, analysisDir, framesDir, staged} {
+	for _, d := range []string{analysisDir, framesDir, staged} {
 		if err := os.Mkdir(d, 0o700); err != nil {
 			return attachments.Record{}, err
 		}
@@ -153,7 +156,8 @@ func (l *L) processRecording(ctx context.Context, slug, id string) (attachments.
 		times[i] = s.TMS
 	}
 	fmt.Fprintf(l.Err, "taking %d frames\n", len(shots))
-	run.Out, run.Name = framesDir, run.Name+"-frames"
+	// frames from the remuxed copy: checked, and it seeks
+	run.Video, run.Out, run.Name = filepath.Join(analysisDir, attachments.VideoFile), framesDir, run.Name+"-frames"
 	if err := run.Frames(ctx, times); err != nil {
 		return attachments.Record{}, err
 	}
@@ -177,6 +181,9 @@ func (l *L) processRecording(ctx context.Context, slug, id string) (attachments.
 			return attachments.Record{}, err
 		}
 		frames = append(frames, attachments.Frame{Name: name, TMS: s.TMS, Why: s.Why})
+	}
+	if err := os.Chmod(filepath.Join(analysisDir, attachments.VideoFile), 0o600); err != nil {
+		return attachments.Record{}, err
 	}
 	if err := os.Rename(filepath.Join(analysisDir, attachments.VideoFile), filepath.Join(staged, attachments.VideoFile)); err != nil {
 		return attachments.Record{}, err

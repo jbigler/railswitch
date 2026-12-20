@@ -18,6 +18,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/agentstatus"
 	"github.com/jbigler/railswitch/internal/agentusage"
+	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/pack"
@@ -981,5 +982,30 @@ func TestRemoveRetiresUsage(t *testing.T) {
 	}
 	if want := []string{"api (removed " + now.Format(time.DateOnly) + ") 5 true", "api-v2 5 false"}; !slices.Equal(got, want) {
 		t.Errorf("usage %q; want %q", got, want)
+	}
+}
+
+// D266: wt rm removes the worktree's attachments and its scratch folder,
+// not another worktree's whose name starts the same.
+func TestRemoveAttachmentsWork(t *testing.T) {
+	e := setup(t)
+	e.add(t, "api", "")
+	e.add(t, "api-v2", "")
+	var keep string
+	for _, slug := range []string{"api", "api-v2"} {
+		p, err := attachments.Scratch(e.m.WS, slug, "work-20261221-090000-0000")
+		if err != nil {
+			t.Fatal(err)
+		}
+		keep = p
+	}
+	if err := e.m.Remove(context.Background(), "api", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(attachments.WorkDir(e.m.WS, "api")); err == nil {
+		t.Error("wt rm kept the scratch folder")
+	}
+	if _, err := os.Stat(keep); err != nil {
+		t.Errorf("wt rm removed another worktree's: %v", err)
 	}
 }

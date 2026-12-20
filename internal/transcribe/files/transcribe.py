@@ -42,8 +42,17 @@ def duration_ms(video):
         return int((int(h) * 3600 + int(m) * 60 + float(s)) * 1000)
 
 
+def has_audio(video):
+    out = run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+               "-of", "csv=p=0", video], capture_output=True, text=True).stdout
+    return out.strip() != ""
+
+
 def audio(video):
     import numpy as np
+    if not has_audio(video):
+        # Recorded without a microphone: silence, so no segments.
+        return np.zeros(0, dtype=np.float32)
     raw = run(["ffmpeg", "-v", "error", "-i", video, "-vn", "-ac", "1", "-ar", str(RATE),
                "-f", "s16le", "-"], capture_output=True).stdout
     return np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0

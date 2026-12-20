@@ -154,12 +154,12 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 		}
 		if doc.Timeline != nil {
 			for _, en := range doc.Timeline.Entries {
-				fmt.Fprintf(e.stdout, "\n%s  %s\n", attachments.Clock(en.StartMS), en.Path)
+				fmt.Fprintf(e.stdout, "\n%s  %s\n", attachments.Clock(en.StartMS), safefile.Printable(en.Path))
 				if en.Said != "" {
-					fmt.Fprintf(e.stdout, "  said: %s\n", en.Said)
+					fmt.Fprintf(e.stdout, "  said: %s\n", safefile.Printable(en.Said))
 				}
 				for _, st := range en.Steps {
-					fmt.Fprintf(e.stdout, "  %s %s\n", attachments.Clock(st.TMS), st.Text)
+					fmt.Fprintf(e.stdout, "  %s %s\n", attachments.Clock(st.TMS), safefile.Printable(st.Text))
 				}
 			}
 		}

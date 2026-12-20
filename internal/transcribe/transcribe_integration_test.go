@@ -15,7 +15,8 @@ import (
 )
 
 // TestTranscribe builds the image and runs both steps on a recording:
-// RAILSWITCH_TEST_RECORDING names a WebM with speech in it.
+// RAILSWITCH_TEST_RECORDING names a WebM with speech in it, or with none
+// when RAILSWITCH_TEST_SILENT is set.
 func TestTranscribe(t *testing.T) {
 	video := os.Getenv("RAILSWITCH_TEST_RECORDING")
 	if video == "" {
@@ -39,7 +40,7 @@ func TestTranscribe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(an.Segments) == 0 {
+	if len(an.Segments) == 0 && os.Getenv("RAILSWITCH_TEST_SILENT") == "" {
 		t.Fatalf("nothing transcribed: %s", data)
 	}
 	t.Logf("%d ms, segments %+v, scenes %v", an.DurationMS, an.Segments, an.ScenesMS)
@@ -52,7 +53,7 @@ func TestTranscribe(t *testing.T) {
 		times[i] = s.TMS
 	}
 	frames := t.TempDir()
-	run.Out, run.Name = frames, "railswitch-transcribe-test-frames"
+	run.Video, run.Out, run.Name = filepath.Join(out, "recording.webm"), frames, "railswitch-transcribe-test-frames"
 	if err := run.Frames(ctx, times); err != nil {
 		t.Fatal(err)
 	}

@@ -93,8 +93,25 @@ func TestWriteRecording(t *testing.T) {
 	if _, err := WriteRecording(ws, "feat", "20261221-101501-0000", rec, bytes.NewReader([]byte("<html>")), time.Now()); err == nil || !strings.Contains(err.Error(), "WebM") {
 		t.Errorf("a non-WebM: %v", err)
 	}
-	if ents, _ := os.ReadDir(filepath.Dir(Dir(ws, "feat"))); len(ents) != 2 { // feat/ and feat.lock
+	if ents, _ := os.ReadDir(WorkDir(ws, "feat")); len(ents) != 0 {
 		t.Errorf("a refused recording left files: %v", ents)
+	}
+	// what a killed upload left is swept once it is stale
+	left, err := Scratch(ws, "feat", "tmp-20261221-090000-0000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Sweep(ws, "feat", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(left); err != nil {
+		t.Error("a fresh scratch folder was swept")
+	}
+	if err := Sweep(ws, "feat", time.Now().Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(left); err == nil {
+		t.Error("a stale scratch folder was kept")
 	}
 	// a request being processed is never evicted
 	old := capBytes
@@ -131,19 +148,29 @@ func TestPlanFrames(t *testing.T) {
 			t.Errorf("no %q frame: %s", want, got)
 		}
 	}
-	// the cap keeps the clicks
+	// the cap keeps the clicks' frames, after ones first, to the end
 	var many []Action
 	for i := range 60 {
 		many = append(many, Action{TMS: int64(i) * 4000, Kind: "click"})
 	}
-	shots = PlanFrames(MaxDuration, many, nil)
+	shots = PlanFrames(MaxDuration, many, []int64{1000, 2000})
 	if len(shots) != MaxFrames {
 		t.Fatalf("%d frames", len(shots))
 	}
+	afters := 0
 	for _, s := range shots {
-		if s.prio != prioClick {
+		if s.prio > prioBefore {
 			t.Errorf("a %q frame kept over a click's", s.Why)
 		}
+		if s.prio == prioClick {
+			afters++
+		}
+	}
+	if afters != MaxFrames {
+		t.Errorf("%d after-click frames of 40", afters)
+	}
+	if last := shots[len(shots)-1].TMS; last < 220000 {
+		t.Errorf("the last frame is at %d ms: the end of the recording has none", last)
 	}
 }
 

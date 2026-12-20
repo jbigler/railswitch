@@ -14,7 +14,7 @@
 
 **Tech Stack:** Go (stdlib + `github.com/BurntSushi/toml`), rootless podman, Quadlet, POSIX sh.
 
-**Spec:** `docs/superpowers/specs/2026-10-27-railswitch-stage-5-design.md` (read it first); roadmap `docs/superpowers/plans/2026-10-25-railswitch-roadmap.md` (Stage 5, D12–D14, D31, D38, D43). Code map: `.superpowers/sdd/stage5-map.md` and `.superpowers/sdd/stage5-S5Iface{Pack,Render,CLI}.md` (gitignored notes with file:line for every symbol named below).
+**Spec:** `docs/history/specs/2026-10-27-railswitch-stage-5-design.md` (read it first); roadmap `docs/roadmap.md` (Stage 5, D12–D14, D31, D38, D43). Code map: `.superpowers/sdd/stage5-map.md` and `.superpowers/sdd/stage5-S5Iface{Pack,Render,CLI}.md` (gitignored notes with file:line for every symbol named below).
 
 **Controller calls (flag for the user's review):**
 - **C1. On-demand local loading.** `LoadLocalAgents` goes away; only refs a project uses are read (spec). A broken, unused dir under `packs/` breaks nothing.

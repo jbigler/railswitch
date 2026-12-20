@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go stdlib + `github.com/BurntSushi/toml`; `html/template`, one vanilla JS file.
 
-**Spec:** `docs/superpowers/specs/2026-10-28-railswitch-stage-6b-settings-design.md`
+**Spec:** `docs/history/specs/2026-10-28-railswitch-stage-6b-settings-design.md`
 
 ## Global Constraints
 
@@ -162,7 +162,7 @@
 
 **Files:**
 - Create: `docs/stage6b-acceptance.md`
-- Modify: `docs/superpowers/plans/2026-10-25-railswitch-roadmap.md` (6b status), `AGENTS.md` (Stage 6b additions)
+- Modify: `docs/roadmap.md` (6b status), `AGENTS.md` (Stage 6b additions)
 
 - [ ] **Step 1:** On this host with the built binary and the dashboard: Mastodon redis pin 8 → 7 with restart now, app back (`curl` 200); Plausible `analytics` → none shows "Data not carried over", apply, restore; add a link and see it on the dashboard; set a secret and `grep -r` the value over the workspace, `~/.local/share/railswitch` and the job logs: no hit. Drive the page with Playwright as in 6a.
 - [ ] **Step 2:** Record results, gaps and fixes in `docs/stage6b-acceptance.md`; `make check`.

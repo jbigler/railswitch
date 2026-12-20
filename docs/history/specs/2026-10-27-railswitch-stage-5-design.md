@@ -1,6 +1,6 @@
 # railswitch Stage 5 — local packs, proven with Phoenix
 
-Roadmap: `docs/superpowers/plans/2026-10-25-railswitch-roadmap.md` (Stage 5,
+Roadmap: `docs/roadmap.md` (Stage 5,
 D12, D13, D31, D38, D43). Settled with the user on 2026-10-27.
 
 ## Intent

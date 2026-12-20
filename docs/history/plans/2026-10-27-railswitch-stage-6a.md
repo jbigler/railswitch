@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go stdlib (`net/http`, `html/template`, `embed`, `crypto/subtle`), `github.com/BurntSushi/toml`, vanilla JS/CSS embedded.
 
-**Spec:** `docs/superpowers/specs/2026-10-27-railswitch-stage-6a-dashboard-design.md` (read it first; this plan does not repeat its tables).
+**Spec:** `docs/history/specs/2026-10-27-railswitch-stage-6a-dashboard-design.md` (read it first; this plan does not repeat its tables).
 
 ## Global Constraints
 
@@ -310,7 +310,7 @@
 
 **Files:**
 - Create: `docs/dashboard.md` (what it shows, login, links and `hide_links`, sorting, keys, actions, task palette, notifications and the open-tab requirement, colours, the unit and how to stop it), `docs/stage6a-acceptance.md` (spec "Host acceptance" checks as commands + expected results; Run log; Done checklist; Gap log)
-- Modify: `docs/superpowers/plans/2026-10-25-railswitch-roadmap.md` (D72–D80 rows, Stage 6 row split into 6a–6d, Install review → Stage 7), `AGENTS.md` (package map: `internal/jobs`, `internal/prs`, `internal/dashconf`, `internal/web`; `--json` list gains `overview`, `pr ls`, `task ls`, `dashboard colors`; D1–D80; dashboard address/unit constraint line), `docs/json.md` (check all new sections present)
+- Modify: `docs/roadmap.md` (D72–D80 rows, Stage 6 row split into 6a–6d, Install review → Stage 7), `AGENTS.md` (package map: `internal/jobs`, `internal/prs`, `internal/dashconf`, `internal/web`; `--json` list gains `overview`, `pr ls`, `task ls`, `dashboard colors`; D1–D80; dashboard address/unit constraint line), `docs/json.md` (check all new sections present)
 - [ ] **Step 1:** Write the docs.
 - [ ] **Step 2:** Smoke: a throwaway `internal/web/smoke_test.go` (build tag `smoke`, deleted after) that serves `web.New` with a fake CLI returning three worktrees (permission / working / stopped, PRs draft / approved / merged) on a free port; open it with the browser tool in light and dark (`prefers-color-scheme` emulation), screenshot both, exercise sort, ↑/↓, the palette and the remove dialog; check the console for errors. Delete the file.
 - [ ] **Step 3:** `make check`; commit `docs: Stage 6a dashboard, decisions, acceptance`.

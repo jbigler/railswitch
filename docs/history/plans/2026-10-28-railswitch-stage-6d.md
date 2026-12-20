@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go stdlib + `github.com/BurntSushi/toml`; `html/template`, vanilla JS.
 
-**Spec:** `docs/superpowers/specs/2026-10-28-railswitch-stage-6d-images-library-design.md`
+**Spec:** `docs/history/specs/2026-10-28-railswitch-stage-6d-images-library-design.md`
 
 ## Global Constraints
 

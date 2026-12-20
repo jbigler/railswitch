@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go (stdlib + BurntSushi/toml), three.js (vendored), Blender 4.2+ Python for the kit.
 
-**Spec:** `docs/superpowers/specs/2026-11-02-virtual-office-sets-design.md`
+**Spec:** `docs/history/specs/2026-11-02-virtual-office-sets-design.md`
 
 ## Global Constraints
 

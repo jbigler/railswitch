@@ -62,7 +62,9 @@ section:
 
 After **Send** the panel says **Sent** (typed into the default agent at
 once) or **Queued** (it waits in the worktree's queue until the default
-agent is idle, D159), with a link to the worktree's Requests tab.
+agent is idle, D159), with a link to the worktree's Requests tab. The
+extension opens that link itself, in a new tab: from the app's page the
+dashboard's `SameSite=Strict` cookie would not go with it.
 
 An annotation holds:
 

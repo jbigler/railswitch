@@ -337,7 +337,14 @@
       draw();
       status.replaceChildren();
       status.append(document.createTextNode((b.status === "sent" ? "Sent to the agent" : "Queued: the agent gets it when it is idle") + " (request " + b.id + "). "));
-      const a = h("a", { color: colors.accent }, { href: b.requests, target: "_blank", rel: "noopener", textContent: "Requests" });
+      // The extension opens it: a link from this page is another site's,
+      // and the dashboard's SameSite=Strict cookie wouldn't go with it.
+      const a = h("a", { color: colors.accent, cursor: "pointer", textDecoration: "underline" }, { href: b.requests, textContent: "Requests" });
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        api.runtime.sendMessage({ type: "open", url: b.requests });
+      });
       status.append(a);
       status.style.color = colors.ok;
       setMode(false);

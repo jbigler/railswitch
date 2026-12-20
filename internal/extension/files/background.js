@@ -90,6 +90,19 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
     }).then(reply, (e) => reply({ ok: false, body: { message: e.message } }));
     return true;
   }
+  if (msg.type === "open") {
+    // only the dashboard's own pages
+    settings().then(({ dashboard }) => {
+      let u;
+      try {
+        u = new URL(msg.url);
+      } catch {
+        return;
+      }
+      if (u.origin === new URL(dashboard).origin) api.tabs.create({ url: u.href, index: tab.index + 1 });
+    });
+    return false;
+  }
   if (msg.type === "hello") {
     call("/ext/hello?host=" + encodeURIComponent(new URL(tab.url).hostname)).then(reply);
     return true;

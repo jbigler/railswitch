@@ -2147,7 +2147,13 @@ function startNotes() {
     return;
   }
   afterSwap("header");
-  showTab();
+  // A link to a tab (#requests, as the browser extension opens) picks it
+  // once; the hash then goes, so a reload keeps the tab you moved to.
+  const hashTab = location.hash.slice(1);
+  if (hashTab && $(`#detail [data-tab="${CSS.escape(hashTab)}"]`)) {
+    showTab(hashTab);
+    history.replaceState(null, "", location.pathname + location.search);
+  } else showTab();
   restoreTerms();
   $("#wt-filter")?.addEventListener("input", filterList);
   connect();

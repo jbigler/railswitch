@@ -369,7 +369,9 @@ checkboxes wrap under its command together, and an add row wraps.
   - **Requests** (its own tab, D260; only when the project has agents,
     titled "Requests · N queued" while any wait): the annotated
     requests the browser extension sent (`docs/extension.md`), from
-    `railswitch --json agent request ls`, with **Delete selected**.
+    `railswitch --json agent request ls`, with **Delete selected**. A
+    link to the worktree page ending `#requests` (or any tab's key)
+    opens on that tab.
   - **Database** (its own tab, D208): the snapshots (D157), below, and
     the starting data: the workspace's `db-dumps/`, which a new worktree
     starts from (`railswitch --json db dump ls`): its files, their size

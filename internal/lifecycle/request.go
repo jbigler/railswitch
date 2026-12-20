@@ -27,22 +27,8 @@ func (l *L) AgentRequest(ctx context.Context, slug string, data []byte) (attachm
 	if err != nil {
 		return attachments.Record{}, err
 	}
-	name, err := l.CheckAgent(ctx, "")
-	if err != nil {
+	if err := l.checkAttachmentsMount(ctx, m, slug); err != nil {
 		return attachments.Record{}, err
-	}
-	running, err := l.RunningAgents(ctx, m, slug)
-	if err != nil {
-		return attachments.Record{}, err
-	}
-	if slices.Contains(running, name) {
-		mounts, err := l.podman().Mounts(ctx, containerOf(m, slug, "agent-"+name))
-		if err != nil {
-			return attachments.Record{}, err
-		}
-		if !slices.Contains(mounts, render.AttachmentsMount) {
-			return attachments.Record{}, fmt.Errorf("agent request: agent %s in %s started before it had %s: stop it (railswitch agent stop %s) and start it again, then send the request", name, slug, render.AttachmentsMount, name)
-		}
 	}
 	ws := l.WS.Root
 	now := time.Now()
@@ -61,4 +47,29 @@ func (l *L) AgentRequest(ctx context.Context, slug string, data []byte) (attachm
 	}
 	rec.Queue = it.ID
 	return rec, nil
+}
+
+// checkAttachmentsMount refuses a request when the project has no default
+// agent, or its running default agent started before it had the
+// attachments mount, so the path it would be typed names nothing.
+func (l *L) checkAttachmentsMount(ctx context.Context, m *render.Model, slug string) error {
+	name, err := l.CheckAgent(ctx, "")
+	if err != nil {
+		return err
+	}
+	running, err := l.RunningAgents(ctx, m, slug)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(running, name) {
+		return nil
+	}
+	mounts, err := l.podman().Mounts(ctx, containerOf(m, slug, "agent-"+name))
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(mounts, render.AttachmentsMount) {
+		return fmt.Errorf("agent request: agent %s in %s started before it had %s: stop it (railswitch agent stop %s) and start it again, then send the request", name, slug, render.AttachmentsMount, name)
+	}
+	return nil
 }

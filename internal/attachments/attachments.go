@@ -1,4 +1,5 @@
-// Package attachments keeps a worktree's annotated requests (D255, D256):
+// Package attachments keeps a worktree's annotated and recorded requests
+// (D255, D256, D263–D268):
 // what the browser extension sent, checked, written as files the
 // worktree's agents read through a read-only mount, with a record of
 // each request's delivery. Everything in a request came from a web page
@@ -62,7 +63,7 @@ const (
 // capBytes is Cap, lowered by tests.
 var capBytes = Cap
 
-// Statuses of a request.
+// Statuses of a request; a recorded one adds Processing and Failed.
 const (
 	Queued = "queued"
 	Sent   = "sent"
@@ -268,6 +269,11 @@ type Record struct {
 	Annotations int    `json:"annotations"`
 	Bytes       int64  `json:"bytes"`
 	Queue       int    `json:"queue,omitempty"` // its queue item while queued
+	// Kind is KindAnnotated or KindRecorded; a record written before
+	// recordings has none and reads as annotated.
+	Kind       string `json:"kind"`
+	DurationMS int64  `json:"duration_ms,omitempty"` // a recording's length
+	Error      string `json:"error,omitempty"`       // why a recording failed
 }
 
 // Dir is worktree slug's attachments folder.
@@ -307,7 +313,7 @@ func Write(ws, slug, id string, c *Checked, mount string, now time.Time) (Record
 			files[fmt.Sprintf("%d-context.jpg", i+1)] = c.jpeg[i]
 		}
 	}
-	rec := Record{Schema: 1, ID: id, Created: now.UnixMilli(), Status: Queued, Text: c.Text, Annotations: len(c.Annotations)}
+	rec := Record{Schema: 1, ID: id, Kind: KindAnnotated, Created: now.UnixMilli(), Status: Queued, Text: c.Text, Annotations: len(c.Annotations)}
 	for _, d := range files {
 		rec.Bytes += int64(len(d))
 	}
@@ -342,8 +348,8 @@ func Write(ws, slug, id string, c *Checked, mount string, now time.Time) (Record
 	return rec, nil
 }
 
-// makeRoom removes the oldest requests that aren't queued until need more
-// bytes fit under Cap; called under the lock.
+// makeRoom removes the oldest requests that aren't queued or being
+// processed until need more bytes fit under Cap; called under the lock.
 func makeRoom(ws, slug string, need int64) error {
 	recs, err := List(ws, slug)
 	if err != nil {
@@ -354,7 +360,7 @@ func makeRoom(ws, slug string, need int64) error {
 		total += r.Bytes
 	}
 	for i := len(recs) - 1; i >= 0 && total+need > capBytes; i-- { // List is newest first
-		if recs[i].Status == Queued {
+		if recs[i].Status == Queued || recs[i].Status == Processing {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(Dir(ws, slug), recs[i].ID)); err != nil {
@@ -411,6 +417,9 @@ func read(ws, slug, id string) (Record, error) {
 		return Record{}, fmt.Errorf("%s was written by a newer railswitch (schema %d)", p, r.Schema)
 	}
 	r.ID = id
+	if r.Kind == "" {
+		r.Kind = KindAnnotated
+	}
 	return r, nil
 }
 

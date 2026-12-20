@@ -1155,15 +1155,19 @@ row.
 
 ## `agent request ls`
 
-The current worktree's annotated requests (D255–D259), newest first:
-what the browser extension sent through `agent request`, each with its
-attachments in `<workspace>/.railswitch/attachments/<slug>/<id>/`
-(host 0700, read-only in the worktree's agents at `~/attachments`; `wt
-rm` removes them). The text form is a table `ID STATUS ANNOTATIONS SIZE
-TEXT` with each request's first line (control characters as spaces).
+The current worktree's annotated and recorded requests (D255–D259,
+D263–D268), newest first: what the browser extension sent through
+`agent request`, each with its attachments in
+`<workspace>/.railswitch/attachments/<slug>/<id>/` (host 0700, read-only
+in the worktree's agents at `~/attachments`; `wt rm` removes them). The
+text form is a table `ID KIND STATUS WHAT SIZE TEXT` (`WHAT` is
+`<n> marked` for an annotated request, the length `m:ss` for a recorded
+one) with each request's first line (control characters as spaces),
+then a line `<id> failed: <reason>` for each failed one.
 
 ```json
-{"slug": "feat-login", "requests": [{"schema": 1, "id": "20261220-153012-a3f9", "created_ms": 1797752412000, "status": "queued", "text": "Make these match", "annotations": 2, "bytes": 482113, "queue": 4}]}
+{"slug": "feat-login", "requests": [{"schema": 1, "id": "20261220-153012-a3f9", "created_ms": 1797752412000, "status": "queued", "text": "Make these match", "annotations": 2, "bytes": 482113, "queue": 4, "kind": "annotated"},
+  {"schema": 1, "id": "20261220-151002-07c1", "created_ms": 1797751202000, "status": "failed", "text": "", "annotations": 0, "bytes": 8123456, "kind": "recorded", "duration_ms": 83000, "error": "nothing was said and there is no note"}]}
 ```
 
 | Field | Type | Meaning |
@@ -1173,15 +1177,49 @@ TEXT` with each request's first line (control characters as spaces).
 | `requests[].schema` | number | `1`. |
 | `requests[].id` | string | `YYYYMMDD-HHMMSS-xxxx`, the time it was written and four random hex digits; `agent request rm <id>` removes it. |
 | `requests[].created_ms` | number | When it was written (Unix milliseconds). |
-| `requests[].status` | string | `queued`: waiting in the worktree's agent queue; `sent`: typed into the default agent. |
-| `requests[].text` | string | The user's text, as given (UTF-8, line breaks and tabs only). |
-| `requests[].annotations` | number | How many annotations it holds. |
+| `requests[].kind` | string | `annotated` or `recorded`. A request written before recordings reads as `annotated`. |
+| `requests[].status` | string | `processing`: a recording waiting for or in `agent request process`; `failed`: its processing failed (`error` says why; `process` runs it again); `queued`: waiting in the worktree's agent queue; `sent`: typed into the default agent. |
+| `requests[].text` | string | The user's text, as given (UTF-8, line breaks and tabs only); a recording's note, maybe `""`. |
+| `requests[].annotations` | number | How many annotations it holds; `0` for a recording. |
+| `requests[].duration_ms` | number | A recording's length; left out for an annotated request. |
+| `requests[].error` | string | Why a recording failed, printable, at most 500 bytes; left out otherwise. |
 | `requests[].bytes` | number | What its attachments take, counted against the worktree's 500 MB. |
 | `requests[].queue` | number | Its queue item's id while queued; left out once sent. |
 
-`agent request --json` (the request on stdin) prints `{"id", "status"}`
-for the request it wrote, always `queued`: the dashboard's queue delivery
-types it when the agent is idle, and marks it `sent`.
+`agent request --json` (an annotated request on stdin) prints `{"id",
+"status"}` for the request it wrote, always `queued`: the dashboard's
+queue delivery types it when the agent is idle, and marks it `sent`.
+`agent request --recording --json` (a JSON line, then the video) prints
+the same with `processing`. `agent request process <id> --json` prints
+the request's record, as in `requests[]`, once it is `queued`; it exits
+1 when processing fails (the record is then `failed`) or the request is
+already `queued` or `sent`.
+
+## `agent request show`
+
+`railswitch --json agent request show <id>` prints one request and, for
+a processed recording, its timeline (D268): what was said, done and
+seen in order, as its `request.md` gives it to the agent.
+
+```json
+{"slug": "feat", "request": {"schema": 1, "id": "20261220-151002-07c1", "kind": "recorded", "status": "queued", "duration_ms": 24006, "…": "…"},
+ "timeline": {"duration_ms": 24006, "narrated": true, "entries": [
+  {"start_ms": 518, "end_ms": 4460, "path": "/", "said": "This button should be bigger.",
+   "steps": [{"t_ms": 2100, "kind": "click", "text": "clicked \"Buy\" (button.btn, app/views/products/_buy.html.erb)"}],
+   "frames": [{"name": "1.jpg", "t_ms": 500, "why": "the start"}]}]}}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `request` | object | Its record, as in `agent request ls`. |
+| `timeline` | object or null | `null` unless it is a recording that is `queued` or `sent`. |
+| `timeline.narrated` | boolean | Whether anything was said. |
+| `timeline.entries[]` | array | In time order: each spoken part, and each run of actions with no speech near it. |
+| `entries[].start_ms`, `end_ms` | number | Where in the video it falls. |
+| `entries[].path` | string | The page's path and query then. |
+| `entries[].said` | string | The transcript of what was said; `""` for none. |
+| `entries[].steps[]` | array | Each action: `t_ms`, `kind` (`click`, `navigate`, `scroll`, `focus`) and `text`, the action in words. |
+| `entries[].frames[]` | array | Each frame kept: `name` (`<n>.jpg` in the request's folder), `t_ms`, and `why` it was taken. |
 
 ## `extension path`
 
@@ -1871,7 +1909,8 @@ still listed from the registry, with its port bases as last recorded and a
     "traefik_networks": [
       {"network": "railswitch_machine", "project": "", "attached": true},
       {"network": "filial_proxy", "project": "filial", "attached": true}
-    ]
+    ],
+    "transcribe": {"image": "localhost/railswitch-transcribe:faa60903fe67", "built": true}
   },
   "reach": {
     "networks": [
@@ -1906,6 +1945,7 @@ still listed from the registry, with its port bases as last recorded and a
 | `routes[].router` | string | Traefik's router name, `<prefix>-<slug>-<route name>`. |
 | `machine.traefik`, `machine.dozzle` | object | The machine-wide unit's `unit` name and its systemd `state`, `<ActiveState>/<SubState>` as in `status`. |
 | `machine.dashboard` | object | The dashboard's plain systemd user unit (`unit`: `railswitch-dashboard.service`, at `$XDG_CONFIG_HOME/systemd/user/`, written by every render for the railswitch it already runs (only `railswitch dashboard` points it at another; a render writes its own path only when there is no unit or its railswitch is gone, D129), started by `Wants=` from every app unit), its systemd `state` (`<ActiveState>/<SubState>`) and the `url` it is opened at, `http://railswitch.localhost:7700/` (it listens on `127.0.0.1:7700` only). `railswitch dashboard` prints the login link. The text output's line is `<unit> <state> <url>`. |
+| `machine.transcribe` | object | The transcription image recordings need (D266): `image`, its name, tagged with its files' hash; `built`, whether it is there. `railswitch machine transcribe` builds it; so does the first recording processed. The text output's MACHINE section has a `transcription image` line. |
 | `machine.traefik_networks` | array | The networks Traefik must be on: the machine network `railswitch_machine` (`project` `""`), then each registered project's proxy network. `attached` is whether the running Traefik container is on it; `false` for each when Traefik isn't running. The text output flags a missing one `not attached: railswitch up`. |
 | `reach.networks` | array | One object per network with its members: `railswitch_machine` (Traefik and Dozzle), then for each project its proxy network (Traefik and the services on it) and each worktree's dev network (`<prefix>-<slug>-dev`: every service of that worktree). Members are service ids, plus `Traefik` and `Dozzle`. `Traefik` is a member only of a network it is attached to (`machine.traefik_networks`); the text output marks the others `(Traefik not attached: railswitch up)`. |
 | `reach.notes` | array of strings | Two lines on what the networks don't show. First, Traefik's reach: `Traefik reaches every project network` when every network of `machine.traefik_networks` is attached, else `Traefik reaches <attached networks, or "no network">; <the others> not attached: railswitch up`. Second, isolation: when every network of `reach.isolated` is `true`, `a project's containers reach another project only through Traefik, which refuses them (D50); networks are isolate=strict, and the Traefik API and Dozzle answer only host clients`; else `networks not isolate=strict (created before Stage 3): <networks>; other projects' containers reach them directly, not only through Traefik; recreate them (…)` with the procedure of docs/stage3-acceptance.md, "Upgrading from Stage 2". |

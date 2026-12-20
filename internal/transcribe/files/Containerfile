@@ -1,0 +1,31 @@
+# railswitch-transcribe (D266, docs/recordings.md): turns a recorded
+# request's video into a transcript, scene changes and frames. It runs
+# with no network; everything it needs is fetched here, at build time,
+# each download checked against its pinned sha256.
+FROM docker.io/library/python:3.12-slim-bookworm
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg bzip2 curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+ARG SHERPA_ONNX_VERSION=2.0.4
+RUN pip install --no-cache-dir "sherpa-onnx==${SHERPA_ONNX_VERSION}" "numpy>=2,<3"
+
+# NVIDIA's Parakeet TDT 0.6B v2 (English), int8, as sherpa-onnx packages it,
+# and the Silero voice activity detector.
+ARG MODELS=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+ARG PARAKEET=sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8
+ARG PARAKEET_SHA256=6fc4426b54aa549a0019b8a75b8dea59164e71790a37ac56a045ad57f915f714
+ARG VAD_SHA256=9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6
+RUN mkdir -p /models \
+ && curl -fsSL -o /tmp/p.tar.bz2 "${MODELS}/${PARAKEET}.tar.bz2" \
+ && echo "${PARAKEET_SHA256}  /tmp/p.tar.bz2" | sha256sum -c - \
+ && tar -xjf /tmp/p.tar.bz2 -C /models \
+ && mv "/models/${PARAKEET}" /models/parakeet \
+ && rm -rf /tmp/p.tar.bz2 /models/parakeet/test_wavs \
+ && curl -fsSL -o /models/silero_vad.onnx "${MODELS}/silero_vad.onnx" \
+ && echo "${VAD_SHA256}  /models/silero_vad.onnx" | sha256sum -c -
+
+COPY transcribe.py /usr/local/bin/transcribe.py
+USER 65534:65534
+ENTRYPOINT ["python3", "/usr/local/bin/transcribe.py"]

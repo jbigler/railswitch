@@ -208,7 +208,8 @@ func TestMachineJSON(t *testing.T) {
 	check("worktree", first(project.(map[string]any)["worktrees"]), "id", "ports", "shared_url", "slug")
 	check("route", first(doc["routes"]), "host", "project", "router", "service", "worktree")
 	m := doc["machine"]
-	check("machine", m, "dashboard", "dozzle", "traefik", "traefik_networks")
+	check("machine", m, "dashboard", "dozzle", "traefik", "traefik_networks", "transcribe")
+	check("transcribe", m.(map[string]any)["transcribe"], "built", "image")
 	check("dashboard", m.(map[string]any)["dashboard"], "state", "unit", "url")
 	check("traefik", m.(map[string]any)["traefik"], "state", "unit")
 	check("traefik network", first(m.(map[string]any)["traefik_networks"]), "attached", "network", "project")

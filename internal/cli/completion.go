@@ -34,7 +34,7 @@ var completionFiles = map[string]string{
 var completionSubs = map[string][]string{
 	"agent":              {"add", "default", "ls", "queue", "request", "screen", "send", "setup", "stop", "update", "usage"},
 	"agent queue":        {"add", "clear", "ls", "next", "rm"},
-	"agent request":      {"ls", "rm"},
+	"agent request":      {"ls", "process", "rm", "show"},
 	"agent default":      {"apply", "promote"},
 	"containerfile":      {"eject", "list", "new", "show", "write"},
 	"dashboard":          {"colors", "serve"},
@@ -78,6 +78,7 @@ var completionFlags = map[string][]string{
 	"agent":                  {"--new-term", "--no-token", "--watch"},
 	"agent add":              {"--run=", "--use="},
 	"agent queue add":        {"--issue="},
+	"agent request":          {"--recording"},
 	"agent default apply":    {"--all"},
 	"agent default promote":  {"--all"},
 	"agent usage":            {"--all", "--days="},

@@ -2,11 +2,13 @@ package lifecycle
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
 
 	"github.com/jbigler/railswitch/internal/agentqueue"
+	"github.com/jbigler/railswitch/internal/attachments"
 )
 
 // QueueSettle is how long an agent's status must have said idle (or a
@@ -90,5 +92,10 @@ func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Contex
 		q.Delivered = start.Unix()
 		return agentqueue.Remove(q, it.ID, true) // removed meanwhile: typed all the same
 	})
+	if it.Request != "" { // D259: the request was typed
+		err = errors.Join(err, attachments.Update(ws, slug, it.Request, func(r *attachments.Record) {
+			r.Status, r.Queue = attachments.Sent, 0
+		}))
+	}
 	return &it, "", err
 }

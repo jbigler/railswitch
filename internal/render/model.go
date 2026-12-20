@@ -6,6 +6,7 @@ package render
 import (
 	"errors"
 	"fmt"
+	"github.com/jbigler/railswitch/internal/attachments"
 	"io/fs"
 	"os"
 	"path"
@@ -932,22 +933,23 @@ func (m *Model) values(wt Worktree) (*Instance, error) {
 	pk := st.Pack
 	in := &Instance{Worktree: wt, m: m}
 	v := map[string]string{
-		"worktree.slug":  wt.Slug,
-		"worktree.id":    strconv.Itoa(wt.ID),
-		"worktree.host":  wt.Slug + "." + m.Prefix + ".localhost",
-		"worktree.dir":   wt.Dir,
-		"worktree.home":  filepath.Join(m.Inputs.Workspace, filepath.FromSlash(homeDir), wt.Slug),      // D30's per-worktree home
-		"agent.home":     filepath.Join(m.Inputs.Workspace, filepath.FromSlash(agentHomeDir), wt.Slug), // <agent.home>/<agent>: an agent's home (D55)
-		"base.git":       filepath.Join(m.baseDir, ".git"),
-		"traefik.ip":     machine.TraefikIP(m.Inputs.Machine.Subnet),
-		"branch":         wt.Branch,
-		"project.prefix": m.Prefix,
-		"dumps":          filepath.Join(m.Inputs.Workspace, "db-dumps"),
-		"status.dir":     filepath.Join(m.Inputs.Workspace, filepath.FromSlash(statusDir), wt.Slug),     // D58: the agents' status files
-		"notes.inbox":    filepath.Join(m.Inputs.Workspace, filepath.FromSlash(NotesInboxDir), wt.Slug), // D199: its agents' suggested notes
-		"agent.default":  filepath.Join(m.Inputs.Workspace, filepath.FromSlash(AgentDefaultDir)),        // <agent.default>/<agent>: its default config (D135)
-		"agent.memory":   filepath.Join(m.Inputs.Workspace, filepath.FromSlash(AgentMemoryDir)),         // <agent.memory>/<agent>: its memory, shared by every worktree (D136)
-		"cpus.tool":      in.CPUs(&Service{Role: RoleTool}),                                             // a tool's --cpus cap, the browser's (D174)
+		"worktree.slug":   wt.Slug,
+		"worktree.id":     strconv.Itoa(wt.ID),
+		"worktree.host":   wt.Slug + "." + m.Prefix + ".localhost",
+		"worktree.dir":    wt.Dir,
+		"worktree.home":   filepath.Join(m.Inputs.Workspace, filepath.FromSlash(homeDir), wt.Slug),      // D30's per-worktree home
+		"agent.home":      filepath.Join(m.Inputs.Workspace, filepath.FromSlash(agentHomeDir), wt.Slug), // <agent.home>/<agent>: an agent's home (D55)
+		"base.git":        filepath.Join(m.baseDir, ".git"),
+		"traefik.ip":      machine.TraefikIP(m.Inputs.Machine.Subnet),
+		"branch":          wt.Branch,
+		"project.prefix":  m.Prefix,
+		"dumps":           filepath.Join(m.Inputs.Workspace, "db-dumps"),
+		"status.dir":      filepath.Join(m.Inputs.Workspace, filepath.FromSlash(statusDir), wt.Slug),       // D58: the agents' status files
+		"notes.inbox":     filepath.Join(m.Inputs.Workspace, filepath.FromSlash(NotesInboxDir), wt.Slug),   // D199: its agents' suggested notes
+		"attachments.dir": filepath.Join(m.Inputs.Workspace, filepath.FromSlash(attachments.Rel), wt.Slug), // D256: its annotated requests' files
+		"agent.default":   filepath.Join(m.Inputs.Workspace, filepath.FromSlash(AgentDefaultDir)),          // <agent.default>/<agent>: its default config (D135)
+		"agent.memory":    filepath.Join(m.Inputs.Workspace, filepath.FromSlash(AgentMemoryDir)),           // <agent.memory>/<agent>: its memory, shared by every worktree (D136)
+		"cpus.tool":       in.CPUs(&Service{Role: RoleTool}),                                               // a tool's --cpus cap, the browser's (D174)
 	}
 	in.Values = v
 	override := p.Worktrees[wt.Slug].Versions

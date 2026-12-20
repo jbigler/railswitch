@@ -179,7 +179,7 @@ func TestAgentSetupCLI(t *testing.T) {
 func TestCompleteAgent(t *testing.T) {
 	ws, _ := lockedWS(t)
 	t.Chdir(ws)
-	if got, want := complete(t, "agent", ""), []string{"add", "claude", "default", "ls", "probe", "queue", "screen", "send", "setup", "stop", "update", "usage"}; !slices.Equal(got, want) {
+	if got, want := complete(t, "agent", ""), []string{"add", "claude", "default", "ls", "probe", "queue", "request", "screen", "send", "setup", "stop", "update", "usage"}; !slices.Equal(got, want) {
 		t.Errorf("agent: %q; want %q", got, want)
 	}
 	if got := complete(t, "agent", "claude", ""); len(got) != 0 {

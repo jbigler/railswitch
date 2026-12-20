@@ -84,8 +84,13 @@ const (
 	GitConfigMount = "/etc/railswitch-git"
 )
 
-// notesAgent mounts the shared notes, its worktree's inbox and
-// railswitch-notes into agent s.
+// AttachmentsMount is where a worktree's agents see its attachments
+// (attachments.Rel/<slug>), read-only: the files of the annotated
+// requests the user sends (D256).
+const AttachmentsMount = appHome + "/attachments"
+
+// notesAgent mounts the shared notes, its worktree's inbox,
+// railswitch-notes and its worktree's attachments into agent s.
 func (b *builder) notesAgent(s *Service) {
 	if !b.assets[notesScriptRel] {
 		b.assets[notesScriptRel] = true
@@ -94,5 +99,6 @@ func (b *builder) notesAgent(s *Service) {
 	s.Mounts = append(s.Mounts,
 		Mount{Source: literal(b.ws(NotesDir)), Target: NotesMount, Options: "ro,z"},
 		Mount{Source: "{notes.inbox}", Target: NotesInboxMount, Options: "rw,z"},
-		Mount{Source: literal(b.ws(notesScriptRel)), Target: NotesIndex, Options: "ro,z"})
+		Mount{Source: literal(b.ws(notesScriptRel)), Target: NotesIndex, Options: "ro,z"},
+		Mount{Source: "{attachments.dir}", Target: AttachmentsMount, Options: "ro,z"}) // D256
 }

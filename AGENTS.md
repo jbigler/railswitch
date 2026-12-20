@@ -19,7 +19,7 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 ## Every change
 - Run `make check` before every commit.
 - A behaviour change updates its doc in `docs/`. A new design choice gets a Dnn row in the roadmap.
-- Design a new feature in the doc it will have once built, before any code: `docs/<feature>.md` describes the finished behaviour, starts with `Status: designed, not built yet`, and ends with a `To check while building` list of the open facts. Its decisions go in as Dnn rows and its new terms in `GLOSSARY.md`, in the same PR. That doc is the feature's only design document; building it makes the code match the doc, then removes the status line and the list.
+- Design a new feature in the doc it will have once built, before any code: `docs/<feature>.md` describes the finished behaviour, starts with `Status: designed, not built yet`, and ends with a `To check while building` list of the open facts. Its decisions go in as Dnn rows and its new terms in `GLOSSARY.md`, in the same PR. That doc is the feature's only design document; building it makes the code match the doc, then removes the status line and the list. A feature built in parts says in its status line which parts are built.
 - Every read command takes `--json` and prints one JSON document (D40). Its schema goes in `docs/json.md`.
 - A read the dashboard makes has a file in `testdata/contract/` (the dashboard contract, D197). A new or changed read: add the file with its arguments on line 1 (`{"args", "stdin"}` for a read with stdin), run `go test ./internal/cli -run TestDashboardContract -update`, then `go test ./internal/web`. A new or changed action: test its route, run `go test ./internal/web -update` (it rewrites `testdata/contract/actions.txt`), then `go test ./internal/cli`.
 - Dependencies are the standard library, `github.com/BurntSushi/toml` and `github.com/coder/websocket` (the dashboard's terminals, D149: a WebSocket parser is security-sensitive); a new one needs as good a reason. The no-echo prompt uses `syscall` TCGETS and TCSETS.
@@ -80,6 +80,7 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 - `internal/naming`: sanitized names, object and unit names, and worktree paths.
 - `internal/agentstatus`: the agents' status files (D58), read as hostile.
 - `internal/agentqueue`: a worktree's agent work queue (D159), host-side; `lifecycle.QueueNext` delivers it.
+- `internal/attachments`: annotated requests (D255–D259): checks what the browser extension sends, writes the files agents read at `~/attachments`, and keeps each request's record.
 - `internal/gitguard`: git-guard (D60), which checks hooks and git config that containers can write.
 - `internal/gitshadow`: a host-private stand-in for a repository's common git dir.
 - `internal/detect`: `project detect`.

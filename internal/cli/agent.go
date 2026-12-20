@@ -56,6 +56,8 @@ func cmdAgent(ctx context.Context, e *env, args []string) int {
 		return cmdAgentSend(ctx, e, args[1:])
 	case len(args) > 0 && args[0] == "queue":
 		return cmdAgentQueue(ctx, e, args[1:])
+	case len(args) > 0 && args[0] == "request":
+		return cmdAgentRequest(ctx, e, args[1:])
 	case len(args) > 0 && args[0] == "usage":
 		return cmdAgentUsage(ctx, e, args[1:])
 	case len(args) > 0 && args[0] == "setup":

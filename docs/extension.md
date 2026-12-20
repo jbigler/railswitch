@@ -219,6 +219,15 @@ extension shows the message.
   writes and queues, typing nothing, so it takes a moment), and answers `{"id", "status", "requests"}` (the Requests tab's URL), or
   400 with its error. Before sending, the extension refuses a request
   whose JSON is over 32 MiB.
+- `POST /ext/recordings?host=<page host>` (protocol 2): a recorded
+  request (`docs/recordings.md`), `multipart/form-data` with two parts in
+  this order, `request` (its JSON) then `video` (the WebM), at most
+  150 MB in all (413 above it, checked against `Content-Length` before
+  anything is read). The dashboard writes the request as one line, then
+  streams the video, to `railswitch --json -C <ws> -w <slug> agent
+  request --recording`, never holding the video in memory, and answers
+  `{"id", "status": "processing", "requests"}`. The next overview starts
+  its processing. An extension below protocol 2 gets 409.
 
 The extension sends `X-Railswitch-Extension-Protocol: <n>`. Each side
 refuses only below the other's minimum: an extension older than
@@ -233,13 +242,15 @@ A worktree whose project has agents has a **Requests** tab, titled
 with the queued count ("Requests · 2 queued"). Requests appear only
 there, not on Overview: an open agent hides Overview's other cards
 (D260). The tab lists `agent request ls`, newest first: time, status,
-the first line of the text, annotations and size, each row with a
+the first line of the text, what it holds (`<n> marked`, or a
+recording's length) and size, each row with a
 checkbox, and one in the header that selects them all. **Delete selected** asks first, then runs `agent request rm`
 with the ids as a job. Opening a row shows the whole text and the
 screenshots, which the dashboard serves by exact name from the
 request's folder (`/p/<prefix>/<slug>/request-file?id=<id>&file=<n>.png`
 or `<n>-context.jpg`, only names `agent request` writes, with
-`X-Content-Type-Options: nosniff`).
+`X-Content-Type-Options: nosniff`). A recorded request is described in
+`docs/recordings.md` (On the Requests tab).
 
 ## Security
 

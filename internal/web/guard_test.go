@@ -41,6 +41,14 @@ func (f *fakeCLI) Run(ctx context.Context, args ...string) ([]byte, error) {
 	return f.RunInput(ctx, nil, args...)
 }
 
+func (f *fakeCLI) RunStream(ctx context.Context, r io.Reader, args ...string) ([]byte, error) {
+	b, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	return f.RunInput(ctx, b, args...)
+}
+
 func (f *fakeCLI) RunInput(_ context.Context, stdin []byte, args ...string) ([]byte, error) {
 	key := strings.Join(args, " ")
 	f.mu.Lock()

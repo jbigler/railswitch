@@ -474,7 +474,10 @@ func Update(ws, slug, id string, fn func(*Record)) error {
 	if !ValidID(id) {
 		return fmt.Errorf("agent request: %q is not a request id", id)
 	}
-	unlock, err := lock(ws, slug)
+	unlock, err := lockExisting(ws, slug)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -499,7 +502,13 @@ func Remove(ws, slug, id string, quiet bool) error {
 	if !ValidID(id) {
 		return fmt.Errorf("agent request: %q is not a request id", id)
 	}
-	unlock, err := lock(ws, slug)
+	unlock, err := lockExisting(ws, slug)
+	if errors.Is(err, fs.ErrNotExist) {
+		if quiet {
+			return nil
+		}
+		return fmt.Errorf("agent request: %s has no request %s", slug, id)
+	}
 	if err != nil {
 		return err
 	}
@@ -520,6 +529,20 @@ func lock(ws, slug string) (func(), error) {
 	if err := os.MkdirAll(Dir(ws, slug), 0o700); err != nil {
 		return nil, err
 	}
+	return flock(ws, slug)
+}
+
+// lockExisting is lock for a change to requests that are there: a
+// worktree whose attachments wt rm removed (a recording still being
+// processed) gets fs.ErrNotExist, and nothing is made again.
+func lockExisting(ws, slug string) (func(), error) {
+	if _, err := os.Lstat(Dir(ws, slug)); err != nil {
+		return nil, err
+	}
+	return flock(ws, slug)
+}
+
+func flock(ws, slug string) (func(), error) {
 	p := Dir(ws, slug) + ".lock"
 	f, err := os.OpenFile(p, os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW, 0o600)
 	if err != nil {

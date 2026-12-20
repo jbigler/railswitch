@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/jobs"
 )
 
@@ -86,6 +87,10 @@ type projectState struct {
 	// queueTried is the agent status ts (by slug) a queue delivery last
 	// started at: one try per status (D159).
 	queueTried map[string]int64
+	// processTried is the recorded requests this dashboard started
+	// processing (D266): each once, so one a run leaves `processing`
+	// (killed) isn't run again and again; Process again runs it.
+	processTried map[string]bool
 }
 
 // event is one Server-Sent Event, as JSON.
@@ -420,8 +425,12 @@ func (s *Server) applyOverview(prefix string, ov overview, err error) {
 		}
 		if _, err := s.c.Jobs.Start(context.Background(), spec); err != nil {
 			s.mu.Lock()
-			if p := s.state[prefix]; p != nil {
-				delete(p.queueTried, spec.Slug) // busy: try again at the next overview
+			if p := s.state[prefix]; p != nil { // try again at the next overview
+				if id, ok := strings.CutPrefix(spec.Label, processLabel("")); ok {
+					delete(p.processTried, id)
+				} else {
+					delete(p.queueTried, spec.Slug) // busy
+				}
 			}
 			s.mu.Unlock()
 		}
@@ -541,7 +550,39 @@ func (s *Server) storeOverview(prefix string, ov overview, err error) []jobs.Spe
 		}
 	}
 	s.publish()
-	return s.queueDue(p, ov)
+	return append(s.queueDue(p, ov), s.processDue(p, ov)...)
+}
+
+// processLabel is the label of a job processing recorded request id.
+func processLabel(id string) string { return "process recording " + id }
+
+// processSpec is the side job processing recorded request id of worktree
+// slug: it waits its turn on the machine itself (D266), so it holds up
+// none of the worktree's jobs.
+func (s *Server) processSpec(row projectRow, slug, id string) jobs.Spec {
+	return jobs.Spec{Project: row.Prefix, Slug: slug, Label: processLabel(id), Dir: row.Workspace, Side: true,
+		Argv: []string{s.c.Exe, "-C", row.Workspace, "-w", slug, "agent", "request", "process", id}}
+}
+
+// processDue is the recorded requests of ov still processing with no job
+// of this dashboard on them: just sent, or left when a dashboard stopped.
+// One a job already processes (Process again after a restart) is left to
+// it. It marks them tried. s.mu is held (the jobs hub never takes it).
+func (s *Server) processDue(p *projectState, ov overview) []jobs.Spec {
+	var out []jobs.Spec
+	for _, wt := range ov.Worktrees {
+		for _, id := range wt.Processing {
+			if !attachments.ValidID(id) || p.processTried[id] || s.processing(p.row.Prefix, wt.Slug, id) {
+				continue
+			}
+			if p.processTried == nil {
+				p.processTried = map[string]bool{}
+			}
+			p.processTried[id] = true
+			out = append(out, s.processSpec(p.row, wt.Slug, id))
+		}
+	}
+	return out
 }
 
 // cutRunes is s cut to n characters.

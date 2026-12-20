@@ -1,11 +1,12 @@
 # Recorded requests
 
-Status: partly built (D263–D269). Built: processing on the host
+Status: partly built (D263–D270). Built: processing on the host
 (`agent request --recording`, `agent request process`, `agent request
-show`, `machine transcribe`). Not built yet: the dashboard's route, job
-and player, and the extension's recorder. This page describes the
-feature as it will work; building the rest makes the code match it, then
-removes this line and the last section.
+show`, `machine transcribe`) and the dashboard (`POST /ext/recordings`,
+the processing job, the Requests tab's player, Prepare recordings). Not
+built yet: the extension's recorder. This page describes the feature as
+it will work; building the rest makes the code match it, then removes
+this line and the last section.
 
 A **recorded request** shows a worktree's agent what you want instead
 of describing it: you record the app's tab while you click through it
@@ -65,15 +66,18 @@ dashboard it offers only **Annotate**.
 `POST /ext/recordings?host=<page host>` takes `multipart/form-data`
 with two parts: `request`, the JSON below, and `video`, the WebM. It
 needs the extension token and origin as `/ext/requests` does, and is at
-most 150 MB. The dashboard finds the worktree from the host (404 for
-another page) and streams the body to `railswitch --json -C <ws> -w
-<slug> agent request --recording` without holding it in memory, then
-starts processing (below). It answers `{"id", "status": "processing",
-"requests"}` within seconds.
+most 150 MB. The parts come in that order. The dashboard finds the
+worktree from the host (404 for another page) and streams the body to
+`railswitch --json -C <ws> -w <slug> agent request --recording`
+(the request as one line, then the video) without holding it in memory.
+It answers `{"id", "status": "processing", "requests"}` within seconds,
+and its next overview starts processing (below). `video_bytes` is the
+video's exact size: an upload cut off midway is refused, never kept as
+a shorter recording.
 
 ```json
 {"v": 1, "text": "optional note", "url": "http://feat.shop.localhost/products",
- "duration_ms": 83000, "viewport": {"w": 1440, "h": 900, "dpr": 2},
+ "duration_ms": 83000, "video_bytes": 9123456, "viewport": {"w": 1440, "h": 900, "dpr": 2},
  "actions": [
   {"t_ms": 12040, "kind": "click", "url": "http://feat.shop.localhost/products",
    "box": {"x": 10, "y": 20, "w": 120, "h": 32}, "label": "button.btn",
@@ -204,12 +208,23 @@ requests, and counts against the worktree's 500 MB.
 
 ## On the Requests tab
 
-The same list as annotated requests, with each row's kind and, for a
-recording, its length; statuses `processing`, `queued`, `sent` and
-`failed` (with its reason). Opening a recorded request plays the video,
-which the dashboard serves by exact name with range requests so it
-seeks, and shows the timeline beneath it: clicking an entry seeks the
-video there. A failed one has **Process again**.
+The same list as annotated requests, its What column a recording's
+length; statuses `processing`, `queued`, `sent` and `failed` (with its
+reason). Opening a processed recording plays the video, which the
+dashboard serves by exact name with range requests so it seeks
+(`/p/<prefix>/<slug>/request-video?id=<id>`, only `recording.webm`,
+never a link), and shows the timeline beneath it (`agent request show`)
+with each entry's words, actions and frames: an entry's time plays the
+video from there. A failed one, or one left processing with no job on it, has **Process again**, which runs
+`agent request process` again.
+
+Processing is a dashboard job, a **side job** (D270): the worktree's
+`up`, queue delivery and other jobs neither wait for it nor hold it up,
+since it waits its turn on the machine itself. The overview lists each
+worktree's requests still `processing`; the dashboard starts processing
+each one once, which also picks up those a stopped dashboard left. A run
+started beside one an earlier dashboard left waits on the machine's
+lock, then finds the request done and ends.
 
 ## Commands
 
@@ -246,8 +261,5 @@ video there. A failed one has **Process again**.
   `tabCapture` stream id reaches the recorder window.
 - Whether the badge can be kept out of the captured frames, or must hide
   for a moment around each frame the log asks for.
-- That the dashboard can stream a 150 MB multipart upload to the
-  command's stdin within the dashboard's job and timeout rules.
-- `docs/dashboard.md` (Prepare recordings, the player), the contract
-  files for `agent request show`, and the extension's protocol going
-  to 2.
+- That a 150 MB upload streams from the browser through the dashboard
+  within its 2 minute bound.

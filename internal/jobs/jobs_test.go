@@ -280,6 +280,12 @@ func TestBusy(t *testing.T) {
 	if _, err := h.Start(ctx, sh("p", "", "true")); !errors.Is(err, ErrBusy) {
 		t.Errorf("project job while a slug runs: err = %v, want ErrBusy", err)
 	}
+	// a side job neither waits for the worktree's job nor holds it up
+	side := sh("p", "a", "true")
+	side.Side = true
+	if j := run(t, h, side); j.State != StateOK {
+		t.Errorf("side job beside a running one: state %s", j.State)
+	}
 	other := run(t, h, sh("p", "b", "true"))
 	if other.State != StateOK {
 		t.Errorf("other slug: state %s", other.State)

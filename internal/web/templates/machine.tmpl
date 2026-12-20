@@ -15,6 +15,11 @@
 <code class="ext-token mono" id="ext-token" hidden></code>
 <div class="btns"><button type="button" class="ln" data-ext-token="/machine/extension-token">Show token</button><button type="button" class="ln" data-ext-copy hidden>Copy</button><button type="button" class="ln danger" data-ext-token-new="/machine/extension-token/new">New token</button></div>
 </section>
+<section class="card" id="recordings">
+<h2>Recordings</h2>
+<p class="note">A recorded request (the extension's <strong>Record</strong>) is transcribed and its frames taken on this machine, offline, by the transcription image: about 1.4 GB, built the first time a recording is processed. <strong>Prepare recordings</strong> builds it now, so the first recording doesn't wait; it does nothing once built. <code>railswitch machine</code> says whether it is. See <code>docs/recordings.md</code>.</p>
+<form method="post" action="/machine/recordings/prepare" data-post data-show-job><div class="btns"><button class="ln">Prepare recordings</button></div></form>
+</section>
 <section class="card">
 <h2>Library signers</h2>
 <p class="note">A <strong>package library</strong> is a git repository of packs, options and agents that someone else publishes, which your projects can use (the Library page's Libraries tab). Its publisher signs it with an SSH key, and railswitch installs nothing from it until you trust that key here. You need this only if you use someone else's library; the built-in packages need no signers.</p>

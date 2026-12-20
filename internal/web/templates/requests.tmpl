@@ -1,21 +1,34 @@
-{{/* The Requests tab (D260): a worktree's annotated requests, loaded each
-time the tab shows, outside the detail the event stream redraws. Delete
-selected is a job; it asks first. */}}
+{{/* The Requests tab (D260, D269): a worktree's annotated and recorded
+requests, loaded each time the tab shows, outside the detail the event
+stream redraws. Delete selected is a job; it asks first. A processed
+recording plays with its timeline (an entry's time seeks the video); a
+failed one has Process again. */}}
 {{define "requests-panel"}}<div class="req-panel" data-slug="{{.Slug}}">
 <section class="dcard"><h2 class="lbl">Requests{{if .Rows}} · {{len .Rows}}{{if .Queued}}, {{.Queued}} queued{{end}} · {{.Size}}{{end}}</h2>
-<p class="muted">What you sent this worktree's agent from the railswitch browser extension: your text and the parts of the page you annotated. A queued request waits until the default agent is idle; deleting one removes its files, and from the queue if it waits there. Each worktree keeps at most 500 MB of them, the oldest sent ones going first.</p>
+<p class="muted">What you sent this worktree's agent from the railswitch browser extension: the parts of the page you annotated, or a recording of the app with what you said. A recording is processed first (transcribed, with frames taken), then queued. A queued request waits until the default agent is idle; deleting one removes its files, and from the queue if it waits there. Each worktree keeps at most 500 MB of them, the oldest sent ones going first.</p>
 {{if .Error}}<p class="red">{{.Error}}</p>
 {{else if .Rows}}<form method="post" action="{{.RmURL}}" data-post data-confirm="Delete the selected requests? Their screenshots and files are deleted, and a queued one is not typed.">
 <table class="set-table req-table">
-<thead><tr><th><input type="checkbox" data-select-all="id" aria-label="Select every request" title="Select all"></th><th>Sent</th><th>Status</th><th>Request</th><th>Annotations</th><th>Size</th></tr></thead>
+<thead><tr><th class="req-pick"><input type="checkbox" data-select-all="id" aria-label="Select every request" title="Select all"></th><th class="req-when">Sent</th><th class="req-status">Status</th><th>Request</th><th class="req-what">What</th><th class="req-size">Size</th></tr></thead>
 <tbody>
-{{range .Rows}}<tr><td><input type="checkbox" name="id" value="{{.ID}}" aria-label="Select request {{.ID}}"></td><td class="mono">{{.When}}</td><td><span class="pill {{if eq .Status "queued"}}yellow{{else}}green{{end}}">{{.Status}}</span></td>
-<td><details><summary>{{.Line}}</summary><pre class="req-text">{{.Text}}</pre><p class="muted mono">~/attachments/{{.ID}}/request.md</p><div class="req-shots">{{range .Shots}}<a href="{{.}}" target="_blank" rel="noopener"><img src="{{.}}" alt="annotation screenshot" loading="lazy"></a>{{end}}</div></details></td>
-<td class="mono">{{.Annotations}}</td><td class="mono">{{.Size}}</td></tr>
+{{$process := .ProcessURL}}{{range .Rows}}<tr><td><input type="checkbox" name="id" value="{{.ID}}" aria-label="Select request {{.ID}}"></td><td class="mono req-when">{{.When}}</td><td><span class="pill {{if eq .Status "queued" "processing"}}yellow{{else if eq .Status "failed"}}red{{else}}green{{end}}">{{.Status}}</span></td>
+<td><details><summary>{{.Line}}</summary>{{if .Text}}<pre class="req-text">{{.Text}}</pre>{{end}}
+{{if .Failed}}<p class="red">Processing failed: {{.Failed}}</p><div class="btns"><button class="ln" formaction="{{$process}}" name="process" value="{{.ID}}" data-confirm="">Process again</button></div>
+{{else if .Stuck}}<p class="yellow">Waiting to be processed, with no job on it: the dashboard starts it shortly, or process it now.</p><div class="btns"><button class="ln" formaction="{{$process}}" name="process" value="{{.ID}}" data-confirm="">Process now</button></div>
+{{else if eq .Status "processing"}}<p class="muted">Being processed: transcribing and taking frames (its job is under Jobs). The first recording also builds the transcription image (about 1.4 GB, once).</p>
+{{end}}{{if .TimelineURL}}<div class="req-rec" data-timeline="{{.TimelineURL}}"><p class="muted">Loading the recording…</p></div>
+{{end}}{{if or (not .Recorded) .TimelineURL}}<p class="muted mono">~/attachments/{{.ID}}/request.md</p>{{end}}{{if .Shots}}<div class="req-shots">{{range .Shots}}<a href="{{.}}" target="_blank" rel="noopener"><img src="{{.}}" alt="annotation screenshot" loading="lazy"></a>{{end}}</div>{{end}}</details></td>
+<td class="mono req-what">{{.What}}</td><td class="mono req-size">{{.Size}}</td></tr>
 {{end}}</tbody>
 </table>
 <div class="btns"><button class="ln danger">Delete selected</button></div>
 </form>
-{{else}}<p class="muted">No requests yet. Install the browser extension (the Machine page's Browser extension section), open this worktree's app and click the extension's button to annotate the page.</p>
+{{else}}<p class="muted">No requests yet. Install the browser extension (the Machine page's Browser extension section), open this worktree's app and click the extension's button to annotate the page or record it.</p>
 {{end}}</section>
 </div>{{end}}
+
+{{/* A processed recording's player and timeline (D269), loaded into its
+row when it opens: an entry's time plays the video from there. */}}
+{{define "request-timeline"}}<video class="req-video" controls preload="metadata" src="{{.Video}}"></video>
+{{if not .Narrated}}<p class="muted">No narration: nothing was said.</p>{{end}}
+<ol class="req-timeline">{{range .Entries}}<li><button type="button" class="ln mono" data-seek="{{.Seek}}" title="Play from here">{{.At}}</button> <span class="muted mono">{{.Path}}</span>{{if .Said}}<blockquote>{{.Said}}</blockquote>{{end}}{{if .Steps}}<ul>{{range .Steps}}<li class="mono">{{.}}</li>{{end}}</ul>{{end}}{{if .Frames}}<div class="req-shots">{{range .Frames}}<a href="{{.URL}}" target="_blank" rel="noopener" title="{{.Title}}"><img src="{{.URL}}" alt="{{.Title}}" loading="lazy"></a>{{end}}</div>{{end}}</li>{{end}}</ol>{{end}}

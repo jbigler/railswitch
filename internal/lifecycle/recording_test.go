@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/attachments"
@@ -22,7 +24,7 @@ import (
 
 func recordingStream(t *testing.T, host, text string) []byte {
 	t.Helper()
-	data, err := json.Marshal(attachments.Recording{V: 1, Text: text, URL: "http://" + host + "/", DurationMS: 12000,
+	data, err := json.Marshal(attachments.Recording{V: 1, Text: text, URL: "http://" + host + "/", DurationMS: 12000, VideoBytes: 4100,
 		Viewport: attachments.Viewport{W: 1280, H: 720, DPR: 1},
 		Actions:  []attachments.Action{{TMS: 4000, Kind: "click", URL: "http://" + host + "/", Box: &attachments.Box{W: 5, H: 5}, Label: "button", Text: "Save"}}})
 	if err != nil {
@@ -163,5 +165,43 @@ func TestProcessRecording(t *testing.T) {
 		return slices.Equal(c, []string{"podman", "rm", "-f", "--ignore", "railswitch-transcribe-" + rec2.ID})
 	}) {
 		t.Error("a failed run's container wasn't removed by name")
+	}
+}
+
+// D267: processing stopped (its job cancelled) leaves the request failed,
+// not processing with nothing on it.
+func TestProcessRecordingStopped(t *testing.T) {
+	e := setup(t)
+	e.editProject(t, func(s string) string {
+		return strings.Replace(s, "use = \"local:probe@1\"\nrun = \"service\"", "use = \"local:probe@1\"\nrun = \"service\"\ndefault = true", 1)
+	})
+	_, in, err := e.l.load(ctx, "feat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := e.l.AgentRecording(ctx, "feat", bytes.NewReader(recordingStream(t, in.Values["worktree.host"], "note")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, cancel := context.WithCancel(ctx)
+	e.f.Before = func(argv []string) {
+		if len(argv) > 1 && argv[1] == "run" {
+			cancel()
+			// the record says so before the container is cleaned up
+			deadline := time.Now().Add(2 * time.Second)
+			for {
+				if got, _ := attachments.Get(e.l.WS.Root, "feat", rec.ID); got.Status == attachments.Failed || time.Now().After(deadline) {
+					return
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+		}
+	}
+	e.f.On([]string{"podman", "run"}, sys.Result{}, context.Canceled)
+	if _, err := e.l.ProcessRequest(stop, "feat", rec.ID); err == nil {
+		t.Fatal("a stopped run succeeded")
+	}
+	if got, _ := attachments.Get(e.l.WS.Root, "feat", rec.ID); got.Status != attachments.Failed || !strings.Contains(got.Error, "stopped") {
+		t.Errorf("stopped: %+v", got)
 	}
 }

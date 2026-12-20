@@ -1,6 +1,7 @@
 // Package jobs runs the dashboard's actions as jobs: one child process
 // each, in its own systemd scope, its output in a log file and kept
-// (capped) for the page, with at most one job per worktree.
+// (capped) for the page, with at most one job per worktree, side jobs
+// aside.
 package jobs
 
 import (
@@ -69,6 +70,10 @@ type Spec struct {
 	// Window: the job opens a terminal window, whose programs inherit its
 	// environment, so it gets no NO_COLOR (a lazygit there drew no colour).
 	Window bool
+	// Side: the job neither waits for its worktree's or project's other
+	// jobs nor holds them up; it guards itself (processing a recording
+	// takes the machine's own lock, D266). Shown with the others.
+	Side bool
 }
 
 // State is a job's state.
@@ -208,7 +213,7 @@ func (h *Hub) StartInput(ctx context.Context, s Spec, stdin []byte) (Snapshot, e
 	defer h.mu.Unlock()
 	for _, j := range h.jobs {
 		o := j.snap.Spec
-		if j.snap.State == StateRunning && o.Project == s.Project && (o.Slug == "" || s.Slug == "" || o.Slug == s.Slug) {
+		if j.snap.State == StateRunning && !o.Side && !s.Side && o.Project == s.Project && (o.Slug == "" || s.Slug == "" || o.Slug == s.Slug) {
 			return Snapshot{}, fmt.Errorf("%w: %s", ErrBusy, o.Label)
 		}
 	}

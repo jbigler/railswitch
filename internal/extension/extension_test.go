@@ -28,12 +28,20 @@ func TestManifest(t *testing.T) {
 			Scripts []string `json:"scripts"`
 			Worker  string   `json:"service_worker"`
 		} `json:"background"`
+		Settings struct {
+			Gecko struct {
+				ID string `json:"id"`
+			} `json:"gecko"`
+		} `json:"browser_specific_settings"`
 		Options struct {
 			Page string `json:"page"`
 		} `json:"options_ui"`
 	}
 	if err := json.Unmarshal(data, &m); err != nil {
 		t.Fatal(err)
+	}
+	if id := m.Settings.Gecko.ID; id != "railswitch@jbigler.github.io" {
+		t.Errorf("gecko id %q: it never changes once signed (D261)", id)
 	}
 	if m.Version != 3 {
 		t.Errorf("manifest_version %d", m.Version)

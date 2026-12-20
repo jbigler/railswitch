@@ -5,9 +5,9 @@ Status: built, not yet released (D255–D260). Built: `agent request`,
 dashboard's `/ext/` routes and token, the Machine page section, the
 Requests tab, the extension itself and `railswitch extension path`. Not
 built: release signing and `update_url` (so Firefox and Zen don't update
-it yet), and the release downloads the Machine page links. The Gecko id
-`railswitch@extension.railswitch` is provisional until the first signed
-release, which fixes it. The last section lists what is still to check.
+it yet), and the release downloads the Machine page links. The Gecko id is
+`railswitch@jbigler.github.io` (D261), fixed for good by the first
+signed release. The last section lists what is still to check.
 
 The railswitch extension lets you point at a worktree's app in your own
 browser (Firefox, Zen or Chrome) and send the worktree's agent an
@@ -251,8 +251,7 @@ running agent to confirm:
 - Signing in CI: `web-ext sign --channel unlisted` (Node, in the
   workflow only) or Mozilla's API directly; the AMO keys as repository
   secrets; signing only when the extension's version changed, since a
-  version is signed once; `update_url` and its `updates.json`; the
-  Gecko id, which never changes once published.
+  version is signed once; `update_url` and its `updates.json`.
 - That the attachments mount reads correctly as the agent's user under
   rootless podman, as `~/notes` does (the folder is 0700 on the host,
   as the notes inbox is).

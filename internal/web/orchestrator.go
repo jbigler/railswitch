@@ -356,9 +356,9 @@ type stepTry struct {
 const stepRetry = time.Minute
 
 // proposalsDue is the approved proposals of ov whose next step no job of
-// this dashboard runs. Adding comes first and in the order approved, one at
-// a time, as a project-level job that waits for no worktree's (D289); then
-// each new worktree starts as a job of its own. s.mu is held.
+// this dashboard runs. Adding is one at a time in the order approved, as a
+// project-level job that waits for no worktree's (D289); each new worktree
+// then starts as a job of its own. s.mu is held.
 func (s *Server) proposalsDue(p *projectState, ov overview) []jobs.Spec {
 	due := slices.DeleteFunc(slices.Clone(ov.Proposals), func(x proposalStep) bool {
 		if x.Error != "" { // Try again starts it at once, even in the same second
@@ -366,15 +366,7 @@ func (s *Server) proposalsDue(p *projectState, ov overview) []jobs.Spec {
 		}
 		return x.State != "approved" || x.Error != ""
 	})
-	slices.SortStableFunc(due, func(a, b proposalStep) int {
-		first := func(x proposalStep) int {
-			if x.Step == "add" {
-				return 0
-			}
-			return 1
-		}
-		return cmp.Or(first(a)-first(b), cmp.Compare(a.Approved, b.Approved))
-	})
+	slices.SortStableFunc(due, func(a, b proposalStep) int { return cmp.Compare(a.Approved, b.Approved) })
 	running := map[string]bool{}
 	for _, j := range s.c.Jobs.Jobs(p.row.Prefix, "") {
 		if j.State == jobs.StateRunning {

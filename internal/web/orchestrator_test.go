@@ -156,14 +156,14 @@ func TestProposalsDue(t *testing.T) {
 	for _, s := range specs {
 		got = append(got, s.Argv[len(s.Argv)-1]+" "+s.Slug)
 	}
-	if want := []string{"2 ", "3 c", "5 "}; !slices.Equal(got, want) {
+	if want := []string{"3 c", "2 ", "5 "}; !slices.Equal(got, want) {
 		t.Fatalf("due %q, want %q", got, want)
 	}
-	if !specs[0].Beside || specs[1].Beside || specs[1].Side || !specs[2].Side {
+	if specs[0].Beside || specs[0].Side || !specs[1].Beside || !specs[2].Side {
 		t.Errorf("kinds: %+v", specs)
 	}
-	if want := []string{testExe, "-C", "/ws/ftest", "proposal", "run", "2"}; !slices.Equal(specs[0].Argv, want) {
-		t.Errorf("argv %q, want %q", specs[0].Argv, want)
+	if want := []string{testExe, "-C", "/ws/ftest", "proposal", "run", "2"}; !slices.Equal(specs[1].Argv, want) {
+		t.Errorf("argv %q, want %q", specs[1].Argv, want)
 	}
 	// Tried already: left alone, and the next one to add still waits.
 	if s := due(start, add(1, 20), add(2, 10)); len(s) != 0 {
@@ -219,6 +219,32 @@ func TestProposalStepStarts(t *testing.T) {
 	ov(proposalStep{ID: 2, State: "approved", Step: "add", Approved: 5})
 	if _, tried := st.stepTried["2"]; !tried {
 		t.Error("adding waited for a worktree's job")
+	}
+}
+
+// An overview read while a step ran, applied after its job ended, still
+// shows the step as running: it starts no second job.
+func TestProposalStaleOverview(t *testing.T) {
+	f := orchFixture(t, "", "")
+	if w := f.do(req("GET", "/p/ftest", nil)); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	step := proposalStep{ID: 1, State: "approved", Step: "start", Worktree: "b", Approved: 5}
+	apply := func() {
+		f.s.applyOverview("ftest", overview{Prefix: "ftest", Proposals: []proposalStep{step}}, nil)
+	}
+	apply()
+	f.s.jobEvent(jobs.Event{Job: f.ended(t)}) // as Run passes the hub's events on
+	step.Started = 6
+	apply()
+	if n := len(f.s.c.Jobs.Jobs("ftest", "")); n != 1 {
+		t.Errorf("%d jobs for one step", n)
+	}
+	// The next overview still shows it: it was cut short, and says so.
+	f.s.state["ftest"].ovAt = f.clock.Now()
+	apply()
+	if n := len(f.s.c.Jobs.Jobs("ftest", "")); n != 2 {
+		t.Errorf("a step cut short: %d jobs, want 2", n)
 	}
 }
 

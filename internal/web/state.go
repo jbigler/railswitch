@@ -554,7 +554,13 @@ func (s *Server) storeOverview(prefix string, ov overview, err error) []jobs.Spe
 		}
 	}
 	s.publish()
-	return slices.Concat(s.queueDue(p, ov), s.processDue(p, ov), s.proposalsDue(p, ov))
+	due := slices.Concat(s.queueDue(p, ov), s.processDue(p, ov))
+	// Zero: a job ended, or a proposal was approved, since this overview was
+	// asked for. It may show the ended step as running; the next one is due.
+	if !p.ovAt.IsZero() {
+		due = append(due, s.proposalsDue(p, ov)...)
+	}
+	return due
 }
 
 // processLabel is the label of a job processing recorded request id.

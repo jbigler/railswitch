@@ -411,7 +411,7 @@ func agentRows(m *render.Model, in *render.Instance, running []string) []AgentRo
 			Name: a.Name, Package: a.Ref.String(), Run: a.Run,
 			State: st.State, Message: st.Message, TS: st.TS, Reply: st.Reply(), Usage: st.Usage,
 			Running: slices.Contains(running, a.Name),
-			Config:  len(a.Agent.Config.Paths) > 0, Default: ReadAgentDefault(m, a.Name),
+			Config:  len(a.Agent.Config.Paths) > 0, Default: ReadAgentDefault(m, a),
 			DefaultPending: defaultPending(filepath.Join(in.Values["agent.home"], a.Name)),
 		})
 	}

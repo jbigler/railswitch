@@ -533,6 +533,7 @@ type agentRow struct {
 	Default *struct {
 		From     string    `json:"from"`
 		Promoted time.Time `json:"promoted"`
+		Project  string    `json:"project"` // set: it is the config for all projects (D284)
 	} `json:"default"`
 }
 

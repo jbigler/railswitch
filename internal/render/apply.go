@@ -36,6 +36,9 @@ type Plan struct {
 	// paths (D135) and the memory dirs of agents with a [memory] path
 	// (D136): workspace-relative slash paths, created and kept like Homes.
 	StatusDirs []string
+	// SharedDirs are folders outside the workspace that units mount
+	// (Inputs.SharedConfigs), absolute: Apply creates a missing one 0700.
+	SharedDirs []string
 	// DefaultHomes are the agent homes (of Homes) whose agent applies the
 	// project's default config: Apply puts pack.AgentDefaultRequest in one
 	// it creates, so a new home starts from the default.
@@ -189,7 +192,8 @@ func (m *Model) Plan() (*Plan, error) {
 			}
 		}
 	}
-	return &Plan{Units: units, Files: files, Homes: homes, HomeDirs: homeDirs, StatusDirs: status, DefaultHomes: defaultHomes}, nil
+	return &Plan{Units: units, Files: files, Homes: homes, HomeDirs: homeDirs, StatusDirs: status, DefaultHomes: defaultHomes,
+		SharedDirs: slices.Sorted(maps.Values(m.Inputs.SharedConfigs))}, nil
 }
 
 // EnvFile is a podman env file: NAME=value per line, the value verbatim
@@ -323,6 +327,11 @@ func Apply(p *Plan, ws, quadletDir, prefix string, check bool) (*Diff, error) {
 			if err := ensureDir(dir, true); err != nil {
 				return nil, err
 			}
+		}
+	}
+	for _, dir := range p.SharedDirs {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, err
 		}
 	}
 	for _, rel := range dirs {

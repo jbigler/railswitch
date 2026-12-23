@@ -41,10 +41,10 @@ or have homes take the default at their agent's next start. */}}
 <h2>Agent config in {{.Slug}}</h2>
 {{range .Agents}}<section class="agent-default">
 <h3>{{.Name}}</h3>
-{{if .Default}}<p>Default: from <b>{{.Default.From}}</b>, {{.Promoted}}.</p>
+{{if .Default}}<p>{{with .Default.Project}}Uses the config for all projects, saved from <b>{{.}}</b> / {{else}}Uses this project's own config, saved from {{end}}<b>{{.Default.From}}</b>, {{.Promoted}}.</p>
 {{if .Pending}}<p class="yellow">Pending: {{$.Slug}}'s {{.Name}} takes the default at its next start{{if .Running}} (it runs now: stop it, then start it again){{end}}.</p>{{end}}{{else}}<p class="muted">No default yet: a new worktree's {{.Name}} starts with an empty config.</p>{{end}}
 <form method="post" action="{{$.PromoteURL}}" data-post data-close class="agentdef-row"><input type="hidden" name="name" value="{{.Name}}">
-<span>Save {{$.Slug}}'s config as the default</span><button class="ln main">Save as default</button></form>
+<span>Save {{$.Slug}}'s changes for this project only{{with .Default}}{{if .Project}}, which then stops using the config for all projects{{end}}{{end}}</span><button class="ln main">Save as default</button></form>
 {{if .Default}}<form method="post" action="{{$.ApplyURL}}" data-post data-close class="agentdef-row"><input type="hidden" name="name" value="{{.Name}}">
 <span>Replace a worktree's config with the default</span><span><button class="ln">This worktree</button><button class="ln" name="all" value="1">Every worktree</button></span></form>{{end}}
 </section>

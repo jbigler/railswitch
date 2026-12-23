@@ -670,10 +670,11 @@ the terminal leaves the same way.
 An agent's `[config] paths` (D135) are the files and directories of its
 home, relative to it, that make up its configuration: `railswitch agent
 default promote` copies them (directories and regular files only, no
-symlink), item by item, into the project's default for the agent,
-`<workspace>/.railswitch/agent-default/<agent>/`, which railswitch then
-mounts read-only at `/opt/railswitch/agent-default` in the agent's
-containers. Applying it is the package's job: its entrypoint (required
+symlink), item by item, into the project's own saved config for the agent,
+`<workspace>/.railswitch/agent-default/<agent>/`, or with `--shared` into
+the one for all projects, `~/.config/railswitch/agent-config/<package>/`
+(D284). railswitch mounts the one the project uses read-only at
+`/opt/railswitch/agent-default` in the agent's containers. Applying it is the package's job: its entrypoint (required
 with `[config]`) finds `~/.railswitch-apply-default` in a home that should
 take the default (a new home, or one `agent default apply` named), puts
 the default in place and removes the file. The built-in `claude@1` does

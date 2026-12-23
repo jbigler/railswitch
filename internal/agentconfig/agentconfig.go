@@ -49,6 +49,7 @@ type Config struct {
 	dir   string
 	rules pack.AgentConfig
 	items map[string]item
+	rest  map[string]map[string]any // the JSON files' keys that rules doesn't list
 }
 
 type item struct {
@@ -90,7 +91,7 @@ func Copy(home, dir string, rules pack.AgentConfig) (*Config, error) {
 // Read is the config in dir, a folder only railswitch writes; an absent one
 // has no items.
 func Read(dir string, rules pack.AgentConfig) (*Config, error) {
-	c := &Config{dir: dir, rules: rules, items: map[string]item{}}
+	c := &Config{dir: dir, rules: rules, items: map[string]item{}, rest: map[string]map[string]any{}}
 	for _, p := range rules.Paths {
 		fi, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(p)))
 		switch {
@@ -200,6 +201,7 @@ func (c *Config) readJSON(p string) error {
 		return fmt.Errorf("%s is not a JSON object: %w", p, err)
 	}
 	keys, listed := c.rules.Keys[p]
+	c.rest[p] = map[string]any{}
 	for k, v := range top {
 		obj, isObj := v.(map[string]any)
 		switch {
@@ -209,6 +211,8 @@ func (c *Config) readJSON(p string) error {
 			}
 		case !listed, slices.Contains(keys, k), slices.Contains(keys, k+".*"), slices.Contains(keys, "*"):
 			c.addKey(p, v, k)
+		default:
+			c.rest[p][k] = v
 		}
 	}
 	return nil
@@ -400,8 +404,22 @@ func Hash(changes []Change) string {
 }
 
 // Merge writes into the empty folder dir the saved config with home's items
-// ids in place of its own (an item home lacks goes), and nothing else.
-func Merge(home, saved *Config, ids []string, dir string) error {
+// ids in place of its own (an item home lacks goes). With rest, what
+// rules doesn't list of the saved one stays: another project may have
+// accepted a newer version of the package, which lists more. Without, it
+// goes: a config from before D286 holds the agent's state too.
+func Merge(home, saved *Config, ids []string, dir string, rest bool) error {
+	files := map[string]map[string]any{}
+	if rest {
+		if err := saved.copyRest(dir); err != nil {
+			return err
+		}
+		for p, keys := range saved.rest {
+			if len(keys) > 0 {
+				files[p] = keys
+			}
+		}
+	}
 	from := map[string]*Config{}
 	for id := range saved.items {
 		from[id] = saved
@@ -412,7 +430,6 @@ func Merge(home, saved *Config, ids []string, dir string) error {
 			from[id] = home
 		}
 	}
-	files := map[string]map[string]any{}
 	for _, id := range slices.Sorted(maps.Keys(from)) {
 		c := from[id]
 		it := c.items[id]
@@ -452,6 +469,32 @@ func Merge(home, saved *Config, ids []string, dir string) error {
 		}
 	}
 	return nil
+}
+
+// copyRest copies c's files that rules.Paths doesn't list into dir.
+func (c *Config) copyRest(dir string) error {
+	t := &safefile.TreeCopy{Files: maxFiles, Bytes: maxBytes}
+	return filepath.WalkDir(c.dir, func(f string, d fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) && f == c.dir {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(c.dir, f)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		listed := slices.Contains(c.rules.Paths, rel)
+		switch {
+		case listed && d.IsDir():
+			return filepath.SkipDir
+		case listed, d.IsDir():
+			return nil
+		}
+		return t.Copy(c.dir, rel, dir)
+	})
 }
 
 func encode(v any) ([]byte, error) {

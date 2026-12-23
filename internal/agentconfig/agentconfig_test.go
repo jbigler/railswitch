@@ -138,7 +138,7 @@ func TestMerge(t *testing.T) {
 		".a/ME.md":    "@ours.md\nMine\n", ".a/skills/x/S.md": "new", "x:.a/skills/z/r.sh": "z", ".a.json": `{"seen":true,"starts":7}`,
 	})
 	dir := t.TempDir()
-	if err := Merge(home, saved, []string{".a/set.json#plugins/q@m", ".a/skills/x", ".a/skills/z", ".a/skills/y", ".a/ME.md", ".a.json#seen"}, dir); err != nil {
+	if err := Merge(home, saved, []string{".a/set.json#plugins/q@m", ".a/skills/x", ".a/skills/z", ".a/skills/y", ".a/ME.md", ".a.json#seen"}, dir, false); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]string{
@@ -183,6 +183,39 @@ func TestInvisible(t *testing.T) {
 	got := changes(t, read(t, map[string]string{".a/skills/x/S.md": "Hi\U000e0072 ❤\ufe0f"}), read(t, nil), nil)
 	if len(got) != 1 || !strings.Contains(got[0].Diff, "+Hi<U+E0072> ❤\ufe0f") {
 		t.Errorf("%+v", got)
+	}
+}
+
+// A project that hasn't accepted a package's newer version saves without
+// dropping what that one lists; a config from before D286 loses the state
+// it holds.
+func TestMergeRest(t *testing.T) {
+	saved := read(t, map[string]string{".a.json": `{"seen":true,"newer":1}`, ".a/skills/x/S.md": "x"})
+	if err := os.MkdirAll(filepath.Join(saved.dir, ".a/new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(saved.dir, ".a/new/f"), []byte("f"), 0o644); err != nil { // read copies only what's listed
+		t.Fatal(err)
+	}
+	home := read(t, map[string]string{".a.json": `{"seen":false,"account":"me"}`})
+	for _, rest := range []bool{true, false} {
+		dir := t.TempDir()
+		if err := Merge(home, saved, []string{".a.json#seen"}, dir, rest); err != nil {
+			t.Fatal(err)
+		}
+		want := "{\n  \"seen\": false\n}\n"
+		if rest {
+			want = "{\n  \"newer\": 1,\n  \"seen\": false\n}\n"
+		}
+		if b, _ := os.ReadFile(filepath.Join(dir, ".a.json")); string(b) != want {
+			t.Errorf("rest %t: %s", rest, b)
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".a/new/f")); (err == nil) != rest {
+			t.Errorf("rest %t: the unlisted file: %v", rest, err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".a/skills/x/S.md")); err != nil {
+			t.Error(err)
+		}
 	}
 }
 

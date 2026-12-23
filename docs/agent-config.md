@@ -1,11 +1,12 @@
 # The worktree agent config
 
-Status: the first part is built: listing the unsaved changes and saving
-only those you pick, for one project, from the command line (`agent default
-changes` and `promote`, D286). The rest is designed, not built yet (D284,
-D285, D291). D292 has how items are told apart. Building it makes the code match this page, then removes this
-line and the last section. Until then the dashboard and the guide say
-"default config", and D135 describes how a worktree takes one.
+Status: two parts are built, on the command line: listing the unsaved
+changes and saving only those you pick (D286, D292), and one config for all
+projects or a project's own (D284, D293). Not built yet: skills and plugins
+read from the saved config (D285, D291), and the dashboard's list. Building
+them makes the code match this page, then removes this line and the last
+section. Until then the dashboard saves every change, for its project only,
+and D135 describes how a worktree takes a config.
 
 The **worktree agent config** is your saved setup for the agents in your
 worktrees: skills, plugins, instructions, theme and settings. You set one
@@ -58,10 +59,19 @@ can come from.
   The dialog says which one is in use, and **Use the shared config**
   drops the project's own after a confirm.
 - Saving to the one your worktree doesn't use compares with that one. What
-  it has and your worktree lacks is listed as removed, not ticked.
+  it has and your worktree lacks is listed as removed, not ticked: your
+  worktree may never have had it. The same goes for an agent with no record
+  of what it started from.
+- After **Use the shared config**, what only the project's own had is listed
+  as unsaved in the worktrees that have it. The dropped config is kept until
+  you drop another.
 
 The default configs you had before this stay, each as its project's own,
 until you save one for all projects and switch.
+
+Projects accept updates of an agent's package at different times. What a
+newer version counts as config stays in the shared one when a project with
+an older version saves.
 
 ## What stays in sync
 
@@ -139,8 +149,9 @@ lacks their skills.
 
 The commands keep their names:
 
-- `railswitch agent default changes [<name>]`: the worktree's unsaved
-  config changes, with their hash.
+- `railswitch agent default changes [<name>] [--shared]`: the worktree's
+  unsaved config changes, with their hash; with `--shared` against the config
+  for all projects, also when the project has its own.
 - `railswitch agent default promote [<name>] [--shared] [--item
   <item>]… [--hash <hash>] [--all]`: saves them, for this project, or
   with `--shared` for all. `--item` saves only those named. `--all`, as

@@ -729,21 +729,25 @@ hook writes.
 | `ts` | number | The status file's `ts` (Unix seconds, as the hook wrote it); `0` when unusable. |
 | `reply` | boolean | The agent waits for a reply: `state` is `done` and `message` ends in `?`, maybe followed by spaces, closing brackets, quotes or `*`/`_`/`` ` `` emphasis. The text table shows `reply` as its `STATE`. |
 | `running` | boolean | The agent's container runs in this worktree (podman, not the status file); for a service agent also while no agent runs in its session (`up` started it, D142). At most one agent runs per worktree (D62). The text table marks it with `*` in its `RUNNING` column, and shows `running` as its `STATE` when the status file says `off`. |
-| `config` | boolean | Its package has `[config] paths`, so it can have a project default (`agent default`, D135). |
-| `default` | object or null | Where the project's default for it came from: `from` (the worktree promoted) and `promoted` (RFC 3339); `null` without one. |
+| `config` | boolean | Its package has `[config] paths`, so it can have a saved config (`agent default`, D135). |
+| `default` | object or null | Where the saved config it uses came from: `from` (the worktree), `promoted` (RFC 3339) and `project` (that worktree's project when it is the config for all projects, `""` when it is this project's own, D284); `null` without one. |
 | `default_pending` | boolean | Its home in this worktree holds the request to take the default (a new home, or `agent default apply`): its entrypoint applies it at the agent's next start. |
 | `usage` | object or null | The status file's `usage`: the tokens of the agent's current (or last) session, as its package's hook counts them: `input`, `output`, `cache_read`, `cache_write` (integers), and `cost` (a number, US dollars) only when the package reports one (D162); and, when the package reports them (D187), `session` (the session's id: 1 to 128 of `A-Z a-z 0-9 . _ -`), `context` (the session's context now: the input, cache reads and cache writes of its last request) and `started` (when the session began, Unix seconds), each left out otherwise. `null` when the file has none, or one with a count or `context` below 0 or above 10^13, a cost below 0 or above 10^6, another `session`, or a `started` below 0 or above 10^11. claude@1 counts them from the session's transcript when a turn ends or a session starts; `started` is the transcript's first timestamp (else the start the file had for that session, else now); it reports no cost. The model's context window is reported nowhere. |
 
-## `agent default changes [<name>]`
+## `agent default changes [<name>] [--shared]`
 
 What the worktree's agent config has that the saved one lacks, or has
-otherwise (D286). `agent default promote` saves it.
+otherwise (D286). `agent default promote` saves it. The saved one is the one
+the project uses: its own, or else the one for all projects (D284), which
+`--shared` always compares with.
 
 | Field | Type | Meaning |
 |---|---|---|
 | `agent` | string | The agent. |
+| `shared` | boolean | Compared with the config for all projects; else with the project's own. |
+| `used` | boolean | That is the one this project uses. |
 | `pending` | boolean | The worktree takes the saved config at the agent's next start, which replaces what is there now; `changes` is empty then. |
-| `recorded` | boolean | What the agent started from is known. When not, every difference is listed, also what changed only in the saved config. |
+| `recorded` | boolean | What the agent started from is known. When not (never so when `used` is false), every difference is listed, also what changed only in the saved config, and `promote` without `--item` leaves out the `removed` ones: the worktree may never have had them. |
 | `changes` | array | One per item, by ID; `[]` for none. |
 | `changes[].id` | string | A file, an entry of a directory, or `<file>#<key>[/<key>]` for a key of a JSON file (`~` and `/` in a key are `~0` and `~1`). What `promote --item` takes. |
 | `changes[].change` | string | `added`, `changed` or `removed`. |

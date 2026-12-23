@@ -27,6 +27,12 @@ func OrchestratorConfigDir(config, pkg string) string {
 	return filepath.Join(config, "orchestrator", pkg)
 }
 
+// AgentConfigDir is the worktree agent config of agent package pkg for all
+// projects (D284); config is Dirs.Config.
+func AgentConfigDir(config, pkg string) string {
+	return filepath.Join(config, "agent-config", pkg)
+}
+
 // OrchestratorUnits are the plain user units behind the socket, by file
 // name: systemd listens, and runs exe's `orchestrator mcp` for workspace ws
 // on each connection. The socket goes when container, the unit that

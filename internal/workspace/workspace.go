@@ -451,19 +451,29 @@ func (w *Workspace) Model(reg *machine.Registry, host render.Host) (*render.Mode
 	}
 	mounts, missing := machineMounts(cfg, prefix)
 	host.Missing = missing
+	shared := map[string]string{}
+	for _, a := range w.Stack.Agents {
+		if len(a.Agent.Config.Paths) == 0 {
+			continue
+		}
+		if dir, own := render.AgentConfigDir(w.Root, w.Dirs.Config, a.Name, a.Agent.Name); !own {
+			shared[a.Name] = dir
+		}
+	}
 	return render.Build(render.Inputs{
-		Workspace: w.Root,
-		Project:   w.Project,
-		Stack:     w.Stack,
-		Lock:      w.Lock,
-		Machine:   pe,
-		Worktrees: wts,
-		Generated: gen,
-		Host:      host,
-		ConfigDir: w.Dirs.Config,
-		Mounts:    mounts,
-		LAN:       machineLAN(cfg, prefix),
-		Overlay:   w.overlay,
+		Workspace:     w.Root,
+		Project:       w.Project,
+		Stack:         w.Stack,
+		Lock:          w.Lock,
+		Machine:       pe,
+		Worktrees:     wts,
+		Generated:     gen,
+		Host:          host,
+		ConfigDir:     w.Dirs.Config,
+		SharedConfigs: shared,
+		Mounts:        mounts,
+		LAN:           machineLAN(cfg, prefix),
+		Overlay:       w.overlay,
 	})
 }
 

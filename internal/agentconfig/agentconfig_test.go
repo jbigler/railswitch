@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jbigler/railswitch/internal/pack"
 )
@@ -182,6 +183,25 @@ func TestInvisible(t *testing.T) {
 	got := changes(t, read(t, map[string]string{".a/skills/x/S.md": "Hi\U000e0072 ❤\ufe0f"}), read(t, nil), nil)
 	if len(got) != 1 || !strings.Contains(got[0].Diff, "+Hi<U+E0072> ❤\ufe0f") {
 		t.Errorf("%+v", got)
+	}
+}
+
+// An agent can write files that take minutes to compare: only their start
+// is, and the list says so.
+func TestLongDiff(t *testing.T) {
+	long := func(s string) string { return strings.Repeat(s+"\n", 200000) }
+	start := time.Now()
+	got := changes(t, read(t, map[string]string{".a/skills/x/S.md": long("a") + "end"}), read(t, map[string]string{".a/skills/x/S.md": long("b")}), nil)
+	if len(got) != 1 || !strings.HasSuffix(got[0].Diff, "more than shown here)\n") || len(got[0].Diff) > maxDiff+100 {
+		t.Errorf("%d changes", len(got))
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("it took %s", d)
+	}
+	// Different only past what is compared: still listed, and says so.
+	got = changes(t, read(t, map[string]string{".a/skills/x/S.md": long("a") + "end"}), read(t, map[string]string{".a/skills/x/S.md": long("a")}), nil)
+	if len(got) != 1 || !strings.Contains(got[0].Diff, "more than shown") {
+		t.Errorf("a late difference: %+v", got)
 	}
 }
 

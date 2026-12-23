@@ -26,12 +26,15 @@ import (
 )
 
 // Limits on a config: it is a setup, not data. maxDiff bounds one item's
-// shown difference.
+// shown difference, maxText and maxLines what of each side is compared for
+// it: the time a diff takes grows with the square of the lines.
 const (
 	maxFiles = 20000
 	maxBytes = 256 << 20
 	maxJSON  = 4 << 20
 	maxDiff  = 64 << 10
+	maxText  = 256 << 10
+	maxLines = 5000
 )
 
 // Config is a config's items by ID, read from a folder only we write:
@@ -311,12 +314,31 @@ func Changes(home, saved *Config, base map[string]string) ([]Change, error) {
 		if err != nil {
 			return nil, err
 		}
-		if ch.Diff = textdiff.Unified("saved", "this worktree", shown(a), shown(b)); len(ch.Diff) > maxDiff {
-			ch.Diff = strings.ToValidUTF8(ch.Diff[:maxDiff], "") + "\n… (longer than shown)\n"
+		a, cutA := clip(a)
+		b, cutB := clip(b)
+		ch.Diff = textdiff.Unified("saved", "this worktree", shown(a), shown(b))
+		if len(ch.Diff) > maxDiff {
+			ch.Diff, cutA = strings.ToValidUTF8(ch.Diff[:maxDiff], ""), true
+		}
+		if cutA || cutB {
+			ch.Diff += "\n… (there is more than shown here)\n"
 		}
 		out = append(out, ch)
 	}
 	return out, nil
+}
+
+// clip is the start of s that a difference is made of, and whether that
+// isn't all of it.
+func clip(s string) (string, bool) {
+	n, lines := 0, 0
+	for line := range strings.Lines(s) {
+		if lines++; lines > maxLines || n+len(line) > maxText {
+			return s[:n], true
+		}
+		n += len(line)
+	}
+	return s, false
 }
 
 // shown is s with each character nobody would see spelled out: the list is

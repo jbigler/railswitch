@@ -3,7 +3,7 @@
 Status: the first part is built: listing the unsaved changes and saving
 only those you pick, for one project, from the command line (`agent default
 changes` and `promote`, D286). The rest is designed, not built yet (D284,
-D285, D291). Building it makes the code match this page, then removes this
+D285, D291). D292 has how items are told apart. Building it makes the code match this page, then removes this
 line and the last section. Until then the dashboard and the guide say
 "default config", and D135 describes how a worktree takes one.
 
@@ -163,6 +163,11 @@ The commands keep their names:
 
 - Copying the plugins out of the old volumes at the first save: the files
   aren't in the agent's home on the host.
+- That a first session with network, and one with plugins, leaves no
+  unsaved change. Without either it doesn't, and a new worktree whose
+  config came from `promote` starts at the prompt, with no question. The
+  records of plugins and marketplaces hold dates and paths, which are no
+  change of yours.
 - Keeping an old version while a container mounts it. Today's save deletes
   the folder it replaces, which would empty the mount under a running
   agent.

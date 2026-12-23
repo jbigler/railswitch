@@ -146,7 +146,7 @@ func (l *L) PromoteAgentDefault(ctx context.Context, slug, name string, o Promot
 	}
 	switch {
 	case c.Pending:
-		return nil, fmt.Errorf("agent %s in %s takes the saved config at its next start, which replaces its own: start it first", a.Name, slug)
+		return nil, fmt.Errorf("agent %s in %s takes the saved config at its next start, which replaces what it has now (kept in its home's backup): nothing to save until then", a.Name, slug)
 	case o.Hash != "" && o.Hash != c.Hash:
 		return nil, fmt.Errorf("agent %s's config in %s changed since it was listed: list it again (railswitch agent default changes %s)", a.Name, slug, a.Name)
 	}

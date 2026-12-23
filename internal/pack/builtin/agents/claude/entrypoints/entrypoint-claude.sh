@@ -10,7 +10,7 @@ set -eu
 CONFIG_DIR="$HOME/.claude"
 mkdir -p "$CONFIG_DIR"
 
-# The project's default config (railswitch agent default promote, D135): a
+# The worktree agent config (railswitch agent default promote, D135, D284): a
 # home holding the request (a new home, or `agent default apply`) takes it
 # once, before the steps below put railswitch's own entries back. The
 # orchestrator's home takes the orchestrator config the same way (D279).
@@ -18,7 +18,7 @@ REQUEST="$HOME/.railswitch-apply-default"
 if [ -f "$REQUEST" ]; then
   if [ -n "$(ls -A /opt/railswitch/agent-default 2>/dev/null)" ]; then
     /usr/local/bin/railswitch-apply-default /opt/railswitch/agent-default "$HOME"
-    what="the project's default Claude config"
+    what="the saved worktree agent config"
     [ -z "${RAILSWITCH_ORCHESTRATOR:-}" ] || what="the orchestrator config"
     echo "railswitch: applied $what (what it replaced: ~/.railswitch-default-backup)" >&2
   fi

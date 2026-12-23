@@ -172,7 +172,7 @@ func (e *env) agentDefaultChanges(c *lifecycle.ConfigChanges) int {
 		if !ch.Pick {
 			note += "  (stays saved, unless named with --item)"
 		}
-		fmt.Fprintf(e.stdout, "%s %s%s\n%s\n", ch.Change, safefile.Printable(ch.ID), note, printableText([]byte(ch.Diff)))
+		fmt.Fprintf(e.stdout, "%s %s%s\n%s\n", ch.Change, safefile.Printable(safefile.Spelled(ch.ID)), note, printableText([]byte(ch.Diff)))
 	}
 	fmt.Fprintf(e.stdout, "hash %s\n", c.Hash)
 	return 0

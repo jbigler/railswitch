@@ -749,7 +749,7 @@ the project uses: its own, or else the one for all projects (D284), which
 | `pending` | boolean | The worktree takes the saved config at the agent's next start, which replaces what is there now; `changes` is empty then. |
 | `recorded` | boolean | What the agent started from is known. When not (never so when `used` is false), every difference is listed, also what changed only in the saved config. |
 | `changes` | array | One per item, by ID; `[]` for none. |
-| `changes[].id` | string | A file, an entry of a directory, or `<file>#<key>[/<key>]` for a key of a JSON file (`~` and `/` in a key are `~0` and `~1`). What `promote --item` takes. |
+| `changes[].id` | string | A file, an entry of a directory, or `<file>#<key>[/<key>]` for a key of a JSON file (`~` and `/` in a key are `~0` and `~1`). What `promote --item` takes. The agent may have named it: spell out what nobody would see before you show it. |
 | `changes[].change` | string | `added`, `changed` or `removed`. |
 | `changes[].runs` | boolean | It runs commands, or can. |
 | `changes[].newer` | boolean | The saved one changed since the agent took it: saving replaces a newer version. |

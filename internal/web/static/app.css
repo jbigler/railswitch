@@ -292,7 +292,15 @@ label.agent-setup.staged textarea{border-color:var(--accent);background:color-mi
 .lbl a.quiet-link:hover{text-decoration:underline}
 .agent-default{margin:8px 0 12px}
 .agent-default h3{margin:0 0 4px}
-.agentdef-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
+.agentdefault{width:min(640px,86vw)}
+.agentdefault .cfg-items{list-style:none;margin:8px 0;padding:0;max-height:52vh;overflow:auto}
+.cfg-items li{display:flex;align-items:baseline;gap:6px;padding:3px 0;border-top:1px solid var(--border)}
+.cfg-items details{flex:1;min-width:0}
+.cfg-items summary{cursor:pointer;overflow-wrap:anywhere}
+.cfg-what{display:inline-block;min-width:62px;color:var(--muted)}
+.cfg-items .rv-diff{max-height:320px}
+.cfg-btns{display:flex;gap:6px;flex:none}
+.agentdef-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
 .hd-group{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:2px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg)}
 .hd-cap{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-right:4px}
 .hd-div{width:1px;align-self:stretch;margin:2px 4px;background:var(--border)}

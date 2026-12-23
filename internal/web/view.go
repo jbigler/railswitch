@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jbigler/railswitch/internal/jobs"
+	"github.com/jbigler/railswitch/internal/safefile"
 )
 
 //go:embed templates/*.tmpl
@@ -788,7 +789,7 @@ type detailView struct {
 	RemoveURL, TasksURL               string       // RemoveURL "" for the base worktree
 	DownURL                           string
 	PRPageURL                         string // the worktree's PR page (D152)
-	AgentDefaultURL                   string // the agent default config dialog (D135)
+	AgentDefaultURL                   string // the worktree agent config dialog (D284)
 	QueuedRequests                    int    // annotated requests waiting in its queue (D260)
 	SnapshotsURL                      string // the database snapshots dialog (D157); "" without a data service
 	Stacked                           *stackedView
@@ -1072,29 +1073,50 @@ type removeView struct {
 }
 
 type agentDefaultView struct {
-	Slug, PromoteURL, ApplyURL string
-	Agents                     []agentDefaultRow
+	Slug, URL string
+	Agents    []agentDefaultRow
 }
 
 type agentDefaultRow struct {
 	agentRow
-	Promoted string // the default's date, as the page shows it
+	Promoted string // the saved config's date, as the page shows it
+	Own      bool   // the project has its own
+	Err      string // why the changes don't read
+	configChanges
+	Changes    []configChangeView
+	CompareURL string // the dialog against the other saved config; "" with no own one
 }
 
-func newAgentDefault(prefix, slug string, rows []agentRow) agentDefaultView {
-	path := "/p/" + prefix + "/" + slug + "/agent-default/"
-	v := agentDefaultView{Slug: slug, PromoteURL: path + "promote", ApplyURL: path + "apply"}
-	for _, r := range rows {
-		if !r.Config {
-			continue
-		}
-		ar := agentDefaultRow{agentRow: r}
-		if r.Default != nil {
-			ar.Promoted = r.Default.Promoted.Local().Format("Jan 2 15:04")
-		}
-		v.Agents = append(v.Agents, ar)
+type configChangeView struct {
+	ID                       string // as the command takes it
+	Name, Change             string // Name is ID with what nobody would see spelled out
+	Runs, Newer, Pick, Empty bool
+	Lines                    []diffLine
+}
+
+func newAgentDefault(prefix, slug string) agentDefaultView {
+	return agentDefaultView{Slug: slug, URL: "/p/" + prefix + "/" + slug + "/agent-default"}
+}
+
+func newAgentDefaultRow(url string, r agentRow, c configChanges, err error) agentDefaultRow {
+	ar := agentDefaultRow{agentRow: r, configChanges: c}
+	if r.Default != nil {
+		ar.Promoted, ar.Own = r.Default.Promoted.Local().Format("Jan 2 15:04"), r.Default.Project == ""
 	}
-	return v
+	if err != nil {
+		ar.Err = err.Error()
+	}
+	if ar.Own {
+		ar.CompareURL = url
+		if !c.Shared {
+			ar.CompareURL += "?shared=" + r.Name
+		}
+	}
+	for _, x := range c.Changes {
+		lines, _ := diffLines(x.Diff, nil)
+		ar.Changes = append(ar.Changes, configChangeView{ID: x.ID, Name: safefile.Printable(safefile.Spelled(x.ID)), Change: x.Change, Runs: x.Runs, Newer: x.Newer, Pick: x.Pick, Empty: x.Diff == "", Lines: lines})
+	}
+	return ar
 }
 
 type tasksView struct {

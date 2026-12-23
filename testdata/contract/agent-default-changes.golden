@@ -1,0 +1,2 @@
+["-C","/ws","-w","feat","agent","default","changes","claude"]
+{"agent":"claude","shared":true,"used":true,"pending":false,"recorded":false,"changes":[{"id":".claude/skills/tidy","change":"added","runs":false,"newer":false,"pick":true,"diff":"--- saved\n+++ this worktree\n@@ -0,0 +1,2 @@\n+── SKILL.md\n+Tidy up.\n"}],"hash":"sha256:9bfbb552c5ccfaaaabd027b1e078a750bffd8b1444128d301f38e459d2d5c746","skipped":[]}

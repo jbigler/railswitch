@@ -33,7 +33,7 @@
 {{end}}</tbody></table>
 {{with .Agent}}{{if .Message}}<div class="msg">{{.Message}}</div>{{end}}{{end}}
 {{if and .AgentTerms (not .RunningAgent)}}<p class="note ag-note">An agent starts in this worktree's container when its terminal opens.</p>
-{{end}}<div class="ag-end">{{template "queue-detail" .Queue}}<a class="quiet-link" href="{{.AgentDefaultURL}}" data-dialog="agentdefault">Default config…</a></div>
+{{end}}<div class="ag-end">{{template "queue-detail" .Queue}}<a class="quiet-link" href="{{.AgentDefaultURL}}" data-dialog="agentdefault">Worktree agent config…</a><span class="yellow" data-unsaved="{{.AgentDefaultURL}}-unsaved"></span></div>
 </section>
 {{with .Tests}}<section class="dcard" data-panel="tests"><h2 class="lbl">Tests</h2>
 <div class="t-res"><span class="{{.Class}}">{{.Glyph}} {{.Text}}</span>{{if .Stale}} <span class="stale">stale</span>{{end}}</div>

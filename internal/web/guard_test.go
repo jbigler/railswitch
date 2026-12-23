@@ -227,6 +227,12 @@ const ftestPRs = `[
 
 const ftestAgents = `[{"name":"claude","config":true,"default_pending":true,"running":true,"default":{"from":"main","promoted":"2026-10-30T12:00:00Z"}},{"name":"probe","config":false,"default":null},{"name":"other","config":true,"default":{"from":"feat","promoted":"2026-10-30T12:00:00Z","project":"elsewhere"}}]`
 
+// other in b, against the config for all projects, which it uses; claude in
+// main, whose project has its own.
+const ftestChanges = `{"agent":"other","shared":true,"used":true,"pending":false,"recorded":false,"changes":[{"id":".x/skills/<b>","change":"added","runs":true,"newer":false,"pick":true,"diff":"--- saved\n+++ this worktree\n@@ -0,0 +1 @@\n+<script>\n"},{"id":".x/set.json#a\u202e","change":"removed","runs":false,"newer":true,"pick":false,"diff":""}],"hash":"sha256:h1","skipped":[".x/link"]}`
+const ftestNoChanges = `{"agent":"claude","shared":false,"used":true,"pending":true,"recorded":false,"changes":[],"hash":"","skipped":[]}`
+const ftestOwnChanges = `{"agent":"claude","shared":false,"used":true,"pending":false,"recorded":true,"changes":[{"id":"s","change":"changed","runs":false,"newer":false,"pick":true,"diff":""}],"hash":"sha256:h2","skipped":[]}`
+
 const ftestTasks = `[{"name":"console","command":"bin/rails console","source":"pack"},{"name":"test","command":"bin/rails test","source":"project"}]`
 
 const colorsJSON = `{"light":{"base":"flexoki","overrides":{},"colors":{"bg":"#FFFCF0","bg2":"#F2F0E5","text":"#100F0F","muted":"#6F6E69","accent":"#BC5215","blue":"#205EA6","green":"#536907","yellow":"#8E6B01","sel":"#E6E4D9","border":"#CECDC3","purple":"#5E409D","red":"#AF3029"}},
@@ -247,18 +253,23 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	cli := &fakeCLI{out: map[string]string{
-		"--json project ls":                       projectLS,
-		"--json -C /ws/ftest overview":            ftestOverview("jb/b", "up", agentJSON("idle", "", false)),
-		"--json -C /ws/hello overview":            helloOverview("null"),
-		"--json -C /ws/ftest pr ls":               ftestPRs,
-		"--json -C /ws/hello pr ls":               `[{"slug":"master","branch":"master","pr":null}]`,
-		"--json -C /ws/ftest -w b task ls":        ftestTasks,
-		"--json -C /ws/ftest -w b agent ls":       ftestAgents,
-		"--json -C /ws/ftest -w b db snapshot ls": `[{"name":"before-migrate","created":"2026-11-04T10:00:00Z","bytes":2500000,"files":["app_dev.dump"]}]`,
-		"--json -C /ws/ftest db dump ls":          `{"modified":"2026-11-05T09:30:00Z","bytes":3100000,"files":["app_dev.dump","rustfs_data.tar.gz"]}`,
-		"--json -C /ws/ftest -w main task ls":     ftestTasks,
-		"--json -C /ws/ftest wt ls":               wtLS,
-		"--json dashboard colors":                 colorsJSON,
+		"--json project ls":                                                 projectLS,
+		"--json -C /ws/ftest overview":                                      ftestOverview("jb/b", "up", agentJSON("idle", "", false)),
+		"--json -C /ws/hello overview":                                      helloOverview("null"),
+		"--json -C /ws/ftest pr ls":                                         ftestPRs,
+		"--json -C /ws/hello pr ls":                                         `[{"slug":"master","branch":"master","pr":null}]`,
+		"--json -C /ws/ftest -w b task ls":                                  ftestTasks,
+		"--json -C /ws/ftest -w b agent ls":                                 ftestAgents,
+		"--json -C /ws/ftest -w main agent ls":                              `[{"name":"claude","config":true,"default_pending":false,"running":false,"default":{"from":"main","promoted":"2026-10-30T12:00:00Z"}}]`,
+		"--json -C /ws/ftest -w b agent default changes claude":             ftestNoChanges,
+		"--json -C /ws/ftest -w b agent default changes other":              ftestChanges,
+		"--json -C /ws/ftest -w main agent default changes claude":          ftestOwnChanges,
+		"--json -C /ws/ftest -w main agent default changes claude --shared": strings.Replace(ftestOwnChanges, `"shared":false,"used":true`, `"shared":true,"used":false`, 1),
+		"--json -C /ws/ftest -w b db snapshot ls":                           `[{"name":"before-migrate","created":"2026-11-04T10:00:00Z","bytes":2500000,"files":["app_dev.dump"]}]`,
+		"--json -C /ws/ftest db dump ls":                                    `{"modified":"2026-11-05T09:30:00Z","bytes":3100000,"files":["app_dev.dump","rustfs_data.tar.gz"]}`,
+		"--json -C /ws/ftest -w main task ls":                               ftestTasks,
+		"--json -C /ws/ftest wt ls":                                         wtLS,
+		"--json dashboard colors":                                           colorsJSON,
 	}, errs: map[string]error{}}
 	run := &recRunner{}
 	logs := t.TempDir()

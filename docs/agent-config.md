@@ -1,13 +1,5 @@
 # The worktree agent config
 
-Status: built, on the command line: listing the unsaved changes and saving
-only those you pick (D286, D292), one config for all projects or a
-project's own (D284, D293), and skills, subagents, commands and plugins read
-from the saved config (D285, D295, D296). Not built yet: the dashboard's
-list. Building it makes the code match this page, then removes this line and
-the last section. Until then the dashboard saves every change, for its
-project only, and D135 describes how a worktree takes a config.
-
 The **worktree agent config** is your saved setup for the agents in your
 worktrees: skills, plugins, instructions, theme and settings. You set one
 agent up the way you like, save it, and every worktree's agent has it.
@@ -27,7 +19,7 @@ yours, and you want it everywhere.
 
 1. Change something in any worktree's agent: install a plugin, write a
    skill, pick a theme. It applies in that worktree only.
-2. The Agent card shows **Unsaved config changes**.
+2. The worktree's Agent card says how many config changes are unsaved.
 3. **Worktree agent config…** lists what was added, changed or removed:
    skills, subagents, commands, plugins, hooks, instructions and
    settings, each with its difference and a tick. Hooks, plugins and
@@ -39,8 +31,9 @@ yours, and you want it everywhere.
      different.
 
 Saving is refused when a file changed after the list was shown; the list
-is then shown again. **Discard** puts the worktree's agent back to the
-saved config at its next start.
+is then shown again. **Discard what isn't saved and take the saved config**
+puts this worktree's agent, or every worktree's, back to the saved config at
+its next start.
 
 **Only what you changed is saved.** Add skill X in one worktree and save,
 then skill Y in another that started before X existed: both are kept. When
@@ -66,8 +59,8 @@ can come from.
   as unsaved in the worktrees that have it. The dropped config is kept until
   you drop another.
 
-The default configs you had before this stay, each as its project's own,
-until you save one for all projects and switch.
+The configs you saved before there was one for all projects stay, each as
+its project's own, until you save one for all projects and switch.
 
 Projects accept updates of an agent's package at different times. What a
 newer version counts as config stays in the shared one when a project with
@@ -138,6 +131,8 @@ them once no worktree of the project needs anything from them, and
 ## Where it lives
 
 - For all projects: `~/.config/railswitch/agent-config/<agent package>/`.
+  Two projects with a `local:` agent package of the same name share one, so
+  name them apart if they are different agents.
 - For one project: `<workspace>/.railswitch/agent-default/<agent>/`, where
   it is today.
 
@@ -195,13 +190,3 @@ The commands keep their names:
 - What is read from an agent's home is hostile: regular files only, no
   symlinks followed, sizes and counts capped, as D135 has it. The list
   spells out characters you wouldn't see (`<U+E0072>`).
-
-## To check while building
-
-- That a first session with network leaves no unsaved change. Without it, it
-  doesn't, with plugins too, and after a marketplace update.
-- Two projects with a `local:` agent package of the same name for different
-  agents: the config for all projects goes by package name, so they would
-  share one. (Versions of one package may: D293.)
-- `docs/dashboard.md`, the contract files, and the guide's "Your config for
-  every worktree's agent".

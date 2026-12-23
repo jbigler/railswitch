@@ -541,6 +541,32 @@ func readAgents(ctx context.Context, c CLI, ws, slug string) ([]agentRow, error)
 	return readJSON[[]agentRow](ctx, c, "-C", ws, "-w", slug, "agent", "ls")
 }
 
+// configChanges is what a worktree's agent config has that isn't saved
+// (D286); the agent wrote what it holds.
+type configChanges struct {
+	Shared   bool `json:"shared"` // against the config for all projects
+	Used     bool `json:"used"`   // that is the one this project uses
+	Recorded bool `json:"recorded"`
+	Changes  []struct {
+		ID     string `json:"id"`
+		Change string `json:"change"`
+		Runs   bool   `json:"runs"`
+		Newer  bool   `json:"newer"`
+		Pick   bool   `json:"pick"`
+		Diff   string `json:"diff"`
+	} `json:"changes"`
+	Hash    string   `json:"hash"`
+	Skipped []string `json:"skipped"`
+}
+
+func readConfigChanges(ctx context.Context, c CLI, ws, slug, agent string, shared bool) (configChanges, error) {
+	args := []string{"-C", ws, "-w", slug, "agent", "default", "changes", agent}
+	if shared {
+		args = append(args, "--shared")
+	}
+	return readJSON[configChanges](ctx, c, args...)
+}
+
 func readTasks(ctx context.Context, c CLI, ws, slug string) ([]task, error) {
 	return readJSON[[]task](ctx, c, "-C", ws, "-w", slug, "task", "ls")
 }

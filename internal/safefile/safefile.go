@@ -83,3 +83,20 @@ func Printable(s string) string {
 func Invisible(r rune) bool {
 	return unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector) && !strings.ContainsRune("\u200c\u200d\ufe0f", r)
 }
+
+// Spelled is s with each Invisible character spelled out, as <U+E0072>, for
+// text a person reviews before a model reads it.
+func Spelled(s string) string {
+	if strings.IndexFunc(s, Invisible) < 0 {
+		return s
+	}
+	var b strings.Builder
+	for _, r := range s {
+		if Invisible(r) {
+			fmt.Fprintf(&b, "<%U>", r)
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}

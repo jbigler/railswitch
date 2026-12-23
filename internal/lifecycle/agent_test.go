@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -13,8 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jbigler/railswitch/internal/agentconfig"
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/pack"
+	"github.com/jbigler/railswitch/internal/render"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/workspace"
 )
@@ -79,6 +82,7 @@ func TestAgentOnDemandArgv(t *testing.T) {
 		"--annotation filial.firewall=agent-claude",
 		"--annotation filial.firewall.mode=enforce",
 		"-w /app",
+		"-v " + machine.AgentConfigDir(e.l.WS.Dirs.Config, "claude") + ":" + pack.AgentDefaultMount + ":ro,z", // D284: the project has no own config
 	} {
 		if !strings.Contains(j, " "+want+" ") {
 			t.Errorf("argv lacks %q:\n%s", want, j)
@@ -993,7 +997,7 @@ func TestAgentConfigChanges(t *testing.T) {
 	}
 	list := func(slug string) *ConfigChanges {
 		t.Helper()
-		c, err := e.l.AgentConfigChanges(ctx, slug, "")
+		c, err := e.l.AgentConfigChanges(ctx, slug, "", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1066,4 +1070,132 @@ func TestAgentConfigChanges(t *testing.T) {
 	if c := list("master"); c.Recorded || !slices.Equal(ids(c), []string{".claude/skills/x", ".claude/skills/z"}) {
 		t.Errorf("unrecorded: %q", ids(c))
 	}
+}
+
+// D284: a project uses the config for all projects until it saves its own,
+// which starts from that one; the two never mix.
+func TestAgentConfigShared(t *testing.T) {
+	e := setup(t)
+	e.render(t)
+	m, _, err := e.l.load(ctx, "feat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.l.recordNewHomes(m); err != nil {
+		t.Fatal(err)
+	}
+	homes := filepath.Join(e.ws, ".railswitch", "agent-home")
+	skill := func(slug, name string) {
+		t.Helper()
+		p := filepath.Join(homes, slug, "claude", ".claude", "skills", name, "SKILL.md")
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, slug := range []string{"feat", "master"} {
+		if err := os.Remove(filepath.Join(homes, slug, "claude", pack.AgentDefaultRequest)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shared := machine.AgentConfigDir(m.Inputs.ConfigDir, "claude")
+	own := render.OwnAgentConfigDir(e.ws, "claude")
+	check := func(when, uses string, inShared, inOwn []string) {
+		t.Helper()
+		for dir, want := range map[string][]string{shared: inShared, own: inOwn} {
+			var got []string
+			ents, _ := os.ReadDir(filepath.Join(dir, ".claude", "skills"))
+			for _, d := range ents {
+				got = append(got, d.Name())
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s: %s has %q, want %q", when, dir, got, want)
+			}
+		}
+		m, _, err := e.l.load(ctx, "feat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := uses
+		if uses == own {
+			src = "{agent.default}/claude"
+		}
+		if !slices.ContainsFunc(m.Services, func(s render.Service) bool {
+			return s.ID == "agent-claude" && slices.Contains(s.Mounts, render.Mount{Source: src, Target: pack.AgentDefaultMount, Options: "ro,z"})
+		}) {
+			t.Errorf("%s: the agent doesn't mount %s", when, uses)
+		}
+	}
+	promote := func(slug string, o PromoteOptions) *PromoteResult {
+		t.Helper()
+		r, err := e.l.PromoteAgentDefault(ctx, slug, "", o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	check("nothing saved", shared, nil, nil)
+	if _, _, _, err := e.l.RemoveAgentDefault(ctx, "feat", ""); err == nil {
+		t.Error("dropped a config the project hasn't")
+	}
+
+	skill("feat", "x")
+	promote("feat", PromoteOptions{Shared: true})
+	check("saved for all", shared, []string{"x"}, nil)
+	if rows, _ := e.l.AgentList(ctx, "feat"); rows[0].Default == nil || rows[0].Default.From != "feat" || rows[0].Default.Project != m.Prefix {
+		t.Errorf("agent ls: %+v", rows[0].Default)
+	}
+
+	skill("feat", "y")
+	promote("feat", PromoteOptions{})
+	check("saved for this project", own, []string{"x"}, []string{"x", "y"})
+	if c, err := e.l.AgentConfigChanges(ctx, "feat", "", false); err != nil || len(c.Changes) != 0 || c.Shared || !c.Used {
+		t.Errorf("feat after saving: %+v %v", c, err)
+	}
+
+	// Another project's package of this name may list more files.
+	if err := os.WriteFile(filepath.Join(shared, "other"), []byte("o"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// master never had x. Against the config this project doesn't use, that
+	// is no removal of the user's.
+	skill("master", "z")
+	c, err := e.l.AgentConfigChanges(ctx, "master", "", true)
+	if err != nil || !c.Shared || c.Used || len(c.Changes) != 2 {
+		t.Fatalf("against the one for all: %+v %v", c, err)
+	}
+	if _, err := e.l.PromoteAgentDefault(ctx, "master", "", PromoteOptions{Shared: true, All: true}); err == nil {
+		t.Error("--all with a config no worktree here uses")
+	}
+	if r := promote("master", PromoteOptions{Shared: true, Hash: c.Hash}); !slices.Equal(r.Saved, []string{".claude/skills/z"}) || !slices.Equal(r.Kept, []string{".claude/skills/x"}) {
+		t.Errorf("saved %q, kept %q", r.Saved, r.Kept)
+	}
+	check("saved for all from a project with its own", own, []string{"x", "z"}, []string{"x", "y"})
+	if _, err := os.Stat(filepath.Join(shared, "other")); err != nil {
+		t.Errorf("another project's file: %v", err)
+	}
+
+	_, kept, hasShared, err := e.l.RemoveAgentDefault(ctx, "feat", "")
+	if err != nil || !hasShared {
+		t.Fatal(hasShared, err)
+	}
+	check("dropped", shared, []string{"x", "z"}, nil)
+	if _, err := os.Stat(filepath.Join(kept, ".claude", "skills", "y")); err != nil {
+		t.Errorf("the dropped config isn't kept: %v", err)
+	}
+	// feat has y from the dropped one: it is unsaved again.
+	if c, err := e.l.AgentConfigChanges(ctx, "feat", "", false); err != nil || c.Recorded || !slices.ContainsFunc(c.Changes, func(ch agentconfig.Change) bool { return ch.ID == ".claude/skills/y" && ch.Change == "added" }) {
+		t.Errorf("feat after the drop: %+v %v", c, err)
+	}
+
+	// A project from before D284: its own config, and no folder for all.
+	promote("feat", PromoteOptions{})
+	if err := errors.Join(os.RemoveAll(filepath.Dir(shared)), os.Remove(own+".toml")); err != nil {
+		t.Fatal(err)
+	}
+	check("from before", own, nil, []string{"x", "y", "z"})
+	promote("feat", PromoteOptions{Shared: true})
+	check("its first save for all", own, []string{"x", "y"}, []string{"x", "y", "z"})
 }

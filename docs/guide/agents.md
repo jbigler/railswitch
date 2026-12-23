@@ -314,39 +314,59 @@ The rest of `CLAUDE.md` is yours: lines a tool adds there (`rtk init`'s
 (a name that doesn't resolve, or a refused connection) and to ask you to
 allow the host rather than retry.
 
-## A default config for every worktree
+## Your config for every worktree's agent
 
 Set an agent up the way you like in one worktree (theme, plugins and
-marketplaces, skills, settings), then save it as the project's default:
+marketplaces, skills, settings), then save it for all your projects:
 
 ```bash
-railswitch agent default changes claude         # what this worktree has that the default hasn't
-railswitch agent default promote claude         # save all of it
-railswitch agent default promote claude --item .claude/skills/pr-review   # or one item of the list
-railswitch agent default promote claude --all   # …and every other worktree takes it too
-railswitch agent default apply claude           # this worktree takes the default
-railswitch agent default apply claude --all     # every worktree does
+railswitch agent default changes claude            # what this worktree has that isn't saved
+railswitch agent default promote claude --shared   # save all of it, for all projects
+railswitch agent default promote claude --shared --item .claude/skills/pr-review   # or one item of the list
+railswitch agent default apply claude              # this worktree takes the saved config
+railswitch agent default apply claude --all        # every worktree of this project does
 ```
 
-Or in the dashboard: **default config…** next to Agent in a worktree.
+For something only one project needs, leave out `--shared`: the project
+then has its own config, which starts as a copy of the shared one. From
+then on it uses only its own, and gets nothing you save for all projects,
+until you drop it:
 
-Only what you changed is saved: the rest of the default stays, also what
-another worktree saved since this one's agent started. Read the list first.
-The agent can write its own setup, and what is marked **runs commands**
-runs in every worktree that takes it.
+```bash
+railswitch agent default promote claude            # save for this project only
+railswitch agent default promote claude --all      # …and every other worktree takes it too
+railswitch agent default rm claude                 # back to the config for all projects
+```
 
-The default holds only the files the agent's package lists as its config
+A config you saved before railswitch had one for all projects is its
+project's own. To switch, run `promote --shared` in a worktree of that
+project which has all of it (it saves what that worktree's agent has), then
+`rm`.
+
+Or in the dashboard: **default config…** next to Agent in a worktree. It
+saves for this project only.
+
+Only what you changed is saved: the rest of the saved config stays, also
+what another worktree saved since this one's agent started. Read the list
+first. The agent can write its own setup, and what is marked **runs
+commands** runs in every worktree that takes it.
+
+It holds only the files the agent's package lists as its config
 (for Claude: `settings.json`, `keybindings.json`, the status line,
 `CLAUDE.md`, `CLAUDE.local.md`, `agents/`, `commands/`, `hooks/`, `skills/`,
 `output-styles/`, the plugin and marketplace records and the preferences
-in `.claude.json`), never its login, sessions or history. It lives in
-`.railswitch/agent-default/<agent>/`. A new worktree's agent starts from
-it; an existing one takes it the next time it starts (stop a running one
-first). Each item the default has replaces the home's, and the replaced
-ones are kept in `~/.railswitch-default-backup` in the agent's home;
-Claude's `.claude.json` is merged instead, keeping each worktree's own
-project entries. Plugins themselves are shared by every worktree already,
-so a promoted plugin list works everywhere at once.
+in `.claude.json`), never its login, sessions or history. The one for all
+projects lives in `~/.config/railswitch/agent-config/<agent package>/`, a
+project's own in `.railswitch/agent-default/<agent>/`. A new worktree's
+agent starts from it; an existing one takes it the next time it starts after
+`apply` (stop a running one first). Each item it has replaces the home's,
+and the replaced ones are kept in `~/.railswitch-default-backup` in the
+agent's home; Claude's `.claude.json` is merged instead, keeping each
+worktree's own project entries. Plugins themselves are shared by the
+project's worktrees, not by projects. In another project Claude starts
+without a saved plugin, and `claude plugin list` says it failed to load:
+install it there once (`claude plugin install <plugin>@<marketplace>`), and
+all of that project's worktrees have it.
 
 ## Shared notes
 

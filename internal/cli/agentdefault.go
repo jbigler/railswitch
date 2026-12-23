@@ -12,13 +12,16 @@ import (
 	"github.com/jbigler/railswitch/internal/safefile"
 )
 
-const agentDefaultUsage = "usage: railswitch [--json] agent default changes [<name>] | agent default promote [<name>] [--item <item>]… [--hash <hash>] [--all] | agent default apply [<name>] [--all]"
+const agentDefaultUsage = "usage: railswitch [--json] agent default changes [<name>] [--shared] | agent default promote [<name>] [--shared] [--item <item>]… [--hash <hash>] [--all] | agent default apply [<name>] [--all] | agent default rm [<name>]"
 
 // railswitch agent default changes [<name>]: what the worktree's agent
 // config ([config] paths of its home) has that the saved one hasn't.
 // railswitch agent default promote [<name>]: saves those changes, or the
-// --item ones, as the project's default for that agent; --all also has
-// every other worktree's home take it.
+// --item ones, as the project's own config for that agent, or with
+// --shared the one for all projects (D284); --all also has every other
+// worktree's home take it.
+// railswitch agent default rm [<name>]: drops the project's own config, so
+// it uses the one for all projects.
 // railswitch agent default apply [<name>] [--all]: the worktree's home
 // (--all: every worktree's) takes the default. A home takes it at its
 // agent's next start; a new home always does (D135, D286).
@@ -33,14 +36,18 @@ func cmdAgentDefault(ctx context.Context, e *env, args []string) int {
 	switch verb {
 	case "changes":
 		fs = e.flags("agent default changes")
+		fs.BoolVar(&o.Shared, "shared", false, "against the config for all projects, also when this project has its own")
 	case "promote":
 		fs = e.flags("agent default promote")
+		fs.BoolVar(&o.Shared, "shared", false, "save for all projects, not for this one only")
 		fs.Var((*stringList)(&o.Items), "item", "save only this `item` of agent default changes (repeatable; default: each one)")
 		fs.StringVar(&o.Hash, "hash", "", "refuse when the changes aren't the ones listed with this `hash`")
 		all = fs.Bool("all", false, "every other worktree's home takes it too")
 	case "apply":
 		fs = e.flags("agent default apply")
 		all = fs.Bool("all", false, "every worktree's home")
+	case "rm":
+		fs = e.flags("agent default rm")
 	default:
 		return e.usageErr("%s", agentDefaultUsage)
 	}
@@ -66,7 +73,7 @@ func cmdAgentDefault(ctx context.Context, e *env, args []string) int {
 	switch verb {
 	case "changes":
 		var c *lifecycle.ConfigChanges
-		if c, err = l.AgentConfigChanges(ctx, slug, agent); err == nil {
+		if c, err = l.AgentConfigChanges(ctx, slug, agent, o.Shared); err == nil {
 			return e.agentDefaultChanges(c)
 		}
 	case "promote":
@@ -80,13 +87,38 @@ func cmdAgentDefault(ctx context.Context, e *env, args []string) int {
 			for _, id := range r.Saved {
 				fmt.Fprintf(e.stdout, "saved %s\n", safefile.Printable(id))
 			}
+			for _, id := range r.Kept {
+				fmt.Fprintf(e.stdout, "kept %s, which %s lacks (--item removes it)\n", safefile.Printable(id), slug)
+			}
 		}
 		switch {
 		case err != nil:
 		case len(r.Saved) == 0:
 			fmt.Fprintf(e.stdout, "%s's %s config has no changes to save\n", slug, name)
 		default:
-			fmt.Fprintf(e.stdout, "%s's changes are in the project's default for %s; new worktrees start from it\n", slug, name)
+			which := "this project's own config"
+			if o.Shared {
+				which = "the config for all projects"
+			}
+			then := "new worktrees start from it"
+			if !r.Used {
+				then = "this project keeps its own (agent default rm " + name + " drops it)"
+			}
+			fmt.Fprintf(e.stdout, "%s's changes are in %s for %s; %s\n", slug, which, name, then)
+		}
+	case "rm":
+		var kept string
+		var shared bool
+		name, kept, shared, err = l.RemoveAgentDefault(ctx, slug, agent)
+		if kept != "" {
+			fmt.Fprintf(e.stdout, "this project's own config for %s is kept in %s\n", name, kept)
+		}
+		switch {
+		case err != nil:
+		case shared:
+			fmt.Fprintf(e.stdout, "new worktrees start from the config for all projects; the others take it with: railswitch agent default apply %s --all\n", name)
+		default:
+			fmt.Fprintln(e.stdout, "no config for all projects is saved yet (agent default promote --shared): new worktrees start without one")
 		}
 	case "apply":
 		name, requested, err = l.ApplyAgentDefault(ctx, slug, agent, *all)
@@ -102,7 +134,7 @@ func cmdAgentDefault(ctx context.Context, e *env, args []string) int {
 	case len(requested) > 0:
 		fmt.Fprintf(e.stdout, "%s takes it at the next start of %s in: %s (a running one: railswitch agent stop %s, then start it again)\n", name, name, strings.Join(requested, ", "), name)
 	case verb == "apply":
-		fmt.Fprintf(e.stdout, "%s has not run here yet: it starts from the default\n", name)
+		fmt.Fprintf(e.stdout, "%s has not run here yet: it starts from the saved config\n", name)
 	}
 	return 0
 }
@@ -124,6 +156,8 @@ func (e *env) agentDefaultChanges(c *lifecycle.ConfigChanges) int {
 	case len(c.Changes) == 0:
 		fmt.Fprintf(e.stdout, "%s's config has no unsaved changes\n", c.Agent)
 		return 0
+	case !c.Used:
+		fmt.Fprintf(e.stderr, "railswitch: this project uses its own config for %s: every difference from the one for all projects is listed\n", c.Agent)
 	case !c.Recorded:
 		fmt.Fprintf(e.stderr, "railswitch: what %s started from isn't recorded: every difference is listed, also what changed only in the saved config\n", c.Agent)
 	}

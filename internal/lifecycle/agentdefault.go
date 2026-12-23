@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"syscall"
@@ -18,17 +17,21 @@ import (
 
 	"github.com/jbigler/railswitch/internal/agentconfig"
 	"github.com/jbigler/railswitch/internal/agentqueue"
+	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/render"
 	"github.com/jbigler/railswitch/internal/safefile"
 	"github.com/jbigler/railswitch/internal/tomlfile"
 )
 
-// AgentDefault is where an agent's project default came from (D135):
-// <workspace>/.railswitch/agent-default/<agent>.toml.
+// AgentDefault is where a worktree agent config was last saved from (D135,
+// D284): <its folder>.toml.
 type AgentDefault struct {
 	From     string    `json:"from" toml:"from"`         // the worktree promoted
 	Promoted time.Time `json:"promoted" toml:"promoted"` // when
+	// Project is that worktree's project, for the config for all projects;
+	// "" for a project's own.
+	Project string `json:"project" toml:"project,omitempty"`
 }
 
 // PromoteOptions says what PromoteAgentDefault saves.
@@ -36,20 +39,28 @@ type PromoteOptions struct {
 	Items []string // the changes' IDs; nil: every one
 	Hash  string   // of the changes as the user saw them; "": not checked
 	All   bool     // every other worktree's home takes the config too
+	// Shared saves to the config for all projects, else to the project's own.
+	Shared bool
 }
 
 // PromoteResult is what PromoteAgentDefault did.
 type PromoteResult struct {
 	Agent     string
 	Saved     []string // the items' IDs
+	Kept      []string // saved items the worktree lacks, with no record that it had them: only Items removes one
 	Skipped   []string // paths not copied: symlinks and special files
 	Requested []string // worktrees whose homes take the default at their next start
+	Used      bool     // this project uses the config saved to
 }
 
 // ConfigChanges is what a worktree's agent config has that the saved one
 // lacks, or has otherwise (D286).
 type ConfigChanges struct {
 	Agent string `json:"agent"`
+	// Shared: they are against the config for all projects, else the
+	// project's own. Used: that is the one this project uses.
+	Shared bool `json:"shared"`
+	Used   bool `json:"used"`
 	// Pending: the home takes the saved config at its agent's next start,
 	// which replaces what it holds now; Changes is empty then.
 	Pending bool `json:"pending"`
@@ -65,8 +76,9 @@ type ConfigChanges struct {
 }
 
 // AgentConfigChanges lists what agent name's config in worktree slug
-// changed.
-func (l *L) AgentConfigChanges(ctx context.Context, slug, name string) (*ConfigChanges, error) {
+// changed against the saved config the project uses; with shared, against
+// the one for all projects.
+func (l *L) AgentConfigChanges(ctx context.Context, slug, name string, shared bool) (*ConfigChanges, error) {
 	m, in, a, err := l.defaultAgent(ctx, slug, name)
 	if err != nil {
 		return nil, err
@@ -76,22 +88,28 @@ func (l *L) AgentConfigChanges(ctx context.Context, slug, name string) (*ConfigC
 		return nil, err
 	}
 	defer os.RemoveAll(tmp)
-	return configChanges(m, in, a, slug, tmp)
+	return configChanges(m, in, a, slug, shared, tmp)
 }
 
 // configChanges copies the home's config into the empty folder tmp and
 // compares it.
-func configChanges(m *render.Model, in *render.Instance, a *pack.ChosenAgent, slug, tmp string) (*ConfigChanges, error) {
+func configChanges(m *render.Model, in *render.Instance, a *pack.ChosenAgent, slug string, shared bool, tmp string) (*ConfigChanges, error) {
 	home := filepath.Join(in.Values["agent.home"], a.Name)
 	if fi, err := os.Lstat(home); err != nil || !fi.IsDir() {
 		return nil, &UsageError{Msg: fmt.Sprintf("agent %s has no home in %s yet: run it there first (railswitch agent %s)", a.Name, slug, a.Name)}
 	}
-	c := &ConfigChanges{Agent: a.Name, Changes: []agentconfig.Change{}, Skipped: []string{}}
+	dir, own := configDir(m, a)
+	c := &ConfigChanges{Agent: a.Name, Shared: !own || shared, Used: !own || !shared, Changes: []agentconfig.Change{}, Skipped: []string{}}
+	if !c.Used {
+		dir = machine.AgentConfigDir(m.Inputs.ConfigDir, a.Agent.Name)
+	}
 	var err error
-	if c.saved, err = agentconfig.Read(agentDefaultDir(m, a.Name), a.Agent.Config); err != nil {
+	if c.saved, err = agentconfig.Read(dir, a.Agent.Config); err != nil {
 		return nil, fmt.Errorf("the saved config of %s: %w", a.Name, err)
 	}
-	c.base = readAgentBase(m, slug, a.Name)
+	if c.Used { // the agent started from no other
+		c.base = readAgentBase(m, slug, a.Name)
+	}
 	c.Recorded = c.base != nil
 	if c.Pending = defaultPending(home); !c.Pending {
 		if c.home, err = agentconfig.Copy(home, tmp, a.Agent.Config); err != nil {
@@ -106,30 +124,53 @@ func configChanges(m *render.Model, in *render.Instance, a *pack.ChosenAgent, sl
 	return c, nil
 }
 
-func agentDefaultDir(m *render.Model, agent string) string {
-	return filepath.Join(m.Inputs.Workspace, filepath.FromSlash(render.AgentDefaultDir), agent)
+// configDir is the folder of the saved config agent a uses in m's project,
+// and whether it is the project's own.
+func configDir(m *render.Model, a *pack.ChosenAgent) (dir string, own bool) {
+	return render.AgentConfigDir(m.Inputs.Workspace, m.Inputs.ConfigDir, a.Name, a.Agent.Name)
+}
+
+// lockConfig takes the lock of the saved config in dir.
+func lockConfig(dir string) (unlock func(), err error) {
+	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
+		return nil, err
+	}
+	unlock, _, err = agentqueue.Lock(filepath.Join(filepath.Dir(dir), "."+filepath.Base(dir)+".lock"), false)
+	return unlock, err
 }
 
 // PromoteAgentDefault saves what agent name's config in worktree slug
-// changed (o.Items of it) into the project's default for that agent, which
-// keeps the rest; with o.All, every other worktree's existing home takes
-// it at its agent's next start (AgentDefaultRequest). New homes always do.
+// changed (o.Items of it) into the project's own config for that agent, or
+// with o.Shared the one for all projects, which keeps the rest. The first
+// save to a project's own starts from the one the project used until then.
+// With o.All, every other worktree's existing home takes it at its agent's
+// next start (AgentDefaultRequest). New homes always do.
 func (l *L) PromoteAgentDefault(ctx context.Context, slug, name string, o PromoteOptions) (*PromoteResult, error) {
 	m, in, a, err := l.defaultAgent(ctx, slug, name)
 	if err != nil {
 		return nil, err
 	}
-	dest := agentDefaultDir(m, a.Name)
-	root := filepath.Dir(dest)
-	if err := os.MkdirAll(root, 0o700); err != nil {
-		return nil, err
+	dest, meta := render.OwnAgentConfigDir(m.Inputs.Workspace, a.Name), AgentDefault{From: slug}
+	if o.Shared {
+		dest, meta.Project = machine.AgentConfigDir(m.Inputs.ConfigDir, a.Agent.Name), m.Prefix
 	}
-	unlock, _, err := agentqueue.Lock(filepath.Join(root, "."+a.Name+".lock"), false)
+	unlock, err := lockConfig(dest)
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
-	tmp, err := os.MkdirTemp(root, "."+a.Name+".new-")
+	used, hadOwn := configDir(m, a)
+	if !o.Shared && !hadOwn { // the first own one starts from the shared one, read below
+		unlock, err := lockConfig(used)
+		if err != nil {
+			return nil, err
+		}
+		defer unlock()
+	}
+	if o.Shared && hadOwn && o.All {
+		return nil, &UsageError{Msg: fmt.Sprintf("this project uses its own config for %s: no worktree here would take the one for all projects (railswitch agent default rm %s drops its own)", a.Name, a.Name)}
+	}
+	tmp, err := os.MkdirTemp(filepath.Dir(dest), "."+filepath.Base(dest)+".new-")
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +181,7 @@ func (l *L) PromoteAgentDefault(ctx context.Context, slug, name string, o Promot
 			return nil, err
 		}
 	}
-	c, err := configChanges(m, in, a, slug, from)
+	c, err := configChanges(m, in, a, slug, o.Shared, from)
 	if err != nil {
 		return nil, err
 	}
@@ -150,10 +191,15 @@ func (l *L) PromoteAgentDefault(ctx context.Context, slug, name string, o Promot
 	case o.Hash != "" && o.Hash != c.Hash:
 		return nil, fmt.Errorf("agent %s's config in %s changed since it was listed: list it again (railswitch agent default changes %s)", a.Name, slug, a.Name)
 	}
-	r := &PromoteResult{Agent: a.Name, Skipped: c.Skipped}
+	r := &PromoteResult{Agent: a.Name, Skipped: c.Skipped, Used: c.Used}
 	for _, ch := range c.Changes {
-		if o.Items == nil || slices.Contains(o.Items, ch.ID) {
+		// Without a record of what the agent started from, what it lacks may
+		// never have been here: it goes only when named.
+		switch {
+		case slices.Contains(o.Items, ch.ID), o.Items == nil && (c.Recorded || ch.Change != "removed"):
 			r.Saved = append(r.Saved, ch.ID)
+		case o.Items == nil:
+			r.Kept = append(r.Kept, ch.ID)
 		}
 	}
 	for _, id := range o.Items {
@@ -162,12 +208,14 @@ func (l *L) PromoteAgentDefault(ctx context.Context, slug, name string, o Promot
 		}
 	}
 	if len(r.Saved) > 0 {
-		if err := agentconfig.Merge(c.home, c.saved, r.Saved, to); err != nil {
+		if err := agentconfig.Merge(c.home, c.saved, r.Saved, to, c.Shared); err != nil {
 			return nil, err
 		}
-		if err := replaceDefault(to, dest, slug); err != nil {
+		if err := replaceDefault(to, dest, meta); err != nil {
 			return nil, err
 		}
+	}
+	if len(r.Saved) > 0 && c.Used {
 		saved, err := agentconfig.Read(dest, a.Agent.Config)
 		if err != nil {
 			return nil, err
@@ -190,6 +238,11 @@ func (l *L) PromoteAgentDefault(ctx context.Context, slug, name string, o Promot
 		if err := l.recordAgentBases(m, a, now); err != nil { // homes that take the config yet take this one
 			return nil, err
 		}
+		if !o.Shared && !hadOwn { // the units mount another folder now
+			if _, err := l.render(ctx); err != nil {
+				return r, err
+			}
+		}
 	}
 	if o.All {
 		if r.Requested, err = requestDefault(m, a, func(s string) bool { return s != slug }); err != nil {
@@ -199,9 +252,48 @@ func (l *L) PromoteAgentDefault(ctx context.Context, slug, name string, o Promot
 	return r, nil
 }
 
-// replaceDefault makes the folder from the saved config dest, taken from
-// worktree slug.
-func replaceDefault(from, dest, slug string) error {
+// RemoveAgentDefault drops the project's own config for agent name, so that
+// it uses the one for all projects again. The folder is kept aside, one
+// deep: its path is returned, and whether one for all projects is saved.
+func (l *L) RemoveAgentDefault(ctx context.Context, slug, name string) (agent, kept string, shared bool, err error) {
+	m, _, a, err := l.defaultAgent(ctx, slug, name)
+	if err != nil {
+		return "", "", false, err
+	}
+	dir := render.OwnAgentConfigDir(m.Inputs.Workspace, a.Name)
+	unlock, err := lockConfig(dir)
+	if err != nil {
+		return "", "", false, err
+	}
+	defer unlock()
+	if _, own := configDir(m, a); !own {
+		return a.Name, "", false, fmt.Errorf("this project has no config of its own for %s: it uses the one for all projects", a.Name)
+	}
+	kept = filepath.Join(filepath.Dir(dir), "."+a.Name+".removed")
+	if err := os.RemoveAll(kept); err != nil {
+		return a.Name, "", false, err
+	}
+	if err := os.Rename(dir, kept); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return a.Name, "", false, err
+	}
+	if err := os.Remove(dir + ".toml"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return a.Name, "", false, err
+	}
+	// What only the dropped config had must show as unsaved in the homes
+	// that took it, so their records go.
+	for _, wt := range m.Inputs.Worktrees {
+		if err := os.Remove(agentBaseFile(m, wt.Slug, a.Name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return a.Name, kept, false, err
+		}
+	}
+	if _, err := l.render(ctx); err != nil { // the units mount another folder now
+		return a.Name, kept, false, err
+	}
+	return a.Name, kept, ReadAgentDefault(m, a) != nil, l.recordNewHomes(m)
+}
+
+// replaceDefault makes the folder from the saved config dest, with record d.
+func replaceDefault(from, dest string, d AgentDefault) error {
 	root, name := filepath.Dir(dest), filepath.Base(dest)
 	old := filepath.Join(root, "."+name+".old")
 	if err := os.RemoveAll(old); err != nil {
@@ -214,8 +306,9 @@ func replaceDefault(from, dest, slug string) error {
 		return errors.Join(err, os.Rename(old, dest))
 	}
 	os.RemoveAll(old)
+	d.Promoted = time.Now().UTC().Truncate(time.Second)
 	var meta bytes.Buffer
-	if err := toml.NewEncoder(&meta).Encode(AgentDefault{From: slug, Promoted: time.Now().UTC().Truncate(time.Second)}); err != nil {
+	if err := toml.NewEncoder(&meta).Encode(d); err != nil {
 		return err
 	}
 	return os.WriteFile(dest+".toml", meta.Bytes(), 0o600)
@@ -284,7 +377,8 @@ func (l *L) recordNewHomes(m *render.Model) error {
 		if len(a.Agent.Config.Paths) == 0 {
 			continue
 		}
-		saved, err := agentconfig.Read(agentDefaultDir(m, a.Name), a.Agent.Config)
+		dir, _ := configDir(m, a)
+		saved, err := agentconfig.Read(dir, a.Agent.Config)
 		if err != nil {
 			return fmt.Errorf("the saved config of %s: %w", a.Name, err)
 		}
@@ -304,17 +398,18 @@ func (l *L) ApplyAgentDefault(ctx context.Context, slug, name string, all bool) 
 	if err != nil {
 		return "", nil, err
 	}
-	if ReadAgentDefault(m, a.Name) == nil {
-		return a.Name, nil, &UsageError{Msg: fmt.Sprintf("agent %s has no default yet: railswitch agent default promote %s, in the worktree whose config it should be", a.Name, a.Name)}
+	if ReadAgentDefault(m, a) == nil {
+		return a.Name, nil, &UsageError{Msg: fmt.Sprintf("agent %s has no saved config yet: railswitch agent default promote %s, in the worktree whose config it should be", a.Name, a.Name)}
 	}
 	slugs, err := requestDefault(m, a, func(s string) bool { return all || s == slug })
 	return a.Name, slugs, err
 }
 
-// ReadAgentDefault is where agent's default came from, nil when it has
-// none (or its record doesn't read).
-func ReadAgentDefault(m *render.Model, agent string) *AgentDefault {
-	data, err := safefile.Read(filepath.Join(m.Inputs.Workspace, filepath.FromSlash(path.Join(render.AgentDefaultDir, agent+".toml"))), safefile.Limit)
+// ReadAgentDefault is where the saved config agent a uses came from, nil
+// when there is none (or its record doesn't read).
+func ReadAgentDefault(m *render.Model, a *pack.ChosenAgent) *AgentDefault {
+	dir, _ := configDir(m, a)
+	data, err := safefile.Read(dir+".toml", safefile.Limit)
 	if err != nil {
 		return nil
 	}
@@ -347,7 +442,8 @@ func (l *L) defaultAgent(ctx context.Context, slug, name string) (*render.Model,
 // every worktree pick accepts, and records what it starts from: those
 // worktrees.
 func requestDefault(m *render.Model, a *pack.ChosenAgent, pick func(slug string) bool) ([]string, error) {
-	saved, err := agentconfig.Read(agentDefaultDir(m, a.Name), a.Agent.Config)
+	dir, _ := configDir(m, a)
+	saved, err := agentconfig.Read(dir, a.Agent.Config)
 	if err != nil {
 		return nil, err
 	}

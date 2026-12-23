@@ -1336,11 +1336,12 @@ Every action is a job (below).
   running one restart and stop; a partial or failed one all three.
 - **Default config…** (under the detail's agents) opens a dialog
   that reads `agent ls` for the worktree: per agent with `[config]
-  paths`, where its default came from, then two rows: "Save <worktree>'s
-  config as the default" with **Save as default** (`agent default promote
-  <agent>`: every change `agent default changes` lists), and, with a
-  default, "Replace a worktree's config with the
-  default" with **This worktree** / **Every worktree** (`agent default
+  paths`, whether it uses the config for all projects or this project's own
+  (D284) and where that came from, then two rows: "Save <worktree>'s changes
+  for this project only" with **Save as default** (`agent default promote
+  <agent>`: every change `agent default changes` lists; the project then
+  stops using the config for all projects, which the row says), and, with a
+  saved config, "Replace a worktree's config with the default" with **This worktree** / **Every worktree** (`agent default
   apply <agent> [--all]`). To save and apply everywhere, save, then
   **Every worktree**. Applying takes effect at the agent's next start, so
   while this worktree's home waits for it (`agent ls`'s

@@ -86,9 +86,13 @@ type Inputs struct {
 	Worktrees []Worktree
 	Generated map[string]string // D17 values from config.GeneratedFile (D132)
 	Host      Host
-	ConfigDir string         // railswitch's config dir (machine.Dirs.Config), which holds the orchestrator config
-	Mounts    []MachineMount // machine-local mounts (D57), already filtered to this project
-	LAN       []MachineLAN   // machine-local LAN exceptions (D196), already filtered to this project
+	ConfigDir string // railswitch's config dir (machine.Dirs.Config), which holds the orchestrator config
+	// SharedConfigs are the folders of the worktree agent configs for all
+	// projects, by the agent that uses one (D284); an agent not in it uses
+	// the project's own.
+	SharedConfigs map[string]string
+	Mounts        []MachineMount // machine-local mounts (D57), already filtered to this project
+	LAN           []MachineLAN   // machine-local LAN exceptions (D196), already filtered to this project
 	// Overlay holds workspace Containerfiles read instead of the disk file,
 	// by workspace-relative path (nil: missing), so a render judges a change
 	// before it is written.
@@ -684,7 +688,11 @@ func (b *builder) agentService(a *pack.ChosenAgent) (Service, error) {
 		Mount{Source: "{status.dir}", Target: statusMount, Options: "rw,z"},
 		Mount{Source: agentHomeSource + "/" + a.Name, Target: appHome, Options: "z"})
 	if len(ag.Config.Paths) > 0 {
-		s.Mounts = append(s.Mounts, Mount{Source: "{agent.default}/" + a.Name, Target: pack.AgentDefaultMount, Options: "ro,z"})
+		src := "{agent.default}/" + a.Name
+		if d := b.in.SharedConfigs[a.Name]; d != "" {
+			src = literal(d)
+		}
+		s.Mounts = append(s.Mounts, Mount{Source: src, Target: pack.AgentDefaultMount, Options: "ro,z"})
 	}
 	if p := ag.Memory.Path; p != "" {
 		s.Mounts = append(s.Mounts, Mount{Source: "{agent.memory}/" + a.Name, Target: appHome + "/" + p, Options: "z"})

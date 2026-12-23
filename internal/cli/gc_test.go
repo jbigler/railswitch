@@ -65,9 +65,10 @@ func TestGC(t *testing.T) {
 	}
 	f := unitsFake()
 	f.On([]string{"podman", "images", "--format", "json"}, sys.Result{Stdout: []byte(fmt.Sprintf(`[{"Id":"1","Names":[%q],"Size":1000,"Containers":0},{"Id":"2","Names":[%q],"Size":2000,"Containers":0},{"Id":"2","Names":[%q],"Size":2000,"Containers":0}]`, current, old, old))}, nil)
-	// A removed worktree's database, another tool's volume of the same
+	// A removed worktree's database, the plugins' volume from before D296
+	// (no home names a plugin it lacks), another tool's volume of the same
 	// prefix (a compose project), and an unrelated one.
-	f.On([]string{"podman", "volume", "ls"}, sys.Result{Stdout: []byte("filial-gone-db-data-pg16\nfilial_compose_data\nother_vol\n")}, nil)
+	f.On([]string{"podman", "volume", "ls"}, sys.Result{Stdout: []byte("filial-gone-db-data-pg16\nfilial_claude_plugins_cache\nfilial_compose_data\nother_vol\n")}, nil)
 	f.On([]string{"podman", "rmi"}, sys.Result{}, nil)
 	f.On([]string{"podman", "volume", "rm"}, sys.Result{}, nil)
 	code, out, errs := runWith(t, f, "--json", "gc")
@@ -94,7 +95,7 @@ func TestGC(t *testing.T) {
 	if len(ents) == 0 {
 		t.Error("gc removed the copies the lock pins")
 	}
-	if !slices.Equal(doc.Volumes, []string{"filial-gone-db-data-pg16"}) {
+	if !slices.Equal(doc.Volumes, []string{"filial-gone-db-data-pg16", "filial_claude_plugins_cache"}) {
 		t.Errorf("volumes %v", doc.Volumes)
 	}
 	var rmi, vrm int

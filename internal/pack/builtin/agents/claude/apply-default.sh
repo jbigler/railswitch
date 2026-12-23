@@ -33,6 +33,11 @@ if [ -d "$default/.claude" ]; then
           replace ".claude/plugins/${f##*/}"
         fi
       done
+      for d in cache marketplaces; do # their files: link-shared.sh puts the saved ones in place
+        if [ -d "$p/.$d" ] && [ -e "$home/.claude/plugins/$d" ]; then
+          mv "$home/.claude/plugins/$d" "$backup/.claude/plugins/$d"
+        fi
+      done
     else
       replace ".claude/$name"
     fi

@@ -18,7 +18,9 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jbigler/railswitch/internal/pack"
@@ -51,8 +53,8 @@ type Config struct {
 	rules pack.AgentConfig
 	items map[string]item
 	rest  map[string]map[string]any // the JSON files' keys that rules doesn't list
-	// linked are the entries of rules.Shared that a home reads from the
-	// saved config: no change, whatever that one holds by now.
+	// linked are the items of rules.Shared that a home has from the saved
+	// config: no change, whatever that one holds by now.
 	linked map[string]bool
 }
 
@@ -61,7 +63,8 @@ type item struct {
 	keys  []string // a JSON file's key; nil: the file or directory itself
 	value any      // that key's value
 	hash  string
-	exec  bool // a directory with a file its owner may execute
+	exec  bool     // it holds a file its owner may execute
+	files []string // the folders it names (rules.Folders), relative to dir, saved ones as saved: they belong to it
 }
 
 // Change is an item that differs from the saved config.
@@ -82,18 +85,57 @@ type Change struct {
 // hostile, into the empty folder dir, and reads it there: what is listed,
 // hashed and saved is one and the same copy.
 func Copy(home, dir string, rules pack.AgentConfig) (*Config, error) {
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	out, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer out.Close()
 	c := &safefile.TreeCopy{Files: maxFiles, Bytes: maxBytes}
+	cp := func(p string) error {
+		if err := c.CopyIn(root, p, out); err != nil {
+			return fmt.Errorf("copy %s: %w", p, err)
+		}
+		return nil
+	}
 	for _, p := range rules.Paths {
-		if err := c.Copy(home, p, dir); err != nil {
-			return nil, fmt.Errorf("copy %s: %w", p, err)
+		ents, err := entries(root, p)
+		if err != nil {
+			return nil, err
+		}
+		if ents == nil { // a file, or nothing
+			ents = []string{""}
+		}
+		for _, e := range ents { // each by itself, as it is saved: no link from one to another
+			if err := cp(path.Join(p, e)); err != nil {
+				return nil, err
+			}
+		}
+	}
+	for _, r := range rules.Folders {
+		names, err := recorded(out, r)
+		if err != nil {
+			return nil, err
+		}
+		if err := copyFolders(c, root, out, r, slices.DeleteFunc(names, func(p string) bool { return !ownFolder(root, r, p) })); err != nil {
+			return nil, err
 		}
 	}
 	cfg, err := Read(dir, rules)
 	if err != nil {
 		return nil, err
 	}
-	if cfg.linked, err = links(home, rules); err != nil {
+	if cfg.linked, err = links(root, rules); err != nil {
 		return nil, err
+	}
+	for id, it := range cfg.items { // a plugin whose files aren't its own, or aren't there, is nothing to save
+		if cfg.bare(it) {
+			cfg.linked[id] = true
+		}
 	}
 	for _, p := range c.Skipped {
 		if !cfg.linked[p] {
@@ -103,31 +145,162 @@ func Copy(home, dir string, rules pack.AgentConfig) (*Config, error) {
 	return cfg, nil
 }
 
-// links are the entries of rules.Shared in home that link to the same entry
-// of the saved config, by what the link says: it is never followed.
-func links(home string, rules pack.AgentConfig) (map[string]bool, error) {
-	root, err := os.OpenRoot(home)
+// bare reports whether it names folders and c has none of them.
+func (c *Config) bare(it item) bool {
+	return len(it.files) > 0 && !slices.ContainsFunc(it.files, func(p string) bool {
+		_, err := os.Lstat(filepath.Join(c.dir, filepath.FromSlash(p)))
+		return err == nil
+	})
+}
+
+// entries are the names in directory p of root, nil when p is none.
+func entries(root *os.Root, p string) ([]string, error) {
+	if fi, err := root.Lstat(p); err != nil || !fi.IsDir() {
+		return nil, nil
+	}
+	f, err := root.Open(p)
 	if err != nil {
 		return nil, err
 	}
-	defer root.Close()
+	defer f.Close()
+	names, err := f.Readdirnames(maxFiles)
+	if errors.Is(err, io.EOF) { // an empty one
+		return []string{}, nil
+	}
+	return names, err
+}
+
+// copyFolders copies what is saved of a home's folders names of r to where
+// the saved config dst has them.
+func copyFolders(c *safefile.TreeCopy, home, dst *os.Root, r pack.ConfigFolder, names []string) error {
+	if len(names) == 0 {
+		return nil
+	}
+	from, err := home.OpenRoot(r.Under)
+	if err != nil {
+		return err
+	}
+	defer from.Close()
+	if err := dst.MkdirAll(r.Saved, 0o755); err != nil {
+		return err
+	}
+	to, err := dst.OpenRoot(r.Saved)
+	if err != nil {
+		return err
+	}
+	defer to.Close()
+	defer func(n int) {
+		for i := n; i < len(c.Skipped); i++ {
+			c.Skipped[i] = path.Join(r.Under, c.Skipped[i])
+		}
+	}(len(c.Skipped))
+	for _, p := range names {
+		if err := c.CopyIn(from, held(from, r, p), to); err != nil {
+			return fmt.Errorf("copy %s: %w", path.Join(r.Under, p), err)
+		}
+		for _, s := range r.State {
+			if err := to.RemoveAll(path.Join(p, s)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// recorded are the folders that r's file in root names, below r.Under; one
+// inside another isn't named by itself.
+func recorded(root *os.Root, r pack.ConfigFolder) ([]string, error) {
+	v, err := readObject(root, r.File)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	names := named(r, v)
+	return slices.DeleteFunc(names, func(p string) bool { return inside(p, names) }), nil
+}
+
+// inside reports whether p is in one of the folders.
+func inside(p string, folders []string) bool {
+	return slices.ContainsFunc(folders, func(f string) bool { return strings.HasPrefix(p, f+"/") })
+}
+
+// readObject reads the JSON object in file p of root.
+func readObject(root *os.Root, p string) (map[string]any, error) {
+	data, err := safefile.ReadIn(root, p, maxJSON)
+	if err != nil {
+		return nil, err
+	}
+	var top map[string]any
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.UseNumber()
+	if err := d.Decode(&top); err != nil {
+		return nil, fmt.Errorf("%s is not a JSON object: %w", p, err)
+	}
+	return top, nil
+}
+
+// named are the folders below r.Under that r.Key names anywhere in v,
+// relative to it.
+func named(r pack.ConfigFolder, v any) []string {
+	var out []string
+	switch v := v.(type) {
+	case []any:
+		for _, e := range v {
+			out = append(out, named(r, e)...)
+		}
+	case map[string]any:
+		for k, e := range v {
+			if s, ok := e.(string); ok && k == r.Key {
+				if p, in := strings.CutPrefix(s, pack.AgentHome+"/"+r.Under+"/"); in && fs.ValidPath(p) {
+					out = append(out, p)
+				}
+				continue
+			}
+			out = append(out, named(r, e)...)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// ownFolder reports whether the home's folder p of r is its own, not one
+// the entrypoint put there from the saved config.
+func ownFolder(home *os.Root, r pack.ConfigFolder, p string) bool {
+	p = path.Join(r.Under, p)
+	fi, err := home.Lstat(p)
+	switch {
+	case err != nil, fi.Mode()&fs.ModeSymlink != 0:
+		return false
+	case r.Only == "", !fi.IsDir():
+		return true
+	}
+	_, err = home.Lstat(path.Join(p, pack.AgentFolderSaved))
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// held is what is saved of folder p in root.
+func held(root *os.Root, r pack.ConfigFolder, p string) string {
+	if fi, err := root.Lstat(p); r.Only == "" || err == nil && fi.Mode().IsRegular() {
+		return p
+	}
+	return path.Join(p, r.Only)
+}
+
+// links are the entries of rules.Shared's directories in home that link to
+// the same entry of the saved config, by what the link says: it is never
+// followed.
+func links(home *os.Root, rules pack.AgentConfig) (map[string]bool, error) {
 	out := map[string]bool{}
 	for _, p := range rules.Shared {
-		if fi, err := root.Lstat(p); err != nil || !fi.IsDir() {
-			continue
-		}
-		f, err := root.Open(p)
+		names, err := entries(home, p)
 		if err != nil {
 			return nil, err
 		}
-		ents, err := f.ReadDir(maxFiles)
-		f.Close()
-		if err != nil && !errors.Is(err, io.EOF) {
-			return nil, err
-		}
-		for _, e := range ents {
-			id := path.Join(p, e.Name())
-			if to, err := root.Readlink(id); err == nil && to == path.Join(pack.AgentDefaultMount, id) {
+		for _, n := range names {
+			id := path.Join(p, n)
+			if to, err := home.Readlink(id); err == nil && to == path.Join(pack.AgentDefaultMount, id) {
 				out[id] = true
 			}
 		}
@@ -135,20 +308,30 @@ func links(home string, rules pack.AgentConfig) (map[string]bool, error) {
 	return out, nil
 }
 
-// shared reports whether id is an entry of a directory in rules.Shared.
+// shared reports whether id is an item of rules.Shared.
 func shared(rules pack.AgentConfig, id string) bool {
-	return slices.ContainsFunc(rules.Shared, func(p string) bool { return strings.HasPrefix(id, p+"/") })
+	return slices.ContainsFunc(rules.Shared, func(p string) bool {
+		return strings.HasPrefix(id, p+"/") || strings.HasPrefix(id, p+"#")
+	})
 }
 
 // Start brings base, what an agent started from, up to date for a new start
-// of its container: of the shared entries it gets the saved ones, except
-// where home has its own.
-func Start(home string, saved *Config, base map[string]string) error {
-	root, err := os.OpenRoot(home)
+// of its container: of the shared items it gets the saved ones, except
+// where home has its own. tmp is an empty folder.
+func Start(home, tmp string, saved *Config, base map[string]string) error {
+	have, err := Copy(home, tmp, saved.rules)
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	own := func(id string) bool {
+		it, ok := have.items[id]
+		if !ok || have.linked[id] || it.hash == saved.items[id].hash || saved.bare(saved.items[id]) {
+			return false // saved without its files, before D296: the home's are what is new
+		}
+		// A key that nobody changed here takes the saved value. Files that
+		// are the home's stay.
+		return it.keys == nil || len(it.files) > 0 || it.hash != base[id]
+	}
 	ids := slices.Collect(maps.Keys(base))
 	for id := range saved.items {
 		if _, ok := base[id]; !ok {
@@ -156,16 +339,135 @@ func Start(home string, saved *Config, base map[string]string) error {
 		}
 	}
 	for _, id := range ids {
-		if !shared(saved.rules, id) {
-			continue
-		}
-		if fi, err := root.Lstat(id); err == nil && fi.Mode()&fs.ModeSymlink == 0 {
+		if !shared(saved.rules, id) || own(id) {
 			continue
 		}
 		if it, ok := saved.items[id]; ok {
 			base[id] = it.hash
 		} else {
 			delete(base, id)
+		}
+	}
+	return nil
+}
+
+// Lacks are the volumes (rules.Folders' Was) that may hold folders which
+// the records in from name, and which neither home nor the saved config has.
+// from is home, or saved for a home that takes that one's records.
+func Lacks(home, saved, from string, rules pack.AgentConfig) ([]string, error) {
+	var out []string
+	for _, r := range rules.Folders {
+		names, err := lacks(home, saved, from, r)
+		if err != nil {
+			return nil, err
+		}
+		if len(names) > 0 {
+			out = append(out, r.Was)
+		}
+	}
+	return out, nil
+}
+
+func lacks(home, saved, from string, r pack.ConfigFolder) ([]string, error) {
+	records, err := os.OpenRoot(from)
+	if errors.Is(err, fs.ErrNotExist) || r.Was == "" {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer records.Close()
+	names, err := recorded(records, r)
+	if err != nil || len(names) == 0 {
+		return nil, err
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return slices.DeleteFunc(names, func(p string) bool {
+		_, err := root.Lstat(path.Join(r.Under, p))
+		if err != nil {
+			_, err = os.Lstat(filepath.Join(saved, filepath.FromSlash(r.Saved), filepath.FromSlash(p)))
+		}
+		return err == nil
+	}), nil
+}
+
+// Adopt copies the folders that Lacks finds into home, out of the volumes
+// that held them before D296, as its own: each complete or not at all. The
+// saved config gets none: every agent of the project could write there, and
+// what other worktrees read is what the user saved from a list. volume is
+// the path of one by its name, "" when there is none.
+func Adopt(home, saved, from string, rules pack.AgentConfig, volume func(name string) (string, error)) error {
+	c := &safefile.TreeCopy{Files: maxFiles, Bytes: maxBytes}
+	for _, r := range rules.Folders {
+		names, err := lacks(home, saved, from, r)
+		if err != nil {
+			return err
+		}
+		if len(names) == 0 {
+			continue
+		}
+		vol, err := volume(r.Was)
+		if err != nil {
+			return err
+		}
+		if vol == "" {
+			continue
+		}
+		if err := adopt(home, vol, r, names, c); err != nil {
+			return fmt.Errorf("%s out of volume %s: %w", r.Under, r.Was, err)
+		}
+	}
+	return nil
+}
+
+func adopt(home, vol string, r pack.ConfigFolder, names []string, c *safefile.TreeCopy) error {
+	src, err := os.OpenRoot(vol)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := root.MkdirAll(r.Under, 0o755); err != nil {
+		return err
+	}
+	dst, err := root.OpenRoot(r.Under)
+	if err != nil {
+		return err
+	}
+	defer dst.Close()
+	const part = ".railswitch-new"
+	for _, p := range names {
+		if _, err := src.Lstat(p); errors.Is(err, fs.ErrNotExist) {
+			continue // it was gone already
+		}
+		if err := dst.RemoveAll(part); err != nil {
+			return err
+		}
+		if err := dst.Mkdir(part, 0o755); err != nil {
+			return err
+		}
+		tmp, err := dst.OpenRoot(part)
+		if err != nil {
+			return err
+		}
+		err = c.CopyIn(src, p, tmp)
+		tmp.Close()
+		if err == nil {
+			err = dst.MkdirAll(path.Dir(p), 0o755)
+		}
+		if err == nil {
+			err = dst.Rename(path.Join(part, p), p)
+		}
+		if err := errors.Join(err, dst.RemoveAll(part)); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -206,23 +508,32 @@ func (c *Config) readDir(p string) error {
 	}
 	for _, e := range ents {
 		it := item{path: path.Join(p, e.Name())}
-		h := sha256.New()
-		if err := c.walk(it.path, func(rel string, mode fs.FileMode, data []byte) {
-			x := mode&0o100 != 0
-			it.exec = it.exec || x
-			fmt.Fprintf(h, "%q %t %d\n", rel, x, len(data))
-			h.Write(data)
-		}); err != nil {
+		if it.hash, it.exec, err = c.sum(it.path); err != nil {
 			return err
 		}
-		it.hash = hex.EncodeToString(h.Sum(nil))
 		c.items[it.path] = it
 	}
 	return nil
 }
 
+// sum is a hash of the files at p, and whether one of them runs.
+func (c *Config) sum(p string) (string, bool, error) {
+	h, exec := sha256.New(), false
+	err := c.walk(p, func(rel string, mode fs.FileMode, data []byte) {
+		runs := mode.IsRegular() && mode&0o100 != 0
+		kind := strconv.FormatBool(runs)
+		if !mode.IsRegular() {
+			kind = "link"
+		}
+		exec = exec || runs
+		fmt.Fprintf(h, "%q %s %d\n", rel, kind, len(data))
+		h.Write(data)
+	})
+	return hex.EncodeToString(h.Sum(nil)), exec, err
+}
+
 // walk calls fn for each file of the item at p, by name order; rel is
-// relative to p ("." for a file itself).
+// relative to p ("." for a file itself). A symlink's data is its target.
 func (c *Config) walk(p string, fn func(rel string, mode fs.FileMode, data []byte)) error {
 	root := filepath.Join(c.dir, filepath.FromSlash(p))
 	return filepath.WalkDir(root, func(f string, d fs.DirEntry, err error) error {
@@ -233,7 +544,14 @@ func (c *Config) walk(p string, fn func(rel string, mode fs.FileMode, data []byt
 		if err != nil {
 			return err
 		}
-		data, err := safefile.Read(f, maxBytes)
+		var data []byte
+		if fi.Mode()&fs.ModeSymlink != 0 && f != root { // a copy holds none that leads out of the item
+			var to string
+			to, err = os.Readlink(f)
+			data = []byte(to)
+		} else {
+			data, err = safefile.Read(f, maxBytes)
+		}
 		if err != nil {
 			return err
 		}
@@ -273,15 +591,14 @@ func (c *Config) ownText(s string) string {
 // readJSON reads the keys of a JSON file that count as config: those the
 // package lists for it (rules.Keys), or each one.
 func (c *Config) readJSON(p string) error {
-	data, err := safefile.Read(filepath.Join(c.dir, filepath.FromSlash(p)), maxJSON)
+	root, err := os.OpenRoot(c.dir)
 	if err != nil {
 		return err
 	}
-	var top map[string]any
-	d := json.NewDecoder(bytes.NewReader(data))
-	d.UseNumber()
-	if err := d.Decode(&top); err != nil {
-		return fmt.Errorf("%s is not a JSON object: %w", p, err)
+	defer root.Close()
+	top, err := readObject(root, p)
+	if err != nil {
+		return err
 	}
 	keys, listed := c.rules.Keys[p]
 	c.rest[p] = map[string]any{}
@@ -290,10 +607,14 @@ func (c *Config) readJSON(p string) error {
 		switch {
 		case isObj && slices.Contains(keys, k+".*"):
 			for sub, v := range obj {
-				c.addKey(p, v, k, sub)
+				if err := c.addKey(root, p, v, k, sub); err != nil {
+					return err
+				}
 			}
 		case !listed, slices.Contains(keys, k), slices.Contains(keys, k+".*"), slices.Contains(keys, "*"):
-			c.addKey(p, v, k)
+			if err := c.addKey(root, p, v, k); err != nil {
+				return err
+			}
 		default:
 			c.rest[p][k] = v
 		}
@@ -301,16 +622,62 @@ func (c *Config) readJSON(p string) error {
 	return nil
 }
 
-func (c *Config) addKey(p string, v any, keys ...string) {
+func (c *Config) addKey(root *os.Root, p string, v any, keys ...string) error {
 	v, keep := c.strip(v)
 	if !keep {
-		return
+		return nil
 	}
-	data, err := json.Marshal(v)
-	if err != nil { // decoded JSON: can't fail
-		panic(err)
+	data, err := json.Marshal(c.timeless(v))
+	if err != nil {
+		return err
 	}
-	c.items[keyID(p, keys)] = item{path: p, keys: keys, value: v, hash: hash(data)}
+	it := item{path: p, keys: keys, value: v}
+	for _, r := range c.rules.Folders {
+		if r.File != p {
+			continue
+		}
+		for _, f := range named(r, v) {
+			f = held(root, r, path.Join(r.Saved, f))
+			it.files = append(it.files, f)
+			sum := "-"
+			if _, err := root.Lstat(f); err == nil {
+				var exec bool
+				if sum, exec, err = c.sum(f); err != nil {
+					return err
+				}
+				it.exec = it.exec || exec
+			}
+			data = fmt.Appendf(data, "\n%q %s", f, sum)
+		}
+	}
+	it.hash = hash(data)
+	c.items[keyID(p, keys)] = it
+	return nil
+}
+
+// timeless is v without its rules.Times keys. What isn't a time stays:
+// nothing else can hide there.
+func (c *Config) timeless(v any) any {
+	switch v := v.(type) {
+	case []any:
+		out := make([]any, len(v))
+		for i, e := range v {
+			out[i] = c.timeless(e)
+		}
+		return out
+	case map[string]any:
+		out := map[string]any{}
+		for k, e := range v {
+			if s, ok := e.(string); ok && slices.Contains(c.rules.Times, k) {
+				if _, err := time.Parse(time.RFC3339, s); err == nil {
+					continue
+				}
+			}
+			out[k] = c.timeless(e)
+		}
+		return out
+	}
+	return v
 }
 
 func keyID(p string, keys []string) string {
@@ -454,21 +821,37 @@ func (c *Config) text(id string) (string, error) {
 	if !ok {
 		return "", nil
 	}
-	if it.keys != nil {
-		data, err := encode(it.value)
-		return string(data), err
-	}
 	var b strings.Builder
-	err := c.walk(it.path, func(rel string, mode fs.FileMode, data []byte) {
-		if rel != "." {
-			fmt.Fprintf(&b, "── %s", rel)
+	if it.keys == nil {
+		err := c.show(&b, it.path, "")
+		return b.String(), err
+	}
+	data, err := encode(it.value)
+	b.Write(data)
+	for _, f := range it.files {
+		if _, serr := os.Lstat(filepath.Join(c.dir, filepath.FromSlash(f))); err == nil && serr == nil {
+			err = c.show(&b, f, f+"/")
+		}
+	}
+	return b.String(), err
+}
+
+// show writes the files at p to b, each under its name after prefix.
+func (c *Config) show(b *strings.Builder, p, prefix string) error {
+	return c.walk(p, func(rel string, mode fs.FileMode, data []byte) {
+		if rel != "." || prefix != "" {
+			fmt.Fprintf(b, "── %s", prefix+rel)
+			if !mode.IsRegular() {
+				fmt.Fprintf(b, " (a link to %s)\n", data)
+				return
+			}
 			if mode&0o100 != 0 {
 				b.WriteString(" (runs)")
 			}
 			b.WriteString("\n")
 		}
 		if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
-			fmt.Fprintf(&b, "(not text: %d bytes, sha256 %s)\n", len(data), hash(data))
+			fmt.Fprintf(b, "(not text: %d bytes, sha256 %s)\n", len(data), hash(data))
 			return
 		}
 		b.Write(data)
@@ -476,7 +859,6 @@ func (c *Config) text(id string) (string, error) {
 			b.WriteString("\n")
 		}
 	})
-	return b.String(), err
 }
 
 // Hash identifies changes, contents included: saving takes the hash of the
@@ -516,12 +898,21 @@ func Merge(home, saved *Config, ids []string, dir string, rest bool) error {
 			from[id] = home
 		}
 	}
+	var copied []string
+	order := slices.Sorted(slices.Values(ids)) // the picked first: a folder two items name is as listed
 	for _, id := range slices.Sorted(maps.Keys(from)) {
+		if !slices.Contains(ids, id) {
+			order = append(order, id)
+		}
+	}
+	for _, id := range order {
 		c := from[id]
+		if c == nil {
+			continue // removed
+		}
 		it := c.items[id]
 		if it.keys == nil {
-			t := &safefile.TreeCopy{Files: maxFiles, Bytes: maxBytes}
-			if err := t.Copy(c.dir, it.path, dir); err != nil {
+			if err := keep(c.dir, it.path, dir); err != nil {
 				return err
 			}
 			continue
@@ -540,6 +931,19 @@ func Merge(home, saved *Config, ids []string, dir string, rest bool) error {
 			m = sub
 		}
 		m[it.keys[len(it.keys)-1]] = it.value
+		for _, p := range it.files {
+			src := c.dir
+			if _, err := os.Lstat(filepath.Join(src, filepath.FromSlash(p))); err != nil {
+				src = saved.dir // a home's item can name one it only reads
+			}
+			if slices.Contains(copied, p) || inside(p, copied) {
+				continue
+			}
+			copied = append(copied, p)
+			if err := keep(src, p, dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+		}
 	}
 	for p, m := range files {
 		data, err := encode(m)
@@ -557,9 +961,23 @@ func Merge(home, saved *Config, ids []string, dir string, rest bool) error {
 	return nil
 }
 
-// copyRest copies c's files that rules.Paths doesn't list into dir.
-func (c *Config) copyRest(dir string) error {
+// keep copies item p of a config into the one that will replace the saved
+// one: a link the user made there by hand can't come along, and mustn't go
+// unnoticed.
+func keep(src, p, dir string) error {
 	t := &safefile.TreeCopy{Files: maxFiles, Bytes: maxBytes}
+	if err := t.Copy(src, p, dir); err != nil {
+		return err
+	}
+	if len(t.Skipped) > 0 {
+		return fmt.Errorf("%s in the saved config is no file or folder of its own: saving would lose it", strings.Join(t.Skipped, ", "))
+	}
+	return nil
+}
+
+// copyRest copies c's files that rules.Paths doesn't list into dir, but for
+// the folders of rules.Folders, which go with their items.
+func (c *Config) copyRest(dir string) error {
 	return filepath.WalkDir(c.dir, func(f string, d fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) && f == c.dir {
 			return nil
@@ -572,14 +990,15 @@ func (c *Config) copyRest(dir string) error {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		listed := slices.Contains(c.rules.Paths, rel)
+		listed := slices.Contains(c.rules.Paths, rel) ||
+			slices.ContainsFunc(c.rules.Folders, func(r pack.ConfigFolder) bool { return r.Saved == rel })
 		switch {
 		case listed && d.IsDir():
 			return filepath.SkipDir
 		case listed, d.IsDir():
 			return nil
 		}
-		return t.Copy(c.dir, rel, dir)
+		return keep(c.dir, rel, dir)
 	})
 }
 

@@ -28,16 +28,6 @@ allow = ["claude.ai", "api.anthropic.com", "platform.claude.com", "meta:anthropi
 [image]                       # built on the agent base image
 file = "Containerfile.claude"
 
-[[shared]]                    # plugins shared by every worktree
-name = "claude_plugins_cache"
-mount = "/home/appuser/.claude/plugins/cache"
-chown = true
-
-[[shared]]
-name = "claude_plugins_marketplaces"
-mount = "/home/appuser/.claude/plugins/marketplaces"
-chown = true
-
 [[mounts]]                    # copied to ~/.claude/railswitch.md by memory.sh
 source = "CLAUDE.md"
 target = "/opt/railswitch/agent/CLAUDE.md"
@@ -58,7 +48,7 @@ source = "apply-default.sh"
 target = "/usr/local/bin/railswitch-apply-default"
 options = "ro,z"
 
-[[mounts]]                    # run by the entrypoint: links what is read from the saved config (D285)
+[[mounts]]                    # run by the entrypoint: what every worktree has from the saved config (D285, D296)
 source = "link-shared.sh"
 target = "/usr/local/bin/railswitch-link-shared"
 options = "ro,z"
@@ -88,7 +78,16 @@ paths = [
   ".claude/plugins/installed_plugins.json",
   ".claude.json",               # the keys below only: the rest is state, the account included
 ]
-shared = [".claude/skills", ".claude/agents", ".claude/commands"]   # linked to the saved ones by link-shared.sh
+shared = [                    # every home has the saved ones, by link-shared.sh
+  ".claude/skills",
+  ".claude/agents",
+  ".claude/commands",
+  ".claude/plugins/known_marketplaces.json",
+  ".claude/plugins/installed_plugins.json",
+  ".claude/settings.json#enabledPlugins",
+  ".claude/settings.json#extraKnownMarketplaces",
+]
+times = ["lastUpdated", "installedAt"]
 runs = [                      # marked in the list you save from (D286)
   ".claude/settings.json#hooks",
   ".claude/settings.json#statusLine",
@@ -140,6 +139,22 @@ own = [                       # what the entrypoint writes there at every start
   "prStatusFooterEnabled",
   "showNotificationPreviews",
 ]
+
+[[config.folders]]            # an installed plugin's files (D296)
+file = ".claude/plugins/installed_plugins.json"
+key = "installPath"
+under = ".claude/plugins/cache"
+saved = ".claude/plugins/.cache"
+state = [".in_use", ".orphaned_at", ".railswitch-saved"]   # link-shared.sh passes over them too
+was = "claude_plugins_cache"
+
+[[config.folders]]            # a marketplace's catalog: Claude Code needs no more of it to run its plugins
+file = ".claude/plugins/known_marketplaces.json"
+key = "installLocation"
+under = ".claude/plugins/marketplaces"
+saved = ".claude/plugins/.marketplaces"
+only = ".claude-plugin"
+was = "claude_plugins_marketplaces"
 
 [env]
 DISABLE_AUTOUPDATER = "1"

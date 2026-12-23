@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -50,5 +51,42 @@ func TestTreeCopy(t *testing.T) {
 	few := &TreeCopy{Files: 2, Bytes: 1 << 20}
 	if err := few.Copy(src, ".claude", t.TempDir()); !errors.Is(err, ErrRefused) {
 		t.Errorf("file limit: %v", err)
+	}
+}
+
+// A symlink comes along when it leads to something copied with it, and
+// nowhere else, whatever other links it goes through.
+func TestTreeCopyLinks(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	for _, p := range []string{"it/bin/tool.js", "it/docs/A.md", "other/x"} {
+		if err := errors.Join(os.MkdirAll(filepath.Join(src, filepath.Dir(p)), 0o755), os.WriteFile(filepath.Join(src, p), []byte(p), 0o644)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	links := map[string]string{ // to its target; "" after: not copied
+		"it/bin/tool": "tool.js", "it/d": "docs", "it/two": "bin/tool", "it/up": "docs/../bin/tool.js",
+		"it/out": "../other/x", "it/abs": src + "/it/docs/A.md", "it/gone": "nothing", "it/loop": "loop",
+		"it/viaout": "out", "it/etc": "../../../../../../../../etc/passwd", "it/docs/self": "../../it/docs/A.md",
+	}
+	for p, to := range links {
+		if err := os.Symlink(to, filepath.Join(src, p)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := &TreeCopy{Files: 100, Bytes: 1 << 20}
+	if err := errors.Join(c.Copy(src, "other", dst), c.Copy(src, "it", dst)); err != nil {
+		t.Fatal(err)
+	}
+	for p, to := range links {
+		want := to
+		if !slices.Contains([]string{"it/bin/tool", "it/d", "it/two", "it/up"}, p) {
+			want = ""
+		}
+		if got, _ := os.Readlink(filepath.Join(dst, p)); got != want {
+			t.Errorf("%s -> %q, want %q", p, got, want)
+		}
+		if skipped := slices.Contains(c.Skipped, p); skipped != (want == "") {
+			t.Errorf("%s: skipped %t", p, skipped)
+		}
 	}
 }

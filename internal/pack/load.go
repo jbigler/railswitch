@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -960,8 +961,18 @@ func (l *loader) checkAgent(dir string, a *Agent) bool {
 			l.add(file, "config.paths[%d]: %q is listed twice", i, p)
 		}
 	}
+	for i, c := range a.Config.Folders {
+		if !slices.Contains(a.Config.Paths, c.File) || !strings.HasSuffix(c.File, ".json") || c.Key == "" {
+			l.add(file, "config.folders[%d]: file must be a .json file of config.paths, and key a key in it", i)
+		}
+		for _, p := range append([]string{c.Under, c.Saved, cmp.Or(c.Only, "none")}, c.State...) {
+			if !configPathRe.MatchString(p) || !fs.ValidPath(p) {
+				l.add(file, "config.folders[%d]: %q must be a path inside the home", i, p)
+			}
+		}
+	}
 	for i, p := range a.Config.Shared {
-		if !slices.Contains(a.Config.Paths, p) {
+		if p, _, _ := strings.Cut(p, "#"); !slices.Contains(a.Config.Paths, p) {
 			l.add(file, "config.shared[%d]: %q is not one of config.paths", i, p)
 		}
 	}

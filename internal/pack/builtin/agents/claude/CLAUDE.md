@@ -24,6 +24,10 @@ are read-only. To change one, put a copy in its place first:
 Only this worktree uses your copy, until the human saves it for the others.
 A new one you make there is this worktree's too.
 
+Plugins are shared the same way. `claude plugin marketplace update
+<marketplace>`, then `claude plugin update <plugin>@<marketplace>`, updates
+one for this worktree; run the first before you install another plugin too.
+
 # Browser (chrome-devtools MCP)
 
 When the project has a browser, its Chromium is controllable through the

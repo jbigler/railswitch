@@ -2,12 +2,11 @@
 
 Status: built, on the command line: listing the unsaved changes and saving
 only those you pick (D286, D292), one config for all projects or a
-project's own (D284, D293), and skills, subagents and commands read from
-the saved config (D285, D295). Not built yet: the same for plugins (D291;
-they are still in the project's shared volumes), and the dashboard's list. Building
-them makes the code match this page, then removes this line and the last
-section. Until then the dashboard saves every change, for its project only,
-and D135 describes how a worktree takes a config.
+project's own (D284, D293), and skills, subagents, commands and plugins read
+from the saved config (D285, D295, D296). Not built yet: the dashboard's
+list. Building it makes the code match this page, then removes this line and
+the last section. Until then the dashboard saves every change, for its
+project only, and D135 describes how a worktree takes a config.
 
 The **worktree agent config** is your saved setup for the agents in your
 worktrees: skills, plugins, instructions, theme and settings. You set one
@@ -82,7 +81,8 @@ an older version saves.
 | **After you save** | In every worktree, when its agent's container next starts | In new worktrees; in others when you apply it |
 
 Saving is enough to share a new skill or plugin, and a plugin that is on
-in the saved config is on in every worktree. For the second column, apply
+in the saved config is on in every worktree, unless you turned it off there.
+For the second column, apply
 the config to **This worktree** or **Every worktree**, as today.
 
 A running agent keeps the version it started with, whole, until its
@@ -112,15 +112,28 @@ railswitch turns Claude Code's own updates off. Update one in a worktree
 update <plugin>`), then save. Installing a new one there starts with the
 same marketplace update.
 
+A plugin's files are part of it: the list shows them, so a changed script
+shows even when the version is the same. When it was installed or updated
+isn't a change.
+
 ## Plugins you already have
 
-Today plugins sit in two volumes that every worktree's agent can write
-to: an agent can change the code another worktree's agent runs. Agents
-keep using those volumes until the project uses a config saved the new
-way, so an update of railswitch breaks nothing. Until then the Agent card
-says the plugins are shared and writable, with a link to save. After it,
-no agent mounts the volumes, and a plugin installed in a worktree goes to
-that worktree's home.
+Before D296 plugins sat in two volumes that every worktree's agent could
+write to: an agent could change the code another worktree's agent ran. Once
+you accept the package's update, no agent mounts them. The next `up` copies
+what the worktree's agent uses out of them into its home, so nothing has to
+be installed again.
+
+A config you saved before has the plugins' names, not their files. `up`
+doesn't add them from the volumes, since any agent could have changed them
+there: the list shows them as changed, with their files, and you save them
+once. A new worktree of the project gets its own copies until then; another
+project has to install them, as before. Once they are saved, every worktree
+reads the saved ones and its copies go.
+
+The volumes stay until you remove them: `railswitch gc --volumes` offers
+them once no worktree of the project needs anything from them, and
+`railswitch project rm --purge` removes them with the rest.
 
 ## Where it lives
 
@@ -140,16 +153,19 @@ key, and only the keys that are config: nearly all of a real `.claude.json`
 is state (counters, caches, the account, the machine's ID). What the
 package's entrypoint writes there itself is never listed or saved. The package says which of them are read
 from there (`[config] shared`); its entrypoint puts them in place at each
-start. For `claude@1` (D291):
+start. For `claude@1` (D291, D296):
 
 | In `~/.claude` | What the entrypoint puts there |
 |---|---|
 | `skills/<name>`, `agents/<file>`, `commands/<file>` | A link to the saved one, unless the worktree has its own |
 | `plugins/cache/<marketplace>/<plugin>/<version>` | The same |
-| `plugins/marketplaces/<marketplace>/.claude-plugin/` | A copy: the marketplace's catalog only, unless the worktree updated that marketplace |
+| `plugins/marketplaces/<marketplace>/` | A copy of the marketplace's catalog, with the files of the installed plugins that it names by a path, unless the worktree updated that marketplace |
 | `plugins/known_marketplaces.json`, `plugins/installed_plugins.json` | The saved records, with the worktree's own added, before Claude Code starts |
+| `settings.json`: `enabledPlugins`, `extraKnownMarketplaces` | The saved ones, except what the worktree changed |
 
-A link whose saved item is gone is removed. Two folders Claude Code has for
+A link whose saved item is gone is removed, with its record. In the saved
+config the plugins' files are in `.claude/plugins/.cache` and
+`.claude/plugins/.marketplaces`. Two folders Claude Code has for
 this won't do. Skills in an administrator's (`/etc/claude-code`) win over
 the worktree's own. Plugins in a seed (`CLAUDE_CODE_PLUGIN_SEED_DIR`) can't
 be updated or added to from a worktree, and a new home's first session
@@ -182,17 +198,10 @@ The commands keep their names:
 
 ## To check while building
 
-- Copying the plugins out of the old volumes at the first save: the files
-  aren't in the agent's home on the host. The host can read them where
-  `podman volume inspect` says the volume is, private ones too: checked.
-- That a first session with network, and one with plugins, leaves no
-  unsaved change. Without either it doesn't, and a new worktree whose
-  config came from `promote` starts at the prompt, with no question. The
-  records of plugins and marketplaces hold dates and paths, which are no
-  change of yours.
+- That a first session with network leaves no unsaved change. Without it, it
+  doesn't, with plugins too, and after a marketplace update.
 - Two projects with a `local:` agent package of the same name for different
   agents: the config for all projects goes by package name, so they would
   share one. (Versions of one package may: D293.)
-- `docs/packs.md` (`[config] shared`), `docs/json.md`, `docs/dashboard.md`,
-  the contract files, and the guide's "Your config for every worktree's
-  agent": until then a plugin must be installed once in each project.
+- `docs/dashboard.md`, the contract files, and the guide's "Your config for
+  every worktree's agent".

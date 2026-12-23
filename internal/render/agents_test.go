@@ -57,7 +57,6 @@ func TestAgentServices(t *testing.T) {
 		filepath.Join(ws, ".railswitch", "agent-home", "master", "claude") + ":/home/appuser:z",
 		"filial-master-node-modules:/app/node_modules:U",
 		"filial_gems_ruby3.3.6:/usr/local/bundle",
-		"filial_claude_plugins_cache:/home/appuser/.claude/plugins/cache:U",
 	} {
 		if !slices.Contains(vols, want) {
 			t.Errorf("agent-claude volumes lack %q:\n%s", want, strings.Join(vols, "\n"))
@@ -193,8 +192,6 @@ func TestPlanAgentHomes(t *testing.T) {
 func TestPlanHomeSubdirs(t *testing.T) {
 	p, _, _ := filialPlan(t)
 	for _, want := range []string{
-		".railswitch/agent-home/feat/claude/.claude/plugins/cache",
-		".railswitch/agent-home/feat/claude/.claude/plugins/marketplaces",
 		".railswitch/agent-home/feat/claude/.npm",
 		".railswitch/home/feat/.config/nvim",
 		".railswitch/home/feat/.local/share/nvim",
@@ -220,7 +217,7 @@ func TestApplyCreatesHomeSubdirs(t *testing.T) {
 			t.Errorf("%s: %v %v; want a 0700 dir", rel, fi, err)
 		}
 	}
-	for _, rel := range []string{".railswitch/agent-home/feat/claude/.claude/plugins/cache", ".railswitch/home/feat/.local/share/nvim"} {
+	for _, rel := range []string{".railswitch/agent-home/feat/claude/.npm", ".railswitch/home/feat/.local/share/nvim"} {
 		if fi, err := os.Stat(filepath.Join(ws, filepath.FromSlash(rel))); err != nil || !fi.IsDir() {
 			t.Errorf("%s: %v %v; want a dir", rel, fi, err)
 		}

@@ -6,8 +6,7 @@ set -eu
 # NET_ADMIN to change it.
 
 # The home directory is per-worktree, so ~/.claude is already isolated:
-# credentials, sessions and plugin records never cross worktrees. The plugin
-# cache and marketplaces are shared volumes mounted inside ~/.claude/plugins.
+# credentials, sessions and plugins never cross worktrees.
 CONFIG_DIR="$HOME/.claude"
 mkdir -p "$CONFIG_DIR"
 
@@ -26,10 +25,12 @@ if [ -f "$REQUEST" ]; then
   rm -f "$REQUEST"
 fi
 
-# Skills, subagents and commands are read from the saved config, read-only,
-# unless this worktree has its own (D285). The orchestrator has copies.
+# Skills, subagents, commands and plugins are read from the saved config,
+# read-only, unless this worktree has its own (D285, D296). The orchestrator
+# has copies.
 if [ -z "${RAILSWITCH_ORCHESTRATOR:-}" ]; then
-  /usr/local/bin/railswitch-link-shared /opt/railswitch/agent-default "$HOME"
+  /usr/local/bin/railswitch-link-shared /opt/railswitch/agent-default "$HOME" ||
+    echo "railswitch: this worktree may lack some of what is saved for every worktree" >&2
 fi
 
 # Claude reads MCP servers and project trust from ~/.claude.json.

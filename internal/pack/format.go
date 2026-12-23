@@ -420,14 +420,42 @@ type AgentConfig struct {
 	// path: "<key>", "<key>.*" for each key inside it apart, "*" for every
 	// other one. A file not listed counts whole, key by key.
 	Keys map[string][]string `toml:"keys"`
-	// Shared are the directories of Paths whose entries the entrypoint puts
-	// in the home as links to the saved ones at AgentDefaultMount (D285).
+	// Shared are what every home gets from the saved config at each start,
+	// unless it has its own (D285): a directory of Paths, whose entries the
+	// entrypoint links to the saved ones at AgentDefaultMount, or the keys
+	// of a JSON file ("<path>" or "<path>#<key>"), which it adds.
 	Shared []string `toml:"shared"`
+	// Folders are what goes with an item of a JSON file that names it.
+	Folders []ConfigFolder `toml:"folders"`
+	// Times are keys of JSON items that hold a time: when it was written is
+	// no change.
+	Times []string `toml:"times"`
 	// Runs are what runs commands: paths, or "<path>#<key>[/<key>]".
 	Runs []string `toml:"runs"`
 	// Own is what the package's entrypoint writes there itself, never the
 	// user's change: a line, a string in a JSON file, or an item's ID.
 	Own []string `toml:"own"`
+}
+
+// ConfigFolder: the items of the JSON file File name folders of the home by
+// path, in Key, which belong to the item (D296).
+type ConfigFolder struct {
+	File  string `toml:"file"`
+	Key   string `toml:"key"`
+	Under string `toml:"under"` // where they are, relative to the home; a path elsewhere is only text
+	// Saved is where the saved config has them. Not at Under: a version of
+	// the package that knows no folders would put them in a home.
+	Saved string `toml:"saved"`
+	// Only is the one entry of such a folder that is saved. A home has the
+	// folder from the saved config when it holds a file AgentFolderSaved;
+	// without Only it is a link then.
+	Only string `toml:"only"`
+	// State are the names in such a folder that the agent keeps for itself:
+	// no part of the item.
+	State []string `toml:"state"`
+	// Was is the project's volume, <prefix>_<Was>, that was mounted at Under
+	// before D296: what a home lacks is copied from it.
+	Was string `toml:"was"`
 }
 
 // AgentOrchestrator is what an agent package needs as the orchestrator: the
@@ -446,6 +474,13 @@ type AgentMemory struct {
 }
 
 const (
+	// AgentFolderSaved marks a folder that the package's entrypoint put in
+	// a home from the saved config (ConfigFolder.Only).
+	AgentFolderSaved = ".railswitch-saved"
+
+	// AgentHome is an agent's home in its container.
+	AgentHome = "/home/appuser"
+
 	// AgentDefaultMount is where an agent with [config] paths finds the
 	// project's default for it, read-only.
 	AgentDefaultMount = "/opt/railswitch/agent-default"

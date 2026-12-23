@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 	"syscall"
@@ -23,14 +24,23 @@ var ErrRefused = errors.New("refused")
 // of at most limit bytes. Otherwise it returns an error wrapping ErrRefused.
 // A missing file gives an error satisfying errors.Is(err, fs.ErrNotExist).
 func Read(path string, limit int64) ([]byte, error) {
-	fi, err := os.Lstat(path)
+	return read(path, limit, os.Lstat, os.OpenFile)
+}
+
+// ReadIn is Read of path in root, which no link leads out of.
+func ReadIn(root *os.Root, path string, limit int64) ([]byte, error) {
+	return read(path, limit, root.Lstat, root.OpenFile)
+}
+
+func read(path string, limit int64, lstat func(string) (fs.FileInfo, error), open func(string, int, fs.FileMode) (*os.File, error)) ([]byte, error) {
+	fi, err := lstat(path)
 	if err != nil {
 		return nil, err
 	}
 	if !fi.Mode().IsRegular() {
 		return nil, fmt.Errorf("%s: not a regular file: %w", path, ErrRefused)
 	}
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
+	f, err := open(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
 	if err != nil {
 		if errors.Is(err, syscall.ELOOP) {
 			return nil, fmt.Errorf("%s: symlink: %w", path, ErrRefused)

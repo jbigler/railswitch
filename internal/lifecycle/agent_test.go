@@ -441,16 +441,16 @@ func TestAgentDefault(t *testing.T) {
 	if _, _, err := e.l.ApplyAgentDefault(ctx, "feat", "claude", false); err == nil {
 		t.Error("apply without a default")
 	}
-	if _, err := e.l.PromoteAgentDefault(ctx, "feat", "probe", false); err == nil {
+	if _, err := e.l.PromoteAgentDefault(ctx, "feat", "probe", PromoteOptions{}); err == nil {
 		t.Error("promote of an agent without [config]")
 	}
 	// No name: the default agent, claude (D140).
-	r, err := e.l.PromoteAgentDefault(ctx, "feat", "", true)
+	r, err := e.l.PromoteAgentDefault(ctx, "feat", "", PromoteOptions{All: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	def := filepath.Join(e.ws, ".railswitch", "agent-default", "claude")
-	if data, err := os.ReadFile(filepath.Join(def, ".claude", "settings.json")); err != nil || string(data) != `{"theme":"dark"}` {
+	if data, err := os.ReadFile(filepath.Join(def, ".claude", "settings.json")); err != nil || string(data) != "{\n  \"theme\": \"dark\"\n}\n" {
 		t.Errorf("settings.json: %q %v", data, err)
 	}
 	for _, p := range []string{".claude/history.jsonl", ".claude/skills/s/leak"} {
@@ -963,5 +963,107 @@ func TestAgentSessionNeedsServer(t *testing.T) {
 	e.f.On([]string{"podman", "exec", "filial-feat-agent-probe", "tmux", "-L", "agent", "has-session"}, sys.Result{ExitCode: 1}, fmt.Errorf("podman: %w (exit 1)", sys.ErrExit))
 	if live, err := e.l.agentSession(ctx, "filial-feat-agent-probe"); err == nil {
 		t.Fatalf("live %v, no error; want the server's silence reported", live)
+	}
+}
+
+// D286: saving from one worktree keeps what another saved since this one
+// started, takes the hash of the list the user saw, and saves only what
+// was picked.
+func TestAgentConfigChanges(t *testing.T) {
+	e := setup(t)
+	e.render(t)
+	homes := filepath.Join(e.ws, ".railswitch", "agent-home")
+	home := func(slug string) string { return filepath.Join(homes, slug, "claude") }
+	skill := func(slug, name, text string) {
+		t.Helper()
+		p := filepath.Join(home(slug), ".claude", "skills", name, "SKILL.md")
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// started is what the entrypoint does: it takes the request.
+	started := func(slug string) {
+		t.Helper()
+		if err := os.Remove(filepath.Join(home(slug), pack.AgentDefaultRequest)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := func(slug string) *ConfigChanges {
+		t.Helper()
+		c, err := e.l.AgentConfigChanges(ctx, slug, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	ids := func(c *ConfigChanges) (out []string) {
+		for _, ch := range c.Changes {
+			out = append(out, ch.ID)
+		}
+		return out
+	}
+	if c := list("feat"); !c.Pending || len(c.Changes) != 0 {
+		t.Errorf("a home that hasn't started: %+v", c)
+	}
+	if _, err := e.l.PromoteAgentDefault(ctx, "feat", "", PromoteOptions{}); err == nil {
+		t.Error("saved from a home that takes the saved config next")
+	}
+	m, _, err := e.l.load(ctx, "feat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.l.recordNewHomes(m); err != nil {
+		t.Fatal(err)
+	}
+	started("feat")
+	started("master")
+
+	skill("feat", "x", "x")
+	if _, err := e.l.PromoteAgentDefault(ctx, "feat", "", PromoteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	// master started before x was saved: x isn't something it removed.
+	skill("master", "y", "y")
+	skill("master", "z", "z")
+	c := list("master")
+	if want := []string{".claude/skills/y", ".claude/skills/z"}; !c.Recorded || !slices.Equal(ids(c), want) {
+		t.Fatalf("master: %q recorded %v, want %q", ids(c), c.Recorded, want)
+	}
+	skill("master", "y", "y changed after the list was read")
+	if _, err := e.l.PromoteAgentDefault(ctx, "master", "", PromoteOptions{Hash: c.Hash}); err == nil {
+		t.Error("saved what the user didn't see")
+	}
+	if _, err := e.l.PromoteAgentDefault(ctx, "master", "", PromoteOptions{Items: []string{".claude/skills/x"}}); err == nil {
+		t.Error("saved an item that isn't a change")
+	}
+	if _, err := e.l.PromoteAgentDefault(ctx, "master", "", PromoteOptions{Items: []string{".claude/skills/y"}, Hash: list("master").Hash}); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{"x": true, "y": true, "z": false} {
+		_, err := os.Stat(filepath.Join(e.ws, ".railswitch", "agent-default", "claude", ".claude", "skills", name))
+		if (err == nil) != want {
+			t.Errorf("skill %s saved: %v, want %v", name, err == nil, want)
+		}
+	}
+	if got := ids(list("master")); !slices.Equal(got, []string{".claude/skills/z"}) {
+		t.Errorf("master after saving y: %q", got)
+	}
+	if got := ids(list("feat")); len(got) != 0 {
+		t.Errorf("feat changed nothing since: %q", got)
+	}
+	// Both changed y: saving feat's would replace a newer one.
+	skill("feat", "y", "feat's own")
+	if c := list("feat"); len(c.Changes) != 1 || !c.Changes[0].Newer {
+		t.Errorf("a clash: %+v", c.Changes)
+	}
+	// Nothing recorded (an agent from before this): every difference.
+	if err := os.RemoveAll(filepath.Join(e.ws, ".railswitch", "agent-base")); err != nil {
+		t.Fatal(err)
+	}
+	if c := list("master"); c.Recorded || !slices.Equal(ids(c), []string{".claude/skills/x", ".claude/skills/z"}) {
+		t.Errorf("unrecorded: %q", ids(c))
 	}
 }

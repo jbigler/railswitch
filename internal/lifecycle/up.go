@@ -167,6 +167,9 @@ func (l *L) up(ctx context.Context, slug string, route, agent bool) error {
 	if err != nil {
 		return err
 	}
+	if err := l.recordNewHomes(m); err != nil {
+		fmt.Fprintf(l.Err, "warning: what the agents start from isn't recorded, so their unsaved changes list too much: %v\n", err)
+	}
 	if err := l.Preflight(ctx, m, slug); err != nil {
 		return err
 	}

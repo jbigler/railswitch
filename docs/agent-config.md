@@ -1,9 +1,11 @@
 # The worktree agent config
 
-Status: designed, not built yet (D284–D286, D291). This page describes the
-feature as it will work; building it makes the code match it, then
-removes this line and the last section. Until then the dashboard and the
-guide say "default config", and D135 describes what it does.
+Status: the first part is built: listing the unsaved changes and saving
+only those you pick, for one project, from the command line (`agent default
+changes` and `promote`, D286). The rest is designed, not built yet (D284,
+D285, D291). Building it makes the code match this page, then removes this
+line and the last section. Until then the dashboard and the guide say
+"default config", and D135 describes how a worktree takes one.
 
 The **worktree agent config** is your saved setup for the agents in your
 worktrees: skills, plugins, instructions, theme and settings. You set one
@@ -106,9 +108,17 @@ that worktree's home.
 - For one project: `<workspace>/.railswitch/agent-default/<agent>/`, where
   it is today.
 
+What each worktree's agent started from is recorded on the host, in
+`<workspace>/.railswitch/agent-base/<worktree>/<agent>.json`, since the
+agent can write its own home. An agent from before this has no record:
+every difference is listed then.
+
 Both hold the files the package's `[config] paths` lists, laid out as in
 the agent's home, and are mounted read-only at
-`/opt/railswitch/agent-default`. The package says which of them are read
+`/opt/railswitch/agent-default`. JSON files are compared and saved key by
+key, and only the keys that are config: nearly all of a real `.claude.json`
+is state (counters, caches, the account, the machine's ID). What the
+package's entrypoint writes there itself is never listed or saved. The package says which of them are read
 from there (`[config] shared`); its entrypoint puts them in place at each
 start. For `claude@1` (D291):
 
@@ -146,26 +156,18 @@ The commands keep their names:
 - That list is the check. An agent can edit its own setup, so read the
   marked items before you save for all projects: they run in each one.
 - What is read from an agent's home is hostile: regular files only, no
-  symlinks followed, sizes and counts capped, as D135 has it.
+  symlinks followed, sizes and counts capped, as D135 has it. The list
+  spells out characters you wouldn't see (`<U+E0072>`).
 
 ## To check while building
 
 - Copying the plugins out of the old volumes at the first save: the files
   aren't in the agent's home on the host.
-- Which keys of `.claude.json` count as config: the package lists them, and
-  no other is compared or saved. Nearly all of a real one is state
-  (counters, caches, the account, the machine's ID), which `promote` copies
-  whole today. JSON files are compared and saved key by key.
-- Knowing what the agent started from, which "only what you changed"
-  needs. Record it on the host, not in the home the agent can write.
-  Agents started before the update have no record: show every difference.
 - Keeping an old version while a container mounts it. Today's save deletes
   the folder it replaces, which would empty the mount under a running
   agent.
 - That a linked skill finds its own files when the agent runs it. That it
   loads is checked, as are linked subagents and commands.
-- What railswitch's entrypoint itself writes into the home (its status
-  hooks, the browser's MCP server) must never show as an unsaved change.
 - Two projects with a `local:` agent package of the same name and
   different content: the config for all projects goes by package name.
 - `docs/packs.md` (`[config] shared`), `docs/json.md`, `docs/dashboard.md`,

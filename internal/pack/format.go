@@ -416,6 +416,15 @@ type Agent struct {
 // AgentDefaultRequest.
 type AgentConfig struct {
 	Paths []string `toml:"paths"`
+	// Keys are the keys of a JSON file of Paths that count as config, by
+	// path: "<key>", "<key>.*" for each key inside it apart, "*" for every
+	// other one. A file not listed counts whole, key by key.
+	Keys map[string][]string `toml:"keys"`
+	// Runs are what runs commands: paths, or "<path>#<key>[/<key>]".
+	Runs []string `toml:"runs"`
+	// Own is what the package's entrypoint writes there itself, never the
+	// user's change: a line, a string in a JSON file, or an item's ID.
+	Own []string `toml:"own"`
 }
 
 // AgentOrchestrator is what an agent package needs as the orchestrator: the

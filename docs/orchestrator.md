@@ -80,10 +80,20 @@ or the agent has moved on from the question being answered, the card
 stays, with the reason. Proposals never expire: they wait until you
 approve or cancel them or the orchestrator replaces them.
 
-**Approve several at once** and they run one after another, in the order
-you clicked: adding a worktree is a job for the whole project. A card you
-approved shows "starting next" until its turn. A proposal that fails
-keeps its card, with the reason and **Try again**.
+**Approve several at once** and they start side by side. A new worktree
+takes two steps:
+
+1. **Add it:** the branch, the checkout, its place in the project. One at
+   a time, in the order you clicked, as a job for the whole project; it
+   is short, and the card shows "waiting its turn" until then.
+2. **Start it:** its containers, its agent, the prompt. This can take
+   minutes, and is a job of the new worktree alone, so it holds up
+   neither the next card nor any other worktree.
+
+Several apps starting together use the memory and CPU of that many
+starts, as when you start them yourself. A proposal that fails keeps its
+card, with the reason and **Try again**, which goes on from the step that
+failed.
 
 Two warnings can show on a card. Neither needs another click:
 
@@ -275,9 +285,11 @@ which requests replace the queue, which follows this one.
 - `railswitch proposal ls` and `proposal show <id>`: the proposals, and
   one in full with its hash.
 - `railswitch proposal approve <id> --hash <hash>`: approves it; with
-  `--edit`, as edited, on stdin. The dashboard then runs `proposal run
-  <id>` as a job once the project is free. `proposal cancel <id>` drops
-  it.
+  `--edit`, as edited, on stdin. `proposal cancel <id>` drops it.
+- `railswitch proposal run <id>`: does an approved proposal's next step.
+  The dashboard runs it: for a new worktree, once as a job of the project
+  to add it, then as a job of the new worktree to start it. A dashboard
+  that restarts in between goes on from there.
 
 Every read takes `--json`. Proposals are kept in
 `<workspace>/.railswitch/proposals/` (0700, files 0600, `schema = 1`), which
@@ -334,8 +346,13 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
   then Enter) runs as a command.
 - `background_tasks` in the Stop hook's input in the Claude Code version
   the image has, and which of its types count as work.
-- How long adding a worktree and starting its agent holds the project's
-  job lock; if minutes, split it so that only `wt add` holds it.
+- Adding a worktree while others start: each start renders the project
+  too. Renders take turns on the registry's lock, which each holds from
+  reading the worktrees to writing the units, so none should remove a
+  unit it doesn't know. Check it with three cards approved at once, and
+  how long the adding step takes on a large repo.
+- Several worktrees that start together and need the same new image: each
+  may build it.
 - A worktree already named `orchestrator`, which becomes a reserved name.
 - The container's name in `panic`, `project rm` and `gc`, which find
   containers by worktree.

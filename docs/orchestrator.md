@@ -1,9 +1,9 @@
 # The orchestrator
 
 Status: designed, mostly not built yet (D272–D283). Built: part 1 under
-[Building it](#building-it). This page describes the feature as it will work;
-building it makes the code match it, then removes this line and the last
-section.
+[Building it](#building-it), and from part 2 `issue show` and `issue
+create`. This page describes the feature as it will work; building it makes
+the code match it, then removes this line and the last section.
 
 The **orchestrator** is an agent you type to on a project's page to hand
 out work: "the footer's broken on mobile, fix it in its own worktree",

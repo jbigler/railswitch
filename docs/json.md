@@ -756,7 +756,7 @@ the project uses: its own, or else the one for all projects (D284), which
 | `changes[].pick` | boolean | `promote` without `--item` saves it. `false` for a `removed` item the worktree may never have had, and for one every worktree reads from the saved config (D295). |
 | `changes[].diff` | string | A unified diff from the saved one, up to 64 KiB. The agent wrote it: hostile. Characters nobody would see are spelled out, as `<U+E0072>`. |
 | `hash` | string | What `promote --hash` takes: it covers the contents of every change. |
-| `skipped` | array | Paths left out: symlinks and special files. |
+| `skipped` | array | Paths left out: special files, and symlinks that lead out of their item. |
 
 ## `agent usage [--days N] [--all]`
 

@@ -7,12 +7,12 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
+	"strings"
 	"syscall"
 )
 
 // TreeCopy copies paths out of an untrusted directory (an agent's home)
-// into a trusted one, within limits shared by every Copy.
+// into another, within limits shared by every Copy.
 type TreeCopy struct {
 	Files   int   // most files and directories in all
 	Bytes   int64 // most bytes in all
@@ -20,24 +20,75 @@ type TreeCopy struct {
 
 	files int
 	bytes int64
+	links map[string]string // of the running Copy: path to target
 }
 
-// Copy copies rel (a slash path) under src to the same path under dst,
-// reading src through an os.Root so nothing outside it is reached:
-// directories and regular files only; a symlink, device, socket or FIFO is
-// skipped and listed in Skipped. Files are written 0644, or 0755 when their
-// owner may execute them, directories 0755 (dst is the caller's to keep
-// private). A missing rel copies nothing.
+// Copy copies rel (a slash path) under src to the same path under dst:
+// CopyIn with both named by path.
 func (c *TreeCopy) Copy(src, rel, dst string) error {
-	root, err := os.OpenRoot(src)
+	from, err := os.OpenRoot(src)
 	if err != nil {
 		return err
 	}
-	defer root.Close()
-	return c.copy(root, rel, dst)
+	defer from.Close()
+	to, err := os.OpenRoot(dst)
+	if err != nil {
+		return err
+	}
+	defer to.Close()
+	return c.CopyIn(from, rel, to)
 }
 
-func (c *TreeCopy) copy(root *os.Root, rel, dst string) error {
+// CopyIn copies rel (a slash path) under src to the same path under dst.
+// Neither root is left, whatever links are in them. Directories and regular
+// files are copied, and a symlink below rel that leads to one of the files
+// copied with it; any other symlink, a device, socket or FIFO is skipped
+// and listed in Skipped. Files are written 0644, or 0755 when their owner
+// may execute them, directories 0755 (dst is the caller's to keep private).
+// A missing rel copies nothing.
+func (c *TreeCopy) CopyIn(src *os.Root, rel string, dst *os.Root) error {
+	c.links = map[string]string{}
+	if err := c.copy(src, rel, dst, true); err != nil {
+		return err
+	}
+	return c.link(rel, dst)
+}
+
+// link makes the symlinks found below rel, then takes back each that leads
+// nowhere inside rel, until all that are left do.
+func (c *TreeCopy) link(rel string, dst *os.Root) error {
+	if len(c.links) == 0 {
+		return nil
+	}
+	tree, err := dst.OpenRoot(rel)
+	if err != nil {
+		return err
+	}
+	defer tree.Close()
+	in := func(p string) string { return strings.TrimPrefix(p, rel+"/") }
+	for p, to := range c.links {
+		if err := tree.Symlink(to, in(p)); err != nil {
+			return err
+		}
+	}
+	for again := true; again; {
+		again = false
+		for p := range c.links {
+			if _, err := tree.Stat(in(p)); err == nil {
+				continue
+			}
+			if err := tree.Remove(in(p)); err != nil {
+				return err
+			}
+			delete(c.links, p)
+			c.Skipped = append(c.Skipped, p)
+			again = true
+		}
+	}
+	return nil
+}
+
+func (c *TreeCopy) copy(root *os.Root, rel string, dst *os.Root, top bool) error {
 	fi, err := root.Lstat(rel)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -48,10 +99,9 @@ func (c *TreeCopy) copy(root *os.Root, rel, dst string) error {
 	if c.files++; c.files > c.Files {
 		return fmt.Errorf("more than %d files: %w", c.Files, ErrRefused)
 	}
-	out := filepath.Join(dst, filepath.FromSlash(rel))
 	switch {
 	case fi.IsDir():
-		if err := os.MkdirAll(out, 0o755); err != nil {
+		if err := dst.MkdirAll(rel, 0o755); err != nil {
 			return err
 		}
 		f, err := root.Open(rel)
@@ -64,10 +114,17 @@ func (c *TreeCopy) copy(root *os.Root, rel, dst string) error {
 			return err
 		}
 		for _, e := range ents {
-			if err := c.copy(root, path.Join(rel, e.Name()), dst); err != nil {
+			if err := c.copy(root, path.Join(rel, e.Name()), dst, false); err != nil {
 				return err
 			}
 		}
+		return nil
+	case fi.Mode()&fs.ModeSymlink != 0 && !top:
+		if to, err := root.Readlink(rel); err == nil && !path.IsAbs(to) {
+			c.links[rel] = to
+			return nil
+		}
+		c.Skipped = append(c.Skipped, rel)
 		return nil
 	case !fi.Mode().IsRegular():
 		c.Skipped = append(c.Skipped, rel)
@@ -85,14 +142,14 @@ func (c *TreeCopy) copy(root *os.Root, rel, dst string) error {
 		c.Skipped = append(c.Skipped, rel)
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+	if err := dst.MkdirAll(path.Dir(rel), 0o755); err != nil {
 		return err
 	}
 	mode := os.FileMode(0o644)
 	if fi.Mode()&0o100 != 0 {
 		mode = 0o755
 	}
-	w, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, mode)
+	w, err := dst.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, mode)
 	if err != nil {
 		return err
 	}

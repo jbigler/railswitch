@@ -1356,3 +1356,51 @@ func TestUpRecordsShared(t *testing.T) {
 		t.Errorf("taking it out by name: %+v %v", r, err)
 	}
 }
+
+// D296: up copies the plugins that a home names, and that only the
+// project's volume of before holds; for a home yet to start, those of the
+// saved records.
+func TestUpAdoptsPlugins(t *testing.T) {
+	e := setup(t)
+	e.render(t)
+	vol, home := t.TempDir(), filepath.Join(e.ws, ".railswitch", "agent-home", "feat", "claude")
+	write := func(f, text string) {
+		t.Helper()
+		if err := errors.Join(os.MkdirAll(filepath.Dir(f), 0o755), os.WriteFile(f, []byte(text), 0o644)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const at = ".claude/plugins/cache/mk/pp/1.0.0"
+	write(filepath.Join(vol, "mk/pp/1.0.0/f"), "pp")
+	write(filepath.Join(home, ".claude/plugins/installed_plugins.json"), `{"version":2,"plugins":{"pp@mk":[{"installPath":"/home/appuser/`+at+`"}]}}`)
+	e.f.On([]string{"podman", "volume", "inspect", "--format", "{{.Mountpoint}}", "filial_claude_plugins_cache"}, sys.Result{Stdout: []byte(vol + "\n")}, nil)
+	lacked := func() []string {
+		t.Helper()
+		m, in, err := e.l.load(ctx, "feat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return LackedVolumes(m, in)
+	}
+	if err := e.l.Up(ctx, "feat"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, at)); err == nil {
+		t.Error("copied into a home that takes the saved config")
+	}
+	if err := os.Remove(filepath.Join(home, pack.AgentDefaultRequest)); err != nil {
+		t.Fatal(err)
+	}
+	if got := lacked(); !slices.Contains(got, "filial_claude_plugins_cache") { // gc keeps it
+		t.Errorf("lacked %q", got)
+	}
+	if err := e.l.Up(ctx, "feat"); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(home, at, "f")); err != nil || string(data) != "pp" {
+		t.Errorf("the plugin: %q %v", data, err)
+	}
+	if got := lacked(); got != nil {
+		t.Errorf("still lacked: %q", got)
+	}
+}

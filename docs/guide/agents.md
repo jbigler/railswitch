@@ -354,8 +354,8 @@ commands** runs in every worktree that takes it.
 It holds only the files the agent's package lists as its config
 (for Claude: `settings.json`, `keybindings.json`, the status line,
 `CLAUDE.md`, `CLAUDE.local.md`, `agents/`, `commands/`, `hooks/`, `skills/`,
-`output-styles/`, the plugin and marketplace records and the preferences
-in `.claude.json`), never its login, sessions or history. The one for all
+`output-styles/`, the plugins and marketplaces, and the preferences in
+`.claude.json`), never its login, sessions or history. The one for all
 projects lives in `~/.config/railswitch/agent-config/<agent package>/`, a
 project's own in `.railswitch/agent-default/<agent>/`.
 
@@ -368,16 +368,28 @@ worktree, delete it in one and name it: `promote --item
 .claude/skills/<name>`. An agent from before this keeps the copies that
 differ from the saved ones until you `apply`.
 
+**Plugins too:** install one in any worktree and save it, and every worktree
+has it at its agent's next start, also in your other projects. They don't
+update themselves. Update one in a worktree, then save:
+
+```bash
+claude plugin marketplace update <marketplace>     # also before installing another plugin from it
+claude plugin update <plugin>@<marketplace>
+```
+
+One you turn off or uninstall in a worktree stays off there. To take it out
+for every worktree, uninstall it in one and save its removal by name, as for
+a skill, before that agent starts again. The plugins your projects had
+before this move by themselves: at `railswitch up`, each worktree's agent
+gets its own copy of those it uses. If you saved your config before that, save
+it once more: `changes` lists the plugins with their files, which it lacks.
+
 Everything else is a copy. A new worktree's agent starts from it; an
 existing one takes it the next time it starts after `apply` (stop a running
 one first). Each item it has replaces the home's,
 and the replaced ones are kept in `~/.railswitch-default-backup` in the
 agent's home; Claude's `.claude.json` is merged instead, keeping each
-worktree's own project entries. Plugins themselves are shared by the
-project's worktrees, not by projects. In another project Claude starts
-without a saved plugin, and `claude plugin list` says it failed to load:
-install it there once (`claude plugin install <plugin>@<marketplace>`), and
-all of that project's worktrees have it.
+worktree's own project entries.
 
 ## Shared notes
 

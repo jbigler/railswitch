@@ -2,6 +2,9 @@ package pack
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -248,4 +251,157 @@ func TestClaudeLinkShared(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".claude")); err == nil {
 		t.Error("made folders for nothing")
 	}
+}
+
+// D296: the home gets the saved plugins, their records and what is turned
+// on, and keeps its own: a plugin updated or turned off here, a marketplace
+// updated here.
+func TestClaudeSharedPlugins(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq not on PATH")
+	}
+	saved, home := t.TempDir(), t.TempDir()
+	write := func(root, p, s string) {
+		t.Helper()
+		f := filepath.Join(root, ".claude", p)
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(p string) string {
+		data, err := os.ReadFile(filepath.Join(home, ".claude", p))
+		if err != nil {
+			return ""
+		}
+		return string(data)
+	}
+	// records writes a config's records: plugin@mk to version.
+	records := func(root string, versions map[string]string, on map[string]bool) {
+		t.Helper()
+		plugins, dir := map[string]any{}, "plugins/cache"
+		if root == saved {
+			dir = "plugins/.cache"
+		}
+		for id, v := range versions {
+			at := "mk/" + strings.TrimSuffix(id, "@mk") + "/" + v
+			plugins[id] = []any{map[string]any{"scope": "user", "version": v, "installPath": "/home/appuser/.claude/plugins/cache/" + at}}
+			if _, err := os.Lstat(filepath.Join(root, ".claude", dir, at)); err != nil {
+				write(root, dir+"/"+at+"/v", v)
+			}
+		}
+		for f, v := range map[string]any{
+			"plugins/installed_plugins.json":  map[string]any{"version": 2, "plugins": plugins},
+			"plugins/known_marketplaces.json": map[string]any{"mk": map[string]any{"installLocation": "/home/appuser/.claude/plugins/marketplaces/mk"}},
+			"settings.json":                   map[string]any{"theme": filepath.Base(root), "enabledPlugins": on},
+		} {
+			data, err := json.Marshal(v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			write(root, f, string(data))
+		}
+	}
+	run := func(when, want string) {
+		t.Helper()
+		for range 2 { // the second start changes nothing
+			if out, err := exec.Command("sh", "builtin/agents/claude/link-shared.sh", saved, home).CombinedOutput(); err != nil {
+				t.Fatalf("%s: %v: %s", when, err, out)
+			}
+			var inst struct {
+				Version int
+				Plugins map[string][]struct{ Version string }
+			}
+			var set struct{ EnabledPlugins map[string]bool }
+			if err := errors.Join(json.Unmarshal([]byte(read("plugins/installed_plugins.json")), &inst), json.Unmarshal([]byte(read("settings.json")), &set)); err != nil {
+				t.Fatalf("%s: %v", when, err)
+			}
+			var got []string
+			for _, id := range slices.Sorted(maps.Keys(inst.Plugins)) {
+				at := "plugins/cache/mk/" + strings.TrimSuffix(id, "@mk") + "/" + inst.Plugins[id][0].Version
+				how := "own"
+				if to, err := os.Readlink(filepath.Join(home, ".claude", at)); err == nil && to == filepath.Join(saved, ".claude", strings.Replace(at, "cache", ".cache", 1)) {
+					how = "link"
+				}
+				if read(at+"/v") == "" {
+					how = "missing"
+				}
+				got = append(got, id, inst.Plugins[id][0].Version, how)
+			}
+			for _, id := range slices.Sorted(maps.Keys(set.EnabledPlugins)) {
+				got = append(got, fmt.Sprintf("%s=%t", id, set.EnabledPlugins[id]))
+			}
+			var cat struct {
+				V       string
+				Plugins []struct{ Name string }
+			}
+			if c := read("plugins/marketplaces/mk/.claude-plugin/marketplace.json"); c != "" {
+				if err := json.Unmarshal([]byte(c), &cat); err != nil {
+					t.Fatalf("%s: %v: %s", when, err, c)
+				}
+			}
+			got = append(got, "catalog", cat.V)
+			for _, p := range cat.Plugins {
+				got = append(got, p.Name)
+			}
+			if g := strings.Join(got, " "); g != want || inst.Version != 2 {
+				t.Errorf("%s: version %d %s\nwant %s", when, inst.Version, g, want)
+			}
+		}
+	}
+	// a is in the marketplace, b elsewhere, whole is the marketplace itself.
+	const catalog = "plugins/.marketplaces/mk/.claude-plugin/marketplace.json"
+	version := func(v string) string {
+		return `{"v":"` + v + `","plugins":[{"name":"a","source":"./plugins/a"},{"name":"b","source":{"source":"url"}},{"name":"whole","source":"./"},{"name":"e","source":"../../e"}]}`
+	}
+	write(saved, catalog, version("c1"))
+	records(saved, map[string]string{"a@mk": "1", "b@mk": "1"}, map[string]bool{"a@mk": true, "b@mk": true})
+	run("a new home", "a@mk 1 link b@mk 1 link a@mk=true b@mk=true catalog c1 a b e")
+	if read("plugins/marketplaces/mk/plugins/a/v") != "1" {
+		t.Error("a isn't where its catalog names it")
+	}
+
+	// Here: b off, a updated with its marketplace, c installed.
+	if err := os.RemoveAll(filepath.Join(home, ".claude/plugins/marketplaces/mk")); err != nil {
+		t.Fatal(err)
+	}
+	write(home, "plugins/marketplaces/mk/.claude-plugin/marketplace.json", version("c2"))
+	write(home, "plugins/marketplaces/mk/README", "all of it")
+	records(home, map[string]string{"a@mk": "2", "b@mk": "1", "c@mk": "1"}, map[string]bool{"a@mk": true, "b@mk": false, "c@mk": true})
+	mine := "a@mk 2 own b@mk 1 link c@mk 1 own a@mk=true b@mk=false c@mk=true catalog c2 a b whole e"
+	run("changed here", mine)
+	if read("plugins/marketplaces/mk/README") == "" {
+		t.Error("the home's own marketplace is gone")
+	}
+
+	// Another worktree saves a 3 and d; b goes.
+	if err := os.RemoveAll(filepath.Join(saved, ".claude/plugins/.cache")); err != nil {
+		t.Fatal(err)
+	}
+	records(saved, map[string]string{"a@mk": "3", "d@mk": "1"}, map[string]bool{"a@mk": true, "d@mk": true})
+	run("the saved one moved on", "a@mk 2 own c@mk 1 own d@mk 1 link a@mk=true b@mk=false c@mk=true d@mk=true catalog c2 a b whole e")
+
+	// This one's a, c and catalog are saved: it reads them from there again.
+	write(saved, catalog, version("c2"))
+	records(saved, map[string]string{"a@mk": "2", "c@mk": "1", "whole@mk": "1", "e@mk": "1"}, map[string]bool{"a@mk": true, "c@mk": true})
+	run("saved from here", "a@mk 2 link c@mk 1 link e@mk 1 link whole@mk 1 link a@mk=true b@mk=false c@mk=true catalog c2 a b whole e")
+	if read("plugins/marketplaces/mk/v") != "1" || read("plugins/marketplaces/mk/plugins/a/v") != "2" {
+		t.Error("a plugin isn't where its catalog names it")
+	}
+	if read("plugins/marketplaces/mk/README") != "" {
+		t.Error("the marketplace is still the home's own")
+	}
+	if err := os.RemoveAll(filepath.Join(saved, ".claude")); err != nil {
+		t.Fatal(err)
+	}
+	run("nothing is saved", "b@mk=false catalog ")
+	if !strings.Contains(read("settings.json"), `"theme"`) {
+		t.Error("the home's other settings are gone")
+	}
+
+	// Records of files that are nowhere stay: `up` may yet find them.
+	write(home, "plugins/installed_plugins.json", `{"version":2,"plugins":{"x@mk":[{"version":"1","installPath":"/home/appuser/.claude/plugins/cache/mk/x/1"}]}}`)
+	run("files missing", "x@mk 1 missing b@mk=false catalog ")
 }

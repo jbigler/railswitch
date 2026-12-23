@@ -210,6 +210,15 @@ func (p Podman) VolumeExists(ctx context.Context, name string) (bool, error) {
 	return p.exists(ctx, "volume", "exists", name)
 }
 
+// VolumePath is where volume name is on this host, "" when there is none.
+func (p Podman) VolumePath(ctx context.Context, name string) (string, error) {
+	r, err := p.run(ctx, 0, "volume", "inspect", "--format", "{{.Mountpoint}}", name)
+	if err != nil && isMissing(r, err, "no such volume") {
+		return "", nil
+	}
+	return strings.TrimSpace(string(r.Stdout)), err
+}
+
 // VolumeCreate runs `podman volume create <name>`.
 func (p Podman) VolumeCreate(ctx context.Context, name string) error {
 	_, err := p.run(ctx, 0, "volume", "create", name)

@@ -117,6 +117,13 @@ func ProjectRemove(ctx context.Context, r sys.Runner, dirs machine.Dirs, out io.
 				if err != nil {
 					return err
 				}
+				for _, a := range m.Inputs.Stack.Agents {
+					for _, f := range a.Agent.Config.Folders {
+						if f.Was != "" {
+							names.Shared = append(names.Shared, naming.Shared(prefix, f.Was))
+						}
+					}
+				}
 				for _, v := range names.Shared {
 					if !slices.Contains(vols, v) {
 						vols = append(vols, v)

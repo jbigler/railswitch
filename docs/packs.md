@@ -669,8 +669,9 @@ the terminal leaves the same way.
 
 An agent's `[config] paths` (D135) are the files and directories of its
 home, relative to it, that make up its configuration: `railswitch agent
-default promote` copies them (directories and regular files only, no
-symlink), item by item, into the project's own saved config for the agent,
+default promote` copies them (directories and regular files, and a symlink
+that leads to another file of its item), item by item, into the project's
+own saved config for the agent,
 `<workspace>/.railswitch/agent-default/<agent>/`, or with `--shared` into
 the one for all projects, `~/.config/railswitch/agent-config/<package>/`
 (D284). railswitch mounts the one the project uses read-only at
@@ -683,12 +684,14 @@ removes the file. The built-in `claude@1` does it with its
 `apply-default.sh`.
 
 An item is an entry of a listed directory, a listed file, or a key of a
-listed `.json` file. Four more `[config]` fields say what to make of them
+listed `.json` file. Six more `[config]` fields say what to make of them
 (D286), each optional:
 
 | Field | What it holds |
 |---|---|
-| `shared` | Directories of `paths` that the agent reads from the saved config, read-only (D285). At every start the entrypoint puts each saved entry the home doesn't have in the home as a link to `/opt/railswitch/agent-default/<path>`, and removes such a link whose entry is gone. That link is how railswitch tells the saved one from the worktree's own. `claude@1` does it with its `link-shared.sh` |
+| `shared` | What every home has from the saved config at each start, unless it has its own (D285): a directory of `paths`, or the keys of a `.json` file (`"<path>"`, or `"<path>#<key>"` for those inside one key). For a directory the entrypoint puts each saved entry the home doesn't have in the home as a link to `/opt/railswitch/agent-default/<path>`, and removes such a link whose entry is gone. That link is how railswitch tells the saved one from the worktree's own. Keys it adds to the home's file. `claude@1` does it with its `link-shared.sh` |
+| `[[config.folders]]` | Folders that belong to the items of a `.json` file, which name them by path (D296): a plugin's files. `file` is that file, `key` the key that holds the path, anywhere in an item, and `under` the folder of the home they are in; a path elsewhere is only text. They are listed, compared and saved with their item, and the saved config has them in `saved`. `only` (optional) names the one entry of such a folder that is saved. The entrypoint puts a saved one in the home as a link, as for `shared`, or with `only` as a copy with an empty file `.railswitch-saved` in it. `state` (optional) lists names in such a folder that are the agent's own notes, never saved. `was` (optional) names a `[[shared]]` volume that an older version of the package mounted at `under`: `up` copies what a home lacks out of it |
+| `times` | Keys of `.json` items that hold a time (RFC 3339): not compared |
 | `[config.keys]` | For a `.json` file of `paths`, the keys that are config: `"<key>"`, `"<key>.*"` for each key inside it on its own, `"*"` for every other one. The rest is never listed or saved. A file without an entry counts whole, key by key |
 | `runs` | What runs commands: paths, or `"<path>#<key>[/<key>]"`. Marked in `agent default changes`, as is a directory with an executable file |
 | `own` | What the entrypoint writes there itself, so that it never shows as the user's change: a line of a text file, a string in a `.json` file (its object is left out), or an item's ID |

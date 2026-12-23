@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jbigler/railswitch/internal/config"
+	"github.com/jbigler/railswitch/internal/lifecycle"
 	"github.com/jbigler/railswitch/internal/lockstore"
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/pack"
@@ -226,6 +227,9 @@ func (e *env) gcKeep(ctx context.Context, dirs machine.Dirs, doc *gcDoc) (gcKeep
 			for _, b := range in.Builds {
 				keep.tags[b.Tag] = true
 			}
+			for _, v := range lifecycle.LackedVolumes(m, in) {
+				keep.volumes[v] = true
+			}
 			for i := range m.Services {
 				specs, err := in.VolumeSpecs(&m.Services[i])
 				if err != nil {
@@ -287,6 +291,11 @@ func declaredVolumes(prefix string, cat *pack.Catalog) []*regexp.Regexp {
 	for _, a := range cat.Agents {
 		if a != nil {
 			add("_", a.Shared)
+			for _, f := range a.Config.Folders {
+				if f.Was != "" {
+					add("_", []pack.Volume{{Name: f.Was}})
+				}
+			}
 		}
 	}
 	return out

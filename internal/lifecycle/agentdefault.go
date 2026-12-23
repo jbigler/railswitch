@@ -20,6 +20,7 @@ import (
 	"github.com/jbigler/railswitch/internal/agentconfig"
 	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/machine"
+	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/render"
 	"github.com/jbigler/railswitch/internal/safefile"
@@ -459,7 +460,12 @@ func (l *L) recordStarts(m *render.Model, in *render.Instance, slug string, runn
 		if err != nil {
 			return fmt.Errorf("the saved config of %s: %w", a.Name, err)
 		}
-		if err := agentconfig.Start(home, saved, base); err != nil {
+		tmp, err := os.MkdirTemp("", "railswitch-agent-config-")
+		if err != nil {
+			return err
+		}
+		err = agentconfig.Start(home, tmp, saved, base)
+		if err := errors.Join(err, os.RemoveAll(tmp)); err != nil {
 			return err
 		}
 		if err := writeAgentBase(m, slug, a.Name, base); err != nil {
@@ -467,6 +473,48 @@ func (l *L) recordStarts(m *render.Model, in *render.Instance, slug string, runn
 		}
 	}
 	return nil
+}
+
+// folderRecords are, for agent a's home in worktree in, the saved config
+// and the folder whose records name what the agent will use: the saved one
+// for a home that takes it at its next start.
+func folderRecords(m *render.Model, in *render.Instance, a *pack.ChosenAgent) (home, saved, from string) {
+	home = filepath.Join(in.Values["agent.home"], a.Name)
+	saved, _ = configDir(m, a)
+	if defaultPending(home) {
+		return home, saved, saved
+	}
+	return home, saved, home
+}
+
+// LackedVolumes are the volumes that `up` may yet copy an agent's folders
+// out of, for worktree in (D296).
+func LackedVolumes(m *render.Model, in *render.Instance) []string {
+	var out []string
+	for _, a := range m.Inputs.Stack.Agents {
+		home, saved, from := folderRecords(m, in, a)
+		names, _ := agentconfig.Lacks(home, saved, from, a.Agent.Config)
+		for _, n := range names {
+			out = append(out, naming.Shared(m.Prefix, n))
+		}
+	}
+	return out
+}
+
+// adoptFolders copies what the agents of worktree in use out of the
+// project's volumes that held it. These stay; `gc` offers them once no
+// worktree lacks anything.
+func (l *L) adoptFolders(ctx context.Context, m *render.Model, in *render.Instance) error {
+	var errs []error
+	for _, a := range m.Inputs.Stack.Agents {
+		home, saved, from := folderRecords(m, in, a)
+		if err := agentconfig.Adopt(home, saved, from, a.Agent.Config, func(name string) (string, error) {
+			return l.podman().VolumePath(ctx, naming.Shared(m.Prefix, name))
+		}); err != nil {
+			errs = append(errs, fmt.Errorf("agent %s: %w", a.Name, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // ApplyAgentDefault has agent name's home in worktree slug (with all,

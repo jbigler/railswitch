@@ -1,9 +1,10 @@
 # The orchestrator
 
-Status: designed, not built yet (D272–D283). This page describes the
-feature as it will work; building it makes the code match it, then
-removes this line and the last section. It is built in the parts listed
-under [Building it](#building-it).
+Status: designed, mostly not built yet (D272–D283). Built: `wt add
+--agent --prompt`, the first half of part 1 under [Building
+it](#building-it). This page describes the feature as it will work;
+building it makes the code match it, then removes this line and the last
+section.
 
 The **orchestrator** is an agent you type to on a project's page to hand
 out work: "the footer's broken on mobile, fix it in its own worktree",
@@ -342,8 +343,6 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
 - What Claude Code shows when `railswitch orchestrator mcp` ends, and
   whether the page should offer to reconnect it (by hand it is `/mcp`,
   **Reconnect**).
-- That a `/` command typed as `agent send` types it (a bracketed paste,
-  then Enter) runs as a command.
 - `background_tasks` in the Stop hook's input in the Claude Code version
   the image has, and which of its types count as work.
 - Adding a worktree while others start: each start renders the project

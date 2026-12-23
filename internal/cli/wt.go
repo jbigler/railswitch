@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/jbigler/railswitch/internal/lifecycle"
@@ -18,7 +19,8 @@ import (
 )
 
 const wtUsage = `usage: railswitch wt add [--name <name>] [--up] <branch|PR number|new branch>
-       railswitch wt add --issue <number> [--name <name>] [--up | --agent]
+       railswitch wt add --issue <number> [--name <name>] [--up | --agent [--prompt]]
+       railswitch wt add --agent --prompt [--name <name>] <branch|PR number|new branch>  (the prompt on stdin)
        railswitch wt rm [--force] <path|branch|name>
        railswitch wt ls`
 
@@ -89,26 +91,41 @@ func (e *env) manager(ctx context.Context) (*worktree.Manager, error) {
 
 // railswitch wt add [--name <name>] [--up] <target>: add a worktree; with
 // --up, then run up in it. --issue <n>: the target is the issue's branch
-// (prs.IssueBranch: new, or the one an earlier add made); --agent then
-// starts the default agent in the background on the issue (up first).
+// (prs.IssueBranch: new, or the one an earlier add made). --agent then
+// starts the default agent in the background (up first) and types its first
+// prompt: the issue's, or with --prompt the text on stdin (D277).
 func wtAdd(ctx context.Context, e *env, args []string) int {
 	fs := e.flags("wt add")
 	name := fs.String("name", "", "the worktree's `name` (default: the branch, sanitized)")
 	up := fs.Bool("up", false, "run up in the new worktree")
 	issue := fs.Int("issue", 0, "a worktree for GitHub issue `number`, on a branch named after it")
-	agent := fs.Bool("agent", false, "with --issue: start the default agent in the background, working on the issue (runs up)")
+	agent := fs.Bool("agent", false, "start the default agent in the background, working on the --issue or the --prompt (runs up)")
+	ownPrompt := fs.Bool("prompt", false, "with --agent: its first prompt is the text on stdin, with --issue instead of the usual one")
 	pos, code, ok := parseMixed(fs, args)
 	if !ok {
 		return code
 	}
-	if *issue < 0 || (*issue > 0) == (len(pos) == 1) || len(pos) > 1 || (*agent && *issue == 0) {
+	if *issue < 0 || (*issue > 0) == (len(pos) == 1) || len(pos) > 1 ||
+		(*agent && *issue == 0 && !*ownPrompt) || (*ownPrompt && !*agent) {
 		return e.usageErr("%s", wtUsage)
+	}
+	var prompt string
+	if *ownPrompt { // read and checked before anything is made
+		var err error
+		if prompt, err = e.readText(); err != nil {
+			return e.fail(err)
+		}
+		if strings.TrimSpace(prompt) == "" {
+			return e.fail(fmt.Errorf("wt add --prompt: no text on stdin"))
+		}
+		if err := lifecycle.CheckSendText(prompt); err != nil {
+			return e.fail(err)
+		}
 	}
 	m, err := e.manager(ctx)
 	if err != nil {
 		return e.fail(err)
 	}
-	var prompt string
 	if *issue > 0 {
 		w, err := workspace.Load(ctx, e.dir, "")
 		if err != nil {
@@ -124,7 +141,9 @@ func wtAdd(ctx context.Context, e *env, args []string) int {
 		}
 		title = safefile.Printable(title)
 		pos = []string{prs.IssueBranch(*issue, title)}
-		prompt = issuePrompt(*issue, title)
+		if !*ownPrompt {
+			prompt = issuePrompt(*issue, title)
+		}
 	}
 	var slug string // the worktree: an issue's existing one, or the new one
 	if *issue > 0 {
@@ -154,9 +173,13 @@ func wtAdd(ctx context.Context, e *env, args []string) int {
 			return code
 		}
 		if err := l.AgentPrompt(ctx, slug, "", prompt); err != nil {
-			return e.fail(err)
+			return e.fail(fmt.Errorf("worktree %s is there, but its agent did not get the prompt: %w", slug, err))
 		}
-		fmt.Fprintf(e.stdout, "the agent works on issue #%d in %s: railswitch -w %s agent joins it\n", *issue, slug, slug)
+		what := "your prompt"
+		if !*ownPrompt {
+			what = fmt.Sprintf("issue #%d", *issue)
+		}
+		fmt.Fprintf(e.stdout, "the agent works on %s in %s: railswitch -w %s agent joins it\n", what, slug, slug)
 		return 0
 	}
 	if !*up {

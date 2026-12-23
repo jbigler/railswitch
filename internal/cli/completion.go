@@ -140,7 +140,7 @@ var completionFlags = map[string][]string{
 	"template check":         {"--accept="},
 	"template import":        {"--accept="},
 	"template export":        {"--description=", "--name=", "--to=", "--version="},
-	"wt add":                 {"--agent", "--issue=", "--name=", "--up"},
+	"wt add":                 {"--agent", "--issue=", "--name=", "--prompt", "--up"},
 	"wt rm":                  {"--force"},
 }
 

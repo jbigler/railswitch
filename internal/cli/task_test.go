@@ -186,7 +186,7 @@ func TestCompleteTask(t *testing.T) {
 	if got, want := complete(t, "pr", ""), []string{"agent", "comment", "ls", "merge", "ready", "reply", "rerun", "resolve", "review", "show", "unresolve"}; !slices.Equal(got, want) {
 		t.Errorf("pr: %q; want %q", got, want)
 	}
-	if got, want := complete(t, "wt", "add", "--"), []string{"--agent", "--issue", "--name", "--up"}; !slices.Equal(got, want) {
+	if got, want := complete(t, "wt", "add", "--"), []string{"--agent", "--issue", "--name", "--prompt", "--up"}; !slices.Equal(got, want) {
 		t.Errorf("wt add --: %q; want %q", got, want)
 	}
 }

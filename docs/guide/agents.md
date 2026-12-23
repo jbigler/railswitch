@@ -93,6 +93,19 @@ uses them). `send` takes its text on stdin, at most 4 KiB, with no
 control characters but line breaks and tabs; a multi-line text is pasted
 as one input. It types only into a running session and never starts one.
 
+To start an agent on something in a new worktree, give `wt add` its
+first prompt on stdin (D277). It adds the worktree, brings it up, starts
+the default agent in the background and types the prompt, exactly as you
+wrote it, so a `/` command works too:
+
+```bash
+echo '/pr-review 322' | railswitch wt add --agent --prompt 322   # a PR, a branch or a new branch
+railswitch wt add --issue 42 --agent --prompt < prompt.md        # instead of the usual issue prompt
+```
+
+The limits are `send`'s, and the agent must run as a service. A prompt
+that can't be typed is refused before anything is made.
+
 To line up work for later, queue it: the dashboard types each item into
 the worktree's agent once it has been idle a few seconds, one at a time,
 never while it works or waits on you (D159).

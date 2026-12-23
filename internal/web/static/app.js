@@ -2,11 +2,11 @@
 // only swaps them in from the event stream, and drives keys, dialogs,
 // notifications, the palette filter and the colour preview. A module
 // (strict); its page-free logic is logic.js, tested by `node --test`.
-import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termFontKey, termID, settingsTab, noteFileName } from "./logic.js";
+import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termFontKey, termID, settingsTab, noteFileName, cardPlan } from "./logic.js";
 
 const body = document.body;
 const prefix = body.dataset.prefix;
-const view = body.dataset.view || ""; // "", settings, settingsfile, images, library, editor, review, import, machine, notes or new
+const view = body.dataset.view || ""; // "", settings, settingsfile, images, library, editor, review, import, machine, notes, orchestrator or new
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const sortStore = "railswitch.sort." + prefix;
@@ -148,6 +148,9 @@ function afterSwap(id) {
   if (id === "header") {
     headerHeight();
     markCurrent();
+    const key = $("#orch-link")?.dataset.key || "";
+    if (view === "orchestrator" && key !== orchKey) loadCards();
+    orchKey = key;
     // Worktrees returns to the worktree last shown (after markCurrent,
     // which matches the plain link).
     const last = prefix && recall(wtStore);
@@ -481,6 +484,11 @@ document.addEventListener("submit", (e) => {
     postColors(f, new URLSearchParams(new FormData(f)));
     return;
   }
+  if (f.matches("form.pcard")) {
+    e.preventDefault();
+    postCard(f, e.submitter);
+    return;
+  }
   if (!f.matches("form[data-post]")) return;
   e.preventDefault();
   const by = e.submitter;
@@ -720,6 +728,7 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (e.key === "Escape") hideToast();
+  if (e.key === "Enter" && e.target.closest(".pcard input")) e.preventDefault(); // approving takes the button
   if (d || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select")) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
@@ -2129,6 +2138,109 @@ function startNotes() {
   });
 }
 
+// The Orchestrator page: its agent's terminal, which starts it, and the
+// proposals' cards, read again when the header says one changed. Cards that
+// wait for the user stay as and where they are (cardPlan); new ones go below.
+let orchKey = $("#orch-link")?.dataset.key || "";
+let cardsRead = 0;
+let cardsMoved = 0; // when a click of the user's last moved cards up
+
+async function startOrchestrator() {
+  const host = $("#orch-term");
+  try {
+    const { openTerminal } = await import("/static/term/term.js");
+    openTerminal(host, host.dataset.term); // leaving the page keeps it running (D205)
+  } catch (err) {
+    host.textContent = String(err.message || err);
+  }
+}
+
+const cardOf = (c) => ({
+  id: c.dataset.id, sig: c.dataset.sig, clicked: c.dataset.clicked || "",
+  text: $$("[name=branch], [name=title], [name=text]", c).map((f) => f.value.replace(/\n$/, "")).join("\0"), // as the CLI keeps an edit
+});
+
+async function loadCards() {
+  const read = ++cardsRead;
+  let html;
+  try {
+    const r = await fetch($("#orch-cards").dataset.url, { credentials: "same-origin" });
+    html = await r.text();
+    if (!r.ok) throw new Error(html.trim() || r.statusText);
+  } catch (e) {
+    toast("The proposals did not load: " + e.message, true);
+    return;
+  }
+  if (read !== cardsRead) return; // a later read is on its way
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  for (const part of [".orch-state", ".orch-run", ".orch-done"]) $(part).replaceWith($(part, t.content));
+  const list = $(".orch-open");
+  const shown = new Map($$(".pcard", list).map((c) => [c.dataset.id, c]));
+  const fresh = $$(".orch-open .pcard", t.content);
+  const plan = cardPlan([...shown.values()].map(cardOf), fresh.map(cardOf));
+  for (const [id, c] of shown) {
+    if (plan[id] === "drop") cardLeaves(c);
+    if (plan[id] === "gone") cardGone(c);
+  }
+  for (const c of fresh) {
+    if (!shown.has(c.dataset.id)) list.append(c);
+    else if (plan[c.dataset.id] === "swap") shown.get(c.dataset.id).replaceWith(c);
+  }
+  $(".orch-none").hidden = $$(".pcard", list).length > 0;
+}
+
+function cardLeaves(c) {
+  c.remove();
+  cardsMoved = performance.now();
+}
+
+// cardGone marks a card whose proposal waits no more. It stays, with what
+// the user typed, until they dismiss it.
+function cardGone(c) {
+  if ("gone" in c.dataset) return;
+  c.dataset.gone = "";
+  const why = document.createElement("span"); // in the buttons' row: the card keeps its height
+  why.className = "red";
+  why.setAttribute("role", "status");
+  why.textContent = "Replaced, withdrawn or handled elsewhere";
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "ln dim";
+  b.textContent = "Dismiss";
+  b.addEventListener("click", () => {
+    cardLeaves(c);
+    loadCards();
+  });
+  $(".btns", c).replaceChildren(b, why);
+}
+
+// cardSays shows why a card's button did nothing.
+function cardSays(c, text) {
+  const p = $(".perr", c);
+  p.textContent = text;
+  p.hidden = false;
+}
+
+async function postCard(f, by) {
+  if (performance.now() - cardsMoved < 700) return; // a double click meant for the card above
+  const data = new URLSearchParams(new FormData(f, by));
+  const parts = $$("button, input, textarea", f);
+  parts.forEach((b) => (b.disabled = true));
+  f.dataset.clicked = "busy";
+  let refused = "";
+  try {
+    const r = await fetch(by.formAction, { method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" } });
+    if (!r.ok) refused = (await r.text()).trim() || r.statusText;
+  } catch (e) {
+    refused = e.message;
+  }
+  parts.forEach((b) => (b.disabled = false));
+  if (refused) cardSays(f, refused);
+  f.dataset.clicked = refused ? "refused" : "sent";
+  await loadCards();
+}
+
 // Start: the remembered project and sort, then the stream.
 
 (function start() {
@@ -2153,6 +2265,7 @@ function startNotes() {
     if (view === "library") startStabs();
     if (view === "editor") startEditor();
     if (view === "notes") startNotes();
+    if (view === "orchestrator") startOrchestrator();
     if (view === "welcome" || view === "machine") startChecks();
     connect();
     return;

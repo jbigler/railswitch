@@ -91,6 +91,8 @@ type projectState struct {
 	// processing (D266): each once, so one a run leaves `processing`
 	// (killed) isn't run again and again; Process again runs it.
 	processTried map[string]bool
+	// stepTried is the last job started for each approved proposal, by id.
+	stepTried map[string]stepTry
 }
 
 // event is one Server-Sent Event, as JSON.
@@ -428,6 +430,8 @@ func (s *Server) applyOverview(prefix string, ov overview, err error) {
 			if p := s.state[prefix]; p != nil { // try again at the next overview
 				if id, ok := strings.CutPrefix(spec.Label, processLabel("")); ok {
 					delete(p.processTried, id)
+				} else if id := proposalOf(spec); id != "" {
+					delete(p.stepTried, id) // busy
 				} else {
 					delete(p.queueTried, spec.Slug) // busy
 				}
@@ -550,7 +554,13 @@ func (s *Server) storeOverview(prefix string, ov overview, err error) []jobs.Spe
 		}
 	}
 	s.publish()
-	return append(s.queueDue(p, ov), s.processDue(p, ov)...)
+	due := slices.Concat(s.queueDue(p, ov), s.processDue(p, ov))
+	// Zero: a job ended, or a proposal was approved, since this overview was
+	// asked for. It may show the ended step as running; the next one is due.
+	if !p.ovAt.IsZero() {
+		due = append(due, s.proposalsDue(p, ov)...)
+	}
+	return due
 }
 
 // processLabel is the label of a job processing recorded request id.
@@ -1076,8 +1086,9 @@ func (s *Server) pageData(prefix, sel string, k sortKey, days int) pageView {
 	rows, sel := s.rows(prefix, k, sel)
 	need := 0
 	repoURL := ""
+	var orch *orchHeader
 	if p := s.state[prefix]; p != nil && p.ov != nil {
-		repoURL = p.ov.RepoURL
+		repoURL, orch = p.ov.RepoURL, newOrchHeader(prefix, *p.ov)
 	}
 	var strip stripView
 	var projects projectsView
@@ -1134,7 +1145,7 @@ func (s *Server) pageData(prefix, sel string, k sortKey, days int) pageView {
 	}
 	pv := pageView{
 		Title: title(need), Prefix: prefix, Sel: sel, Sort: k.String(), Days: days,
-		Header: headerView{Prefix: prefix, Need: need, Terms: s.ttyOpen(), TermsMax: ttyMax, RepoURL: repoURL}, Projects: projects, Strip: strip, Banner: banner,
+		Header: headerView{Prefix: prefix, Need: need, Terms: s.ttyOpen(), TermsMax: ttyMax, RepoURL: repoURL, Orch: orch}, Projects: projects, Strip: strip, Banner: banner,
 		List:   newList(prefix, rows, sel, k),
 		Detail: detailView{Empty: true},
 		Jobs:   newJobs(s.c.Jobs.Jobs(prefix, ""), rows, sel),

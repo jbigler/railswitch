@@ -3,7 +3,7 @@
 // Outside static/ so the binary doesn't carry them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termID, settingsTab, noteFileName, webLink, linkOpens, ctrlMouse } from "../static/logic.js";
+import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termID, settingsTab, noteFileName, webLink, linkOpens, ctrlMouse, cardPlan } from "../static/logic.js";
 
 test("settingsTab: the hash wins, then the kept tab, then the first", () => {
   const tabs = ["pack", "firewall", "commands", "tasks"];
@@ -132,4 +132,20 @@ test("ctrlMouse: a mouse report with Ctrl held", () => {
   assert.equal(ctrlMouse("\x1b[M" + String.fromCharCode(32, 38, 33)), false, "X10 plain");
   assert.equal(ctrlMouse("\x1b[<16;6;1Mx"), false, "more than a report");
   assert.equal(ctrlMouse("a"), false);
+});
+
+test("cardPlan: only the user's own click changes or removes a waiting card", () => {
+  const was = { id: "1", sig: "a", text: "do it", clicked: "" };
+  const plan = (shown, ...fresh) => cardPlan([shown], fresh)["1"];
+  assert.equal(plan(was, { ...was }), "keep", "nothing changed");
+  assert.equal(plan(was, { ...was, sig: "b" }), "keep", "refused in another window");
+  assert.equal(plan(was, { ...was, sig: "b", text: "something else" }), "keep", "changed in another window");
+  assert.equal(plan(was), "gone", "withdrawn, or approved in another window");
+  assert.equal(plan(was, { ...was, id: "2" }), "gone", "replaced: the new card must not take its place");
+  assert.equal(plan({ ...was, clicked: "busy" }), "keep", "my click isn't answered yet");
+  assert.equal(plan({ ...was, clicked: "refused" }), "gone", "withdrawn before my click");
+  assert.equal(plan({ ...was, clicked: "refused" }, { ...was, sig: "b" }), "swap", "refused, with the reason on it");
+  assert.equal(plan({ ...was, clicked: "refused", text: "" }, { ...was }), "keep", "refused, my edit not taken");
+  assert.equal(plan({ ...was, clicked: "sent" }), "drop", "approved or cancelled by me");
+  assert.equal(plan({ ...was, clicked: "sent" }, { ...was, sig: "b" }), "swap", "approved by me, and its step failed already");
 });

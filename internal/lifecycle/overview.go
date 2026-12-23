@@ -19,6 +19,7 @@ import (
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/diffstat"
 	"github.com/jbigler/railswitch/internal/naming"
+	"github.com/jbigler/railswitch/internal/proposals"
 	"github.com/jbigler/railswitch/internal/prs"
 	"github.com/jbigler/railswitch/internal/render"
 	"github.com/jbigler/railswitch/internal/safefile"
@@ -104,6 +105,30 @@ type Overview struct {
 	// NvimUpdate: project.toml sets [tools.nvim] config_repo, so
 	// `nvim update` has a config to pull (D245).
 	NvimUpdate bool `json:"nvim_update"`
+	// Orchestrator is the project's orchestrator (D273); nil: it has none.
+	Orchestrator *OverviewOrchestrator `json:"orchestrator"`
+	// Proposals are what it proposed that hasn't ended, oldest first;
+	// never nil. `proposal ls` has their texts.
+	Proposals []OverviewProposal `json:"proposals"`
+}
+
+// OverviewOrchestrator is the project's orchestrator in an Overview.
+type OverviewOrchestrator struct {
+	Agent   string `json:"agent"`
+	Running bool   `json:"running"`
+	// Tools: something in its container holds a connection to its tools.
+	Tools bool `json:"tools"`
+}
+
+// OverviewProposal is a proposal in an Overview, as in `proposal ls`.
+type OverviewProposal struct {
+	ID       int    `json:"id"`
+	State    string `json:"state"`
+	Step     string `json:"step"`
+	Worktree string `json:"worktree"`
+	Approved int64  `json:"approved"`
+	Started  int64  `json:"started"`
+	Error    string `json:"error"`
 }
 
 // OverviewTemplate is a project's [template].
@@ -175,7 +200,11 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 			}
 		}
 	}
-	props, err := l.systemd().ShowMany(ctx, units, "ActiveState", "SubState")
+	socket := naming.OrchestratorSocketUnit(m.Prefix)
+	if m.Orchestrator != nil {
+		units = append(units, socket)
+	}
+	props, err := l.systemd().ShowMany(ctx, units, "ActiveState", "SubState", "NConnections")
 	if err != nil {
 		return Overview{}, err
 	}
@@ -199,6 +228,20 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 	if rec := l.WS.Project.Template; rec != nil {
 		ov.Template = &OverviewTemplate{Ref: rec.Ref, SHA256: rec.SHA256}
 		ov.TemplateUpdate = template.Check(rec, l.WS.Dirs, l.WS.Catalog.Libraries).Changed()
+	}
+	if o := m.Orchestrator; o != nil {
+		s := &o.Services[0]
+		_, run := hashes[containerOf(o, naming.OrchestratorSlug, s.ID)]
+		n := props[socket]["NConnections"]
+		ov.Orchestrator = &OverviewOrchestrator{Agent: strings.TrimPrefix(s.ID, "agent-"), Running: run, Tools: n != "" && n != "0"}
+	}
+	ov.Proposals = []OverviewProposal{}
+	if f, err := proposals.Read(l.WS.Root); err == nil { // a broken file: proposal ls says why
+		for _, p := range f.Proposals {
+			if p.Ended == 0 {
+				ov.Proposals = append(ov.Proposals, OverviewProposal{p.ID, p.State, p.Step, p.Worktree, p.Approved, p.Started, p.Error})
+			}
+		}
 	}
 	hasTests := slices.ContainsFunc(m.Tasks(), func(t render.Task) bool { return t.Name == TestTask })
 	var samples []agentusage.Sample

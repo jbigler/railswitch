@@ -41,11 +41,13 @@ type overview struct {
 	Template       *templateStamp  `json:"template"`        // the template the project was made from; nil: none
 	TemplateUpdate bool            `json:"template_update"` // that template changed since
 	// DefaultsChanged: Containerfiles (<name>) ejected from a default that changed since.
-	DefaultsChanged []string   `json:"defaults_changed"`
-	Worktrees       []worktree `json:"worktrees"`
-	DefaultAgent    string     `json:"default_agent"` // the agent run when none is named; "": none
-	RepoURL         string     `json:"repo_url"`      // the repository on GitHub; "": not on GitHub
-	NvimUpdate      bool       `json:"nvim_update"`   // [tools.nvim] config_repo is set: nvim update can run
+	DefaultsChanged []string       `json:"defaults_changed"`
+	Worktrees       []worktree     `json:"worktrees"`
+	DefaultAgent    string         `json:"default_agent"` // the agent run when none is named; "": none
+	RepoURL         string         `json:"repo_url"`      // the repository on GitHub; "": not on GitHub
+	NvimUpdate      bool           `json:"nvim_update"`   // [tools.nvim] config_repo is set: nvim update can run
+	Orchestrator    *orchestrator  `json:"orchestrator"`  // nil: the project has none
+	Proposals       []proposalStep `json:"proposals"`     // what it proposed that hasn't ended
 }
 
 // signerWarning is a locked library package whose signer is no longer

@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/pty"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/term"
@@ -98,12 +99,19 @@ func (s *Server) ttyCommand(ctx context.Context, r *http.Request) (argv []string
 		return nil, "", 0, 0, &ttyRefusal{websocket.StatusInternalError, err.Error()}
 	}
 	slug := r.PathValue("slug")
-	if !slices.ContainsFunc(ov.Worktrees, func(w worktree) bool { return w.Slug == slug }) {
+	kind := r.PathValue("kind")
+	orchestrator := slug == naming.OrchestratorSlug && ov.Orchestrator != nil // which no worktree is named then (D288)
+	if orchestrator && kind != "agent" {
+		return nil, "", 0, 0, &ttyRefusal{4000, "the orchestrator has its agent's terminal only"}
+	}
+	if !orchestrator && !slices.ContainsFunc(ov.Worktrees, func(w worktree) bool { return w.Slug == slug }) {
 		return nil, "", 0, 0, &ttyRefusal{4004, "unknown worktree"}
 	}
-	kind := r.PathValue("kind")
 	q := r.URL.Query()
 	agent := q.Get("agent")
+	if orchestrator {
+		agent = ""
+	}
 	if kind == "agent" && agent != "" {
 		known := false
 		if agentName.MatchString(agent) {
@@ -135,6 +143,9 @@ func (s *Server) ttyCommand(ctx context.Context, r *http.Request) (argv []string
 	argv, ok = ttyArgv(s.c.Exe, p.Workspace, slug, kind, name, args)
 	if !ok {
 		return nil, "", 0, 0, &ttyRefusal{4000, "unknown terminal " + kind}
+	}
+	if orchestrator {
+		argv = []string{s.c.Exe, "-C", p.Workspace, "orchestrator"}
 	}
 	rows, rerr := strconv.Atoi(q.Get("rows"))
 	cols, cerr := strconv.Atoi(q.Get("cols"))

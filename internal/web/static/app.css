@@ -734,3 +734,24 @@ body.board-edit{margin:0;height:100vh;display:flex;flex-direction:column;backgro
 .br-filter{flex:1 1 12em;max-width:24em;min-width:0}
 .br-table td.bn{overflow-wrap:anywhere}
 .br-rm{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:8px}
+
+/* The Orchestrator page (D280): its terminal beside the proposals' cards */
+.grid.orch{grid-template-columns:minmax(0,1.4fr) minmax(340px,1fr)}
+.grid.orch>.left{display:flex;flex-direction:column;position:sticky;top:var(--hd-h,0px);align-self:start;height:calc(100vh - var(--hd-h,0px));padding:12px 16px}
+.orch-hd{display:flex;align-items:center;margin-bottom:8px}
+.orch-hd h1{margin:0}
+#orch-term{flex:1;border:1px solid var(--border)}
+.orch-state p{margin:8px 0 0}
+.orch-open,.orch-run{display:flex;flex-direction:column;gap:12px}
+.orch-run h2{margin:20px 0 0}
+.orch-done ul{list-style:none;margin:0 0 16px;padding:0}
+.orch-done li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.orch-done li>.muted{white-space:nowrap}
+.orch-done h2{margin-top:20px}
+.pcard{border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:var(--card);overflow-wrap:anywhere}
+.pcard h3{margin:0 0 6px}
+.pcard .lbl{display:block;margin:10px 0 4px}
+.pcard textarea,.pcard .lbl input{display:block;width:100%;margin-top:4px;padding:6px 8px;font-family:inherit;font-size:14px;line-height:1.45;text-transform:none;letter-spacing:normal;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px}
+.pcard textarea{resize:vertical;field-sizing:content;min-height:4em} /* the whole text shows */
+.pcard blockquote,.pcard .ptext{white-space:pre-wrap;margin:4px 0;padding:6px 10px;border-left:3px solid var(--border)}
+@media (max-width:800px){.grid.orch{grid-template-columns:minmax(0,1fr)}.grid.orch>.left{position:static;height:70vh}}

@@ -1,15 +1,13 @@
 # The orchestrator
 
-Status: designed, partly built (D272–D283, D288). Built: part 1 under
-[Building it](#building-it), and part 2 but for the page: `railswitch
-orchestrator` runs it in a terminal, and `railswitch proposal` approves
-what it proposes. Until part 4, a change made inside it can't be saved for
-all projects, and any change to the config folder puts the whole folder
-in place of what the orchestrator has at its next start: with one skill
-there, every skill made inside is moved to a backup, which the next such
-change overwrites. This page
-describes the feature as it will work; building it makes the code match
-it, then removes this line and the last section.
+Status: designed, partly built (D272–D283, D288–D290). Built: parts 1 and
+2 under [Building it](#building-it). Until part 4, a change made inside it
+can't be saved for all projects, the Machine page doesn't show its config
+folder, and any change to that folder puts the whole folder in place of
+what the orchestrator has at its next start: with one skill there, every
+skill made inside is moved to a backup, which the next such change
+overwrites. This page describes the feature as it will work; building it
+makes the code match it, then removes this line and the last section.
 
 The **orchestrator** is an agent you type to on a project's page to hand
 out work: "the footer's broken on mobile, fix it in its own worktree",
@@ -48,9 +46,10 @@ RailSwitch  [shop]  Worktrees  Orchestrator ·2  Branches  Images  …
 - **`·2`** in the header, on every page, counts the waiting proposals.
   There is no browser notification: you have just asked for them.
 
-Opening the page the first time starts the orchestrator; nothing runs
-before that. It keeps running when you leave the page, until **Stop** (or
-`railswitch orchestrator stop`). Each start is a new conversation: it
+Opening the page starts the orchestrator when it isn't running; nothing
+runs before that. It keeps running when you leave the page, until **Stop**
+(or `railswitch orchestrator stop`); **Reopen** in the terminal starts it
+again. Each start is a new conversation: it
 looks up the state it needs, and an old conversation would mostly hold
 what is no longer true. `up` never starts it, and stopping a worktree
 never stops it.
@@ -78,7 +77,10 @@ tell the orchestrator, which replaces it with a new one.
 **You approve what you saw.** The card shows the whole text, never a
 shortened one, and approving sends the hash of what the card showed, so a
 proposal replaced meanwhile is refused rather than run unseen (as notes
-are accepted, D199).
+are accepted, D199). A card that waits for you keeps its text and its
+place until you click it, whatever happens to its proposal or the others
+meanwhile, and text with invisible characters is never proposed at all
+(D290).
 
 **railswitch checks again when you approve**, however old the card is. If
 the branch has a worktree by now, the PR is closed, the worktree is gone,
@@ -92,8 +94,9 @@ on the card and waits for **Try again**, so no prompt is typed twice and no
 issue opened twice unseen):
 
 1. **Add it:** the branch, the checkout, its place in the project. One at
-   a time, in the order you clicked, as a job for the whole project; it
-   is short, and the card shows "waiting its turn" until then.
+   a time, in the order you clicked, as a job of the project that doesn't
+   wait for the worktrees' own jobs (D289); it is short, and the card
+   shows "Waiting its turn" until then.
 2. **Start it:** its containers, its agent, the prompt. This can take
    minutes, and is a job of the new worktree alone, so it holds up
    neither the next card nor any other worktree.
@@ -206,7 +209,8 @@ systemd listens rather than the dashboard, so a dashboard that restarts
 (it does whenever the binary changes) doesn't cut the orchestrator off:
 Claude Code doesn't reconnect such a server by itself: every call then
 fails with "Connection closed", until `/mcp`, **Reconnect** or a new
-start. A change to its `settings.json` doesn't end the connection.
+start. The page says so when nothing in the container is connected. A
+change to its `settings.json` doesn't end the connection.
 
 Tools that read: `overview`, `agent_screen`, `issues`, `issue`,
 `pull_requests`, `pull_request`, `requests`, `proposals`. Each returns
@@ -340,8 +344,9 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
   configured: it can put a misleading card in front of you, and change
   its own setup in this project.
 - **What comes over the socket is hostile:** capped in size, checked as
-  the matching command checks it, and passed through
-  `safefile.Printable` before a page or a terminal shows it.
+  the matching command checks it, refused with invisible characters
+  (D290), escaped on the page and passed through `safefile.Printable`
+  before a terminal shows it.
 - **Prompts and issue text travel on stdin**, never in argv.
 - **GitHub is railswitch's job**, on the host with your own login. The
   orchestrator never holds a token.
@@ -373,16 +378,12 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
   read-only root and the agents' `keep-id` mapping reached a
   systemd-activated 0600 socket through a read-only mount of its folder,
   on two connections in a row.
-- How the page offers to reconnect the tools when `railswitch orchestrator
-  mcp` ended (seen to be needed in 2.1.357).
 - Whether a cloud session or a background MCP task wakes Claude when it
   ends, as subagents and workflows do (seen in 2.1.356). Until one is seen
   to, a turn that ends with only those running is `done`.
-- Adding a worktree while others start: each start renders the project
-  too. Renders take turns on the registry's lock, which each holds from
-  reading the worktrees to writing the units, so none should remove a
-  unit it doesn't know. Check it with three cards approved at once, and
-  how long the adding step takes on a large repo.
+- How long adding a worktree takes on a large repo, since the next card
+  waits for it. (Adding one while two others start loses no unit: seen on
+  2026-12-23 with real git and rendering, but stand-ins for podman and
+  systemd.)
 - Several worktrees that start together and need the same new image: each
   may build it.
-- `docs/json.md`, the contract files and `docs/dashboard.md` for the page.

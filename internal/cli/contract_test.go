@@ -16,6 +16,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/doctor"
+	"github.com/jbigler/railswitch/internal/proposals"
 	"github.com/jbigler/railswitch/internal/prs/prstest"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/testfixture"
@@ -85,6 +86,25 @@ func TestDashboardContract(t *testing.T) {
 	mustRunStdin(t, f, `{"scene":{"type":"excalidraw","version":2,"elements":[{"id":"a"}],"appState":{},"files":{}},"png":"`+pngB64(t, 2, 1)+`","png_light":"`+pngB64(t, 1, 2)+`"}`, "-C", ws, "-w", "feat", "whiteboard", "write", "--if-hash", "")
 	// A processed recording (D268), for agent request ls and show.
 	recordingFixture(t, ws, "feat")
+	// The orchestrator's proposals: one waits, one is an issue it opened.
+	for _, p := range []proposals.Proposal{
+		{Kind: proposals.Worktree, FromPR: 7, Branch: "feat-2", Base: "master", Text: "Fix the build", Warnings: []string{"from a fork"}},
+		{Kind: proposals.Issue, Title: "Slow login", Text: "It takes a minute."},
+	} {
+		if _, err := proposals.Create(ws, p, 0, time.Unix(1767690000, 0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := proposals.Update(ws, func(f *proposals.File) error {
+		p, err := f.Get(2)
+		if err == nil {
+			p.Number, p.URL = 12, "https://github.com/acme/filial/issues/12"
+			p.End(proposals.Done, time.Unix(1767690060, 0))
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	// Written now, so agent usage counts it today whatever day the test runs;
 	// clean puts both times back to fixed ones.
 	now := time.Now().Unix()

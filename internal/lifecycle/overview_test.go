@@ -7,8 +7,10 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jbigler/railswitch/internal/config"
+	"github.com/jbigler/railswitch/internal/proposals"
 	"github.com/jbigler/railswitch/internal/render"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/unithash"
@@ -396,6 +398,41 @@ func TestOverviewPushed(t *testing.T) {
 	for _, c := range e.f.Calls {
 		if c[0] == "git" {
 			t.Errorf("git call %q", c)
+		}
+	}
+}
+
+// D273, D289: the overview says whether the orchestrator runs and is
+// connected to its tools, and lists the proposals that haven't ended.
+func TestOverviewOrchestrator(t *testing.T) {
+	e, _ := overviewEnv(t, func(string, string) string { return "active/running" })
+	for _, title := range []string{"one", "two"} {
+		if _, err := proposals.Create(e.ws, proposals.Proposal{Kind: proposals.Issue, Title: title}, 0, time.Unix(5, 0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := proposals.Withdraw(e.ws, 1, time.Unix(6, 0)); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		ps, connections string
+		want            OverviewOrchestrator
+	}{
+		{"[]", "0", OverviewOrchestrator{Agent: "claude"}},
+		{psJSON(orchCtr), "0", OverviewOrchestrator{Agent: "claude", Running: true}},
+		{psJSON(orchCtr), "1", OverviewOrchestrator{Agent: "claude", Running: true, Tools: true}},
+	} {
+		e.f.On([]string{"podman", "ps"}, sys.Result{Stdout: []byte(c.ps)}, nil)
+		e.f.On([]string{"systemctl", "--user", "show"}, sys.Result{Stdout: []byte("Id=railswitch-orchestrator-filial.socket\nNConnections=" + c.connections + "\n")}, nil)
+		ov, err := e.l.Overview(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ov.Orchestrator == nil || *ov.Orchestrator != c.want {
+			t.Errorf("orchestrator %+v, want %+v", ov.Orchestrator, c.want)
+		}
+		if len(ov.Proposals) != 1 || ov.Proposals[0].ID != 2 || ov.Proposals[0].State != proposals.Waiting {
+			t.Errorf("proposals %+v, want the waiting one", ov.Proposals)
 		}
 	}
 }

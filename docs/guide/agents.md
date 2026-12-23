@@ -384,31 +384,30 @@ healthcare project no patient data: every agent reads them.
 
 ## Handing out work: the orchestrator
 
-```bash
-railswitch orchestrator        # join it in this terminal, starting it if needed
-railswitch orchestrator stop   # and end its conversation
-```
-
-One more agent per project, which you type to about the project as a
-whole: "make a worktree for PR 322 and run our PR review skill", "tell
+The dashboard's **Orchestrator** page has one more agent per project,
+which you type to about the project as a whole: "make a worktree for PR 322 and run our PR review skill", "tell
 feat-login to use option B", "file an issue for that". It sees the
 worktrees, their agents, issues and pull requests, but has no code, no
 shell and no GitHub login, and changes nothing itself. It makes
-proposals, and each waits for you:
+proposals. Each waits on a card beside its terminal until you press
+**Start** or **Send**, and you can change its text first. Start several at
+once: they are added one after another and start side by side. It works
+without the dashboard too:
 
 ```bash
+railswitch orchestrator        # join it in this terminal, starting it if needed
+railswitch orchestrator stop   # and end its conversation
 railswitch proposal ls
 railswitch proposal show 3                       # all of it, with its hash
 railswitch proposal approve 3 --hash <hash>
-railswitch proposal run 3                        # does it; twice for a new worktree
+railswitch proposal run 3                        # what the dashboard does by itself; twice for a new worktree
 ```
 
 Its own skills and instructions go in
 `~/.config/railswitch/orchestrator/claude/`, laid out as in Claude's home
 (`.claude/skills/<name>/SKILL.md`), for all your projects; it takes them at
 its next start. With several agents that can do this, mark one
-`orchestrator = true` in `project.toml`. A page for it in the dashboard
-comes next. The whole story: [The orchestrator](../orchestrator.md).
+`orchestrator = true` in `project.toml`. The whole story: [The orchestrator](../orchestrator.md).
 
 ## Claude's own memory
 

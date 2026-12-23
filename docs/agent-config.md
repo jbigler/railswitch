@@ -1,0 +1,161 @@
+# The worktree agent config
+
+Status: designed, not built yet (D284–D286). This page describes the
+feature as it will work; building it makes the code match it, then
+removes this line and the last section. Until then the dashboard and the
+guide say "default config", and D135 describes what it does.
+
+The **worktree agent config** is your saved setup for the agents in your
+worktrees: skills, plugins, instructions, theme and settings. You set one
+agent up the way you like, save it, and every worktree's agent has it.
+
+It is one of three setups, and each agent uses only its own:
+
+| Setup | Who uses it | Where it comes from |
+|---|---|---|
+| The repo's (`.claude/` in git) | Worktree agents in that repo | The repo |
+| Worktree agent config | Worktree agents | You, saved from a worktree |
+| Orchestrator config | Orchestrators | You (`docs/orchestrator.md`) |
+
+What only one project needs usually belongs in its repo, so the rest is
+yours, and you want it everywhere.
+
+## Saving it
+
+1. Change something in any worktree's agent: install a plugin, write a
+   skill, pick a theme. It applies in that worktree only.
+2. The Agent card shows **Unsaved config changes**.
+3. **Worktree agent config…** lists what was added, changed or removed:
+   skills, subagents, commands, plugins, hooks, instructions and
+   settings, each with its difference and a tick. Hooks, plugins and
+   anything else that runs commands are marked, since the agent can write
+   these files as well as you can.
+4. Untick what you don't want to share, then choose:
+   - **Save for all projects**, the usual choice.
+   - **Save for this project only**, for one that needs something
+     different.
+
+Saving is refused when a file changed after the list was shown; the list
+is then shown again. **Discard** puts the worktree's agent back to the
+saved config at its next start.
+
+**Only what you changed is saved.** Add skill X in one worktree and save,
+then skill Y in another that started before X existed: both are kept. When
+the item you changed was also changed in the saved config since your
+worktree's agent started, the list says you would replace a newer version.
+
+## All projects, or one
+
+A project uses its own config when it has one, **instead of** the one for
+all projects. The two are never merged, so there is one place each skill
+can come from.
+
+- The first **Save for this project only** starts from the config the
+  project uses then, plus what you ticked.
+- A project with its own config stops getting updates from the shared one.
+  The dialog says which one is in use, and **Use the shared config**
+  drops the project's own after a confirm.
+- Saving to the one your worktree doesn't use compares with that one. What
+  it has and your worktree lacks is listed as removed, not ticked.
+
+The default configs you had before this stay, each as its project's own,
+until you save one for all projects and switch.
+
+## What stays in sync
+
+| | Skills, subagents, commands, plugins | Settings, theme, instructions, hooks |
+|---|---|---|
+| **In a worktree** | Read from the saved config, read-only | A copy |
+| **After you save** | In every worktree, when its agent's container next starts | In new worktrees; in others when you apply it |
+
+Saving is enough to share a new skill or plugin, and a plugin that is on
+in the saved config is on in every worktree. For the second column, apply
+the config to **This worktree** or **Every worktree**, as today.
+
+A running agent keeps the version it started with, whole, until its
+container stops. Saved versions no container uses any more are removed at
+the next save.
+
+**A worktree's own version wins.** To improve a shared skill, change it in
+one worktree. That version is used there, and only there, until you save
+it; then the worktree goes back to reading the shared one. A skill of
+yours still wins over a repo skill of the same name, as Claude Code has
+it.
+
+**Plugins don't update themselves** in the saved config: it is read-only,
+and Claude Code turns updates off there. Update one in a worktree, then
+save.
+
+## Plugins you already have
+
+Today plugins sit in two volumes that every worktree's agent can write
+to: an agent can change the code another worktree's agent runs. Agents
+keep using those volumes until the project uses a config saved the new
+way, so an update of railswitch breaks nothing. Until then the Agent card
+says the plugins are shared and writable, with a link to save. After it,
+no agent mounts the volumes, and a plugin installed in a worktree goes to
+that worktree's home.
+
+## Where it lives
+
+- For all projects: `~/.config/railswitch/agent-config/<agent package>/`.
+- For one project: `<workspace>/.railswitch/agent-default/<agent>/`, where
+  it is today.
+
+Both hold the files the package's `[config] paths` lists, laid out as in
+the agent's home, and are mounted read-only at
+`/opt/railswitch/agent-default`. The package says which of them are read
+from there (`[config] shared`); its entrypoint puts them in place at each
+start. For `claude@1` that is a link in `~/.claude` for each skill,
+subagent and command the worktree has no version of its own for, and
+`CLAUDE_CODE_PLUGIN_SEED_DIR` for the plugins. The folder Claude Code
+reads an administrator's skills from (`/etc/claude-code`) won't do: skills
+there win over the worktree's own.
+
+## Commands
+
+The commands keep their names:
+
+- `railswitch agent default changes [<name>]`: the worktree's unsaved
+  config changes, with their hash.
+- `railswitch agent default promote [<name>] [--shared] [--item
+  <item>]… [--hash <hash>] [--all]`: saves them, for this project, or
+  with `--shared` for all. `--item` saves only those named. `--all`, as
+  today, also applies it to every other worktree.
+- `railswitch agent default apply [<name>] [--all]`: as today.
+- `railswitch agent default rm [<name>]`: drops the project's own config,
+  so it uses the shared one.
+
+## Security
+
+- No agent can write what another agent reads. A change crosses from one
+  worktree to the others only when you save it from a list that shows it.
+- That list is the check. An agent can edit its own setup, so read the
+  marked items before you save for all projects: they run in each one.
+- What is read from an agent's home is hostile: regular files only, no
+  symlinks followed, sizes and counts capped, as D135 has it.
+
+## To check while building
+
+- That a plugin in the seed folder loads in a worktree's container, that
+  `enabledPlugins` in the user's own settings turns it on, and that an
+  `installed_plugins.json` from before, which names the old paths, does no
+  harm.
+- Copying the plugins out of the old volumes at the first save: the files
+  aren't in the agent's home on the host.
+- Which keys of `.claude.json` count as config. Claude Code writes
+  counters and per-project state there all the time, which must never show
+  as unsaved changes. JSON files are compared and saved key by key.
+- Knowing what the agent started from, which "only what you changed"
+  needs. Record it on the host, not in the home the agent can write.
+  Agents started before the update have no record: show every difference.
+- Keeping an old version while a container mounts it. Today's save deletes
+  the folder it replaces, which would empty the mount under a running
+  agent.
+- That a skill linked from outside `~/.claude/skills` loads and finds its
+  own files, and that a link whose skill was removed is cleaned up.
+- Two projects with a `local:` agent package of the same name and
+  different content: the config for all projects goes by package name.
+- `docs/packs.md` (`[config] shared`), `docs/json.md`, `docs/dashboard.md`,
+  the contract files, and the guide's "A default config for every
+  worktree".

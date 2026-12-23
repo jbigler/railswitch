@@ -108,6 +108,28 @@ _Avoid_: background job
 A file that comes with an annotated or recorded request, such as a screenshot, kept on the host for the worktree's agents to read but never change, and deleted with the worktree.
 _Avoid_: upload, handoff, inbox item
 
+### Orchestrator
+
+**Orchestrator**:
+The agent a user types to on a project's page to hand out work: it picks or proposes the worktree and writes the first prompt, and the worktree's own agent does the work. It has no checkout of the project and changes nothing itself.
+_Avoid_: coordinator, host agent, lead, main agent
+
+**Proposal**:
+An action the orchestrator asks for, which runs only when the user approves it, as they edited it. There are three kinds: a new worktree with a first prompt, work or an answer for a worktree that exists, and a new issue.
+_Avoid_: request (that is the user's), suggestion, approval, card (how the page shows one)
+
+**Worktree agent config**:
+The user's saved setup for the agents in worktrees: skills, plugins, instructions and preferences, taken from the worktree where they set it up. It is saved for all projects or for one; a project with its own uses that instead of the shared one, never both.
+_Avoid_: default config, agent default (outside the command's name), seed, template, profile
+
+**Orchestrator config**:
+The user's saved setup for the orchestrator, the same in every project. It shares nothing with the worktree agent config.
+_Avoid_: default config, seed
+
+**Unsaved config changes**:
+What differs between the setup an agent has now, after the user or the agent changed it there, and the saved one it started from.
+_Avoid_: drift, dirty config, overrides
+
 ### Notes
 
 **Note**:

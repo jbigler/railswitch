@@ -272,8 +272,10 @@ or `<n>-context.jpg`, only names `agent request` writes, with
 
 - **Send the whiteboard**: the Whiteboard tab's picture as an
   attachment of a new request.
+- **Send to** the project's orchestrator instead of the page's worktree
+  (D282, `docs/orchestrator.md`).
 - An ACP chat with Claude Code (through `claude-agent-acp`) in the
-  dashboard.
+  dashboard, first for the orchestrator (D280).
 
 ## To check while building
 

@@ -7,7 +7,7 @@ Requires=railswitch-orchestrator-phx.socket
 After=railswitch-orchestrator-phx.socket
 
 [Container]
-Label=phx.unit-hash=8ebddae46280
+Label=phx.unit-hash=64c1ff322a3f
 Image=localhost/phx/agent-claude:elixir1.18.4-otp27-db10201b
 ContainerName=phx-orchestrator-agent-claude
 Network=phx-orchestrator-dev.network:alias=agent-claude
@@ -25,6 +25,7 @@ Volume=/WORKSPACES/phoenix/.railswitch/assets/claude/CLAUDE.md:/opt/railswitch/a
 Volume=/WORKSPACES/phoenix/.railswitch/assets/claude/ORCHESTRATOR.md:/opt/railswitch/agent/ORCHESTRATOR.md:ro,z
 Volume=/WORKSPACES/phoenix/.railswitch/assets/claude/memory.sh:/usr/local/bin/railswitch-memory:ro,z
 Volume=/WORKSPACES/phoenix/.railswitch/assets/claude/apply-default.sh:/usr/local/bin/railswitch-apply-default:ro,z
+Volume=/WORKSPACES/phoenix/.railswitch/assets/claude/link-shared.sh:/usr/local/bin/railswitch-link-shared:ro,z
 Volume=/WORKSPACES/phoenix/.railswitch/assets/claude/claude-status-hook.sh:/usr/local/bin/claude-status-hook.sh:ro,z
 Volume=/WORKSPACES/phoenix/.railswitch/assets/claude/entrypoints/entrypoint-claude.sh:/usr/local/bin/entrypoint-claude.sh:ro,z
 Volume=/WORKSPACES/phoenix/.railswitch/hooks/agent-tmux.conf:/usr/local/share/railswitch/agent-tmux.conf:ro,z

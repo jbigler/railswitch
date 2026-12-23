@@ -420,6 +420,9 @@ type AgentConfig struct {
 	// path: "<key>", "<key>.*" for each key inside it apart, "*" for every
 	// other one. A file not listed counts whole, key by key.
 	Keys map[string][]string `toml:"keys"`
+	// Shared are the directories of Paths whose entries the entrypoint puts
+	// in the home as links to the saved ones at AgentDefaultMount (D285).
+	Shared []string `toml:"shared"`
 	// Runs are what runs commands: paths, or "<path>#<key>[/<key>]".
 	Runs []string `toml:"runs"`
 	// Own is what the package's entrypoint writes there itself, never the

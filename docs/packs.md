@@ -683,11 +683,12 @@ removes the file. The built-in `claude@1` does it with its
 `apply-default.sh`.
 
 An item is an entry of a listed directory, a listed file, or a key of a
-listed `.json` file. Three more `[config]` fields say what to make of them
+listed `.json` file. Four more `[config]` fields say what to make of them
 (D286), each optional:
 
 | Field | What it holds |
 |---|---|
+| `shared` | Directories of `paths` that the agent reads from the saved config, read-only (D285). At every start the entrypoint puts each saved entry the home doesn't have in the home as a link to `/opt/railswitch/agent-default/<path>`, and removes such a link whose entry is gone. That link is how railswitch tells the saved one from the worktree's own. `claude@1` does it with its `link-shared.sh` |
 | `[config.keys]` | For a `.json` file of `paths`, the keys that are config: `"<key>"`, `"<key>.*"` for each key inside it on its own, `"*"` for every other one. The rest is never listed or saved. A file without an entry counts whole, key by key |
 | `runs` | What runs commands: paths, or `"<path>#<key>[/<key>]"`. Marked in `agent default changes`, as is a directory with an executable file |
 | `own` | What the entrypoint writes there itself, so that it never shows as the user's change: a line of a text file, a string in a `.json` file (its object is left out), or an item's ID |

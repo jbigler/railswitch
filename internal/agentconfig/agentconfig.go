@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -50,6 +51,9 @@ type Config struct {
 	rules pack.AgentConfig
 	items map[string]item
 	rest  map[string]map[string]any // the JSON files' keys that rules doesn't list
+	// linked are the entries of rules.Shared that a home reads from the
+	// saved config: no change, whatever that one holds by now.
+	linked map[string]bool
 }
 
 type item struct {
@@ -66,7 +70,10 @@ type Change struct {
 	Change string `json:"change"` // added, changed or removed
 	Runs   bool   `json:"runs"`   // it runs commands, or can
 	Newer  bool   `json:"newer"`  // the saved one changed since the agent took it
-	Diff   string `json:"diff"`   // from the saved one; hostile until Printable
+	// Pick: saving all changes takes it. Not when the home lacks a saved
+	// item that it may never have had, or that is one every worktree reads.
+	Pick bool   `json:"pick"`
+	Diff string `json:"diff"` // from the saved one; hostile until Printable
 
 	from, to string
 }
@@ -82,10 +89,86 @@ func Copy(home, dir string, rules pack.AgentConfig) (*Config, error) {
 		}
 	}
 	cfg, err := Read(dir, rules)
-	if cfg != nil {
-		cfg.Skipped = c.Skipped
+	if err != nil {
+		return nil, err
 	}
-	return cfg, err
+	if cfg.linked, err = links(home, rules); err != nil {
+		return nil, err
+	}
+	for _, p := range c.Skipped {
+		if !cfg.linked[p] {
+			cfg.Skipped = append(cfg.Skipped, p)
+		}
+	}
+	return cfg, nil
+}
+
+// links are the entries of rules.Shared in home that link to the same entry
+// of the saved config, by what the link says: it is never followed.
+func links(home string, rules pack.AgentConfig) (map[string]bool, error) {
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	out := map[string]bool{}
+	for _, p := range rules.Shared {
+		if fi, err := root.Lstat(p); err != nil || !fi.IsDir() {
+			continue
+		}
+		f, err := root.Open(p)
+		if err != nil {
+			return nil, err
+		}
+		ents, err := f.ReadDir(maxFiles)
+		f.Close()
+		if err != nil && !errors.Is(err, io.EOF) {
+			return nil, err
+		}
+		for _, e := range ents {
+			id := path.Join(p, e.Name())
+			if to, err := root.Readlink(id); err == nil && to == path.Join(pack.AgentDefaultMount, id) {
+				out[id] = true
+			}
+		}
+	}
+	return out, nil
+}
+
+// shared reports whether id is an entry of a directory in rules.Shared.
+func shared(rules pack.AgentConfig, id string) bool {
+	return slices.ContainsFunc(rules.Shared, func(p string) bool { return strings.HasPrefix(id, p+"/") })
+}
+
+// Start brings base, what an agent started from, up to date for a new start
+// of its container: of the shared entries it gets the saved ones, except
+// where home has its own.
+func Start(home string, saved *Config, base map[string]string) error {
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	ids := slices.Collect(maps.Keys(base))
+	for id := range saved.items {
+		if _, ok := base[id]; !ok {
+			ids = append(ids, id)
+		}
+	}
+	for _, id := range ids {
+		if !shared(saved.rules, id) {
+			continue
+		}
+		if fi, err := root.Lstat(id); err == nil && fi.Mode()&fs.ModeSymlink == 0 {
+			continue
+		}
+		if it, ok := saved.items[id]; ok {
+			base[id] = it.hash
+		} else {
+			delete(base, id)
+		}
+	}
+	return nil
 }
 
 // Read is the config in dir, a folder only railswitch writes; an absent one
@@ -296,16 +379,19 @@ func Changes(home, saved *Config, base map[string]string) ([]Change, error) {
 	slices.Sort(ids)
 	out := []Change{}
 	for _, id := range ids {
+		if home.linked[id] {
+			continue
+		}
 		h, s := home.items[id], saved.items[id]
 		if h.hash == s.hash || base != nil && h.hash == base[id] {
 			continue // the same, or changed in the saved one only
 		}
-		ch := Change{ID: id, Change: "changed", Newer: base != nil && s.hash != base[id], from: s.hash, to: h.hash}
+		ch := Change{ID: id, Change: "changed", Pick: true, Newer: base != nil && s.hash != base[id], from: s.hash, to: h.hash}
 		switch {
 		case s.hash == "":
 			ch.Change = "added"
 		case h.hash == "":
-			ch.Change = "removed"
+			ch.Change, ch.Pick = "removed", base != nil && !shared(home.rules, id)
 		}
 		ch.Runs = h.exec || slices.ContainsFunc(home.rules.Runs, func(r string) bool {
 			return id == r || strings.HasPrefix(id, r+"/") || strings.HasPrefix(id, r+"#")

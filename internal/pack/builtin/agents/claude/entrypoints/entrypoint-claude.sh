@@ -26,6 +26,12 @@ if [ -f "$REQUEST" ]; then
   rm -f "$REQUEST"
 fi
 
+# Skills, subagents and commands are read from the saved config, read-only,
+# unless this worktree has its own (D285). The orchestrator has copies.
+if [ -z "${RAILSWITCH_ORCHESTRATOR:-}" ]; then
+  /usr/local/bin/railswitch-link-shared /opt/railswitch/agent-default "$HOME"
+fi
+
 # Claude reads MCP servers and project trust from ~/.claude.json.
 CLAUDE_JSON="$HOME/.claude.json"
 [ -f "$CLAUDE_JSON" ] || echo '{}' > "$CLAUDE_JSON"

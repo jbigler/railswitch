@@ -267,3 +267,51 @@ func TestHostileHome(t *testing.T) {
 		t.Error("a JSON file that is no object was read")
 	}
 }
+
+// D285: an entry the home reads from the saved config is no change, whatever
+// that one holds by now; its own version of one is.
+func TestShared(t *testing.T) {
+	rules := rules
+	rules.Shared = []string{".a/skills"}
+	home := tree(t, map[string]string{".a/skills/own/S.md": "mine", ".a/skills/made/S.md": "new"})
+	link := func(name, to string) {
+		t.Helper()
+		if err := os.Symlink(to, filepath.Join(home, ".a/skills", name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link("read", pack.AgentDefaultMount+"/.a/skills/read")
+	link("other", pack.AgentDefaultMount+"/.a/skills/read") // not its own entry: the agent's link
+	link("away", "/etc")
+	c, err := Copy(home, t.TempDir(), rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{".a/skills/away", ".a/skills/other"}; !slices.Equal(slices.Sorted(slices.Values(c.Skipped)), want) {
+		t.Errorf("skipped %q, want %q", c.Skipped, want)
+	}
+	saved, err := Read(tree(t, map[string]string{
+		".a/skills/read/S.md": "r2", ".a/skills/own/S.md": "o1", ".a/skills/gone/S.md": "g", ".a/skills/later/S.md": "l", ".a/ME.md": "me\n",
+	}), rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := saved.Hashes()
+	base := map[string]string{".a/skills/gone": all[".a/skills/gone"], ".a/ME.md": all[".a/ME.md"], ".a/skills/own": "old", ".a/skills/dropped": "x"}
+	got := changes(t, c, saved, base)
+	if want := []string{"removed .a/ME.md", "removed .a/skills/gone", "added .a/skills/made", "changed .a/skills/own newer"}; !slices.Equal(list(got), want) {
+		t.Errorf("changes %q, want %q", list(got), want)
+	}
+	for _, ch := range got { // every worktree reads gone: it goes only when named
+		if want := ch.ID != ".a/skills/gone"; ch.Pick != want {
+			t.Errorf("%s: pick %t", ch.ID, ch.Pick)
+		}
+	}
+	// At the next start the agent gets what is saved, but for its own.
+	if err := Start(home, saved, base); err != nil {
+		t.Fatal(err)
+	}
+	if base[".a/skills/read"] != all[".a/skills/read"] || base[".a/skills/later"] != all[".a/skills/later"] || base[".a/skills/own"] != "old" || base[".a/skills/dropped"] != "" || base[".a/ME.md"] == "" {
+		t.Errorf("base after a start: %v", base)
+	}
+}

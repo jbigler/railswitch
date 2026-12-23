@@ -172,3 +172,80 @@ func TestClaudeOrchestrator(t *testing.T) {
 		t.Errorf("worktree agent: claude %q", got)
 	}
 }
+
+// D285: the home reads the saved skills, subagents and commands through
+// links, unless it has its own version of one.
+func TestClaudeLinkShared(t *testing.T) {
+	saved, home := t.TempDir(), t.TempDir()
+	write := func(root, p, s string, mode os.FileMode) {
+		t.Helper()
+		f := filepath.Join(root, ".claude", p)
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte(s), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, r := range []string{saved, home} {
+		write(r, "skills/same/SKILL.md", "same", 0o644)
+		write(r, "agents/same.md", "same", 0o644)
+		write(r, "skills/runs/go.sh", "x", map[string]os.FileMode{saved: 0o644, home: 0o755}[r])
+	}
+	write(saved, "skills/new thing/SKILL.md", "new", 0o644)
+	write(saved, "skills/mine/SKILL.md", "saved", 0o644)
+	write(home, "skills/mine/SKILL.md", "changed here", 0o644)
+	write(home, "skills/only/SKILL.md", "made here", 0o644)
+	write(saved, "commands/c.md", "c", 0o644)
+	at := func(p string) string { return filepath.Join(home, ".claude", p) }
+	for l, to := range map[string]string{"skills/gone": filepath.Join(saved, ".claude/skills/gone"), "skills/elsewhere": "/nowhere"} {
+		if err := os.Symlink(to, at(l)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func() {
+		t.Helper()
+		if out, err := exec.Command("sh", "builtin/agents/claude/link-shared.sh", saved, home).CombinedOutput(); err != nil || len(out) > 0 {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	check := func(when string, links, own, none []string) {
+		t.Helper()
+		for _, p := range links {
+			if to, _ := os.Readlink(at(p)); to != filepath.Join(saved, ".claude", p) {
+				t.Errorf("%s: %s links to %q", when, p, to)
+			}
+		}
+		for _, p := range own {
+			if fi, err := os.Lstat(at(p)); err != nil || fi.Mode()&os.ModeSymlink != 0 {
+				t.Errorf("%s: %s isn't the home's own: %v", when, p, err)
+			}
+		}
+		for _, p := range none {
+			if _, err := os.Lstat(at(p)); err == nil {
+				t.Errorf("%s: %s is there", when, p)
+			}
+		}
+	}
+	links := []string{"skills/same", "agents/same.md", "skills/new thing", "commands/c.md"}
+	own := []string{"skills/runs", "skills/mine", "skills/only"}
+	run()
+	check("first", links, own, []string{"skills/gone"})
+	if to, _ := os.Readlink(at("skills/elsewhere")); to != "/nowhere" {
+		t.Errorf("the user's own link: %q", to)
+	}
+	// The home's version is saved, and another is taken out.
+	write(saved, "skills/mine/SKILL.md", "changed here", 0o644)
+	if err := os.RemoveAll(filepath.Join(saved, ".claude", "skills", "new thing")); err != nil {
+		t.Fatal(err)
+	}
+	run()
+	check("after a save", []string{"skills/mine", "skills/same"}, []string{"skills/only"}, []string{"skills/new thing"})
+	// Nothing saved, nothing there: no folder is made.
+	home = t.TempDir()
+	saved = t.TempDir()
+	run()
+	if _, err := os.Stat(filepath.Join(home, ".claude")); err == nil {
+		t.Error("made folders for nothing")
+	}
+}

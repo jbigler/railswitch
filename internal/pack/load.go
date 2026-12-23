@@ -960,6 +960,11 @@ func (l *loader) checkAgent(dir string, a *Agent) bool {
 			l.add(file, "config.paths[%d]: %q is listed twice", i, p)
 		}
 	}
+	for i, p := range a.Config.Shared {
+		if !slices.Contains(a.Config.Paths, p) {
+			l.add(file, "config.shared[%d]: %q is not one of config.paths", i, p)
+		}
+	}
 	for p := range a.Config.Keys {
 		if !slices.Contains(a.Config.Paths, p) || !strings.HasSuffix(p, ".json") {
 			l.add(file, "config.keys: %q is not a .json file of config.paths", p)

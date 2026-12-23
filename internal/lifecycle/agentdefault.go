@@ -195,10 +195,8 @@ func (l *L) PromoteAgentDefault(ctx context.Context, slug, name string, o Promot
 	}
 	r := &PromoteResult{Agent: a.Name, Skipped: c.Skipped, Used: c.Used}
 	for _, ch := range c.Changes {
-		// Without a record of what the agent started from, what it lacks may
-		// never have been here: it goes only when named.
 		switch {
-		case slices.Contains(o.Items, ch.ID), o.Items == nil && (c.Recorded || ch.Change != "removed"):
+		case slices.Contains(o.Items, ch.ID), o.Items == nil && ch.Pick:
 			r.Saved = append(r.Saved, ch.ID)
 		case o.Items == nil:
 			r.Kept = append(r.Kept, ch.ID)
@@ -441,6 +439,30 @@ func (l *L) recordNewHomes(m *render.Model) error {
 			return fmt.Errorf("the saved config of %s: %w", a.Name, err)
 		}
 		if err := l.recordAgentBases(m, a, saved.Hashes()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// recordStarts brings what slug's agents started from up to date before
+// their containers start: running names those that keep running.
+func (l *L) recordStarts(m *render.Model, in *render.Instance, slug string, running []string) error {
+	for _, a := range m.Inputs.Stack.Agents {
+		home := filepath.Join(in.Values["agent.home"], a.Name)
+		base := readAgentBase(m, slug, a.Name)
+		if len(a.Agent.Config.Shared) == 0 || base == nil || slices.Contains(running, a.Name) || defaultPending(home) {
+			continue // a pending home takes all of it: recordNewHomes
+		}
+		dir, _ := configDir(m, a)
+		saved, err := agentconfig.Read(dir, a.Agent.Config)
+		if err != nil {
+			return fmt.Errorf("the saved config of %s: %w", a.Name, err)
+		}
+		if err := agentconfig.Start(home, saved, base); err != nil {
+			return err
+		}
+		if err := writeAgentBase(m, slug, a.Name, base); err != nil {
 			return err
 		}
 	}

@@ -1,9 +1,10 @@
 # The worktree agent config
 
-Status: two parts are built, on the command line: listing the unsaved
-changes and saving only those you pick (D286, D292), and one config for all
-projects or a project's own (D284, D293). Not built yet: skills and plugins
-read from the saved config (D285, D291), and the dashboard's list. Building
+Status: built, on the command line: listing the unsaved changes and saving
+only those you pick (D286, D292), one config for all projects or a
+project's own (D284, D293), and skills, subagents and commands read from
+the saved config (D285, D295). Not built yet: the same for plugins (D291;
+they are still in the project's shared volumes), and the dashboard's list. Building
 them makes the code match this page, then removes this line and the last
 section. Until then the dashboard saves every change, for its project only,
 and D135 describes how a worktree takes a config.
@@ -94,9 +95,16 @@ newest.
 one worktree. The shared one is read-only there, so the agent first puts a
 copy in its place, as its instructions say. That version is used there, and
 only there, until you save it; then the worktree goes back to reading the
-shared one. A skill of
-yours still wins over a repo skill of the same name, as Claude Code has
-it.
+shared one. A skill of yours still wins over a repo skill of the same name,
+as Claude Code has it.
+
+**A shared skill goes only when you name it** (D295). One you delete in a
+worktree is listed as removed, not ticked, and is back at the agent's next
+start.
+
+A worktree whose agent got its config before this has copies. Those that
+match the saved ones become links at its next start; one that differs
+counts as the worktree's own until you save it or apply the config.
 
 **Plugins don't update themselves**: the saved config is read-only, and
 railswitch turns Claude Code's own updates off. Update one in a worktree
@@ -182,8 +190,6 @@ The commands keep their names:
   config came from `promote` starts at the prompt, with no question. The
   records of plugins and marketplaces hold dates and paths, which are no
   change of yours.
-- That a linked skill finds its own files when the agent runs it. That it
-  loads is checked, as are linked subagents and commands.
 - Two projects with a `local:` agent package of the same name for different
   agents: the config for all projects goes by package name, so they would
   share one. (Versions of one package may: D293.)

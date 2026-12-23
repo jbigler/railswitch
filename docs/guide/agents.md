@@ -455,10 +455,13 @@ railswitch proposal approve 3 --hash <hash>
 railswitch proposal run 3                        # what the dashboard does by itself; twice for a new worktree
 ```
 
-Its own skills and instructions go in
-`~/.config/railswitch/orchestrator/claude/`, laid out as in Claude's home
-(`.claude/skills/<name>/SKILL.md`), for all your projects; it takes them at
-its next start. With several agents that can do this, mark one
+It has its own skills, instructions and settings, one set for all your
+projects. Ask it for a skill, or pick a theme in it, then save that from
+its page under **Orchestrator config…** (or `railswitch orchestrator config
+save`). Or put files in `~/.config/railswitch/orchestrator/claude/`
+yourself, laid out as in Claude's home (`.claude/skills/<name>/SKILL.md`).
+Every project's orchestrator takes what changed there when it next starts,
+and keeps what you changed inside it. With several agents that can do this, mark one
 `orchestrator = true` in `project.toml`. The whole story: [The orchestrator](../orchestrator.md).
 
 ## Claude's own memory

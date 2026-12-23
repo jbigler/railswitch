@@ -9,6 +9,7 @@ rewrites or moves a card that waits for the user (D290). */}}
 <main class="grid orch">
 <section class="left">
 <div class="orch-hd"><h1>Orchestrator</h1><span class="sp"></span>
+<span class="yellow" data-unsaved="{{.ConfigURL}}-unsaved"></span><a class="ln" href="{{.ConfigURL}}" data-dialog="agentdefault">Orchestrator config…</a>
 <form method="post" action="{{.StopURL}}" data-post data-confirm="Stop the orchestrator? Its conversation ends; the proposals stay."><button class="ln danger">Stop</button></form></div>
 <div id="orch-term" data-term="{{.TTY}}"></div>
 {{template "orch-state" .Cards}}
@@ -19,6 +20,7 @@ rewrites or moves a card that waits for the user (D290). */}}
 </section>
 </main>
 {{template "common-dialogs" .}}
+<dialog id="agentdefault" class="dlg"></dialog>
 </body>
 </html>
 {{end}}

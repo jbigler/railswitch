@@ -113,18 +113,51 @@ func configChanges(m *render.Model, in *render.Instance, a *pack.ChosenAgent, sl
 	if c.Used { // the agent started from no other
 		c.base = readAgentBase(m, slug, a.Name)
 	}
-	c.Recorded = c.base != nil
 	if c.Pending = defaultPending(home); !c.Pending {
 		if c.home, err = agentconfig.Copy(home, tmp, a.Agent.Config); err != nil {
 			return nil, fmt.Errorf("agent %s: %w", a.Name, err)
 		}
+	}
+	return c, c.compare()
+}
+
+// compare lists what c.home changed.
+func (c *ConfigChanges) compare() (err error) {
+	c.Recorded = c.base != nil
+	if !c.Pending {
 		if c.Changes, err = agentconfig.Changes(c.home, c.saved, c.base); err != nil {
-			return nil, err
+			return err
 		}
 		c.Skipped = append(c.Skipped, c.home.Skipped...)
 	}
 	c.Hash = agentconfig.Hash(c.Changes)
-	return c, nil
+	return nil
+}
+
+// choose is what saving takes of the changes: items, or without them each
+// that Pick marks, the others kept. hash, if any, must be the list's; what
+// and list name the config and the command that lists it.
+func (c *ConfigChanges) choose(items []string, hash, what, list string) (saved, kept []string, err error) {
+	switch {
+	case c.Pending:
+		return nil, nil, fmt.Errorf("%s takes the saved one at its agent's next start, which replaces what it has now (kept in its home's backup): nothing to save until then", what)
+	case hash != "" && hash != c.Hash:
+		return nil, nil, fmt.Errorf("%s changed since it was listed: list it again (%s)", what, list)
+	}
+	for _, ch := range c.Changes {
+		switch {
+		case slices.Contains(items, ch.ID), items == nil && ch.Pick:
+			saved = append(saved, ch.ID)
+		case items == nil:
+			kept = append(kept, ch.ID)
+		}
+	}
+	for _, id := range items {
+		if !slices.Contains(saved, id) {
+			return nil, nil, &UsageError{Msg: fmt.Sprintf("%q is no change of %s (%s)", id, what, list)}
+		}
+	}
+	return saved, kept, nil
 }
 
 // configDir is the folder of the saved config agent a uses in m's project,
@@ -188,25 +221,9 @@ func (l *L) PromoteAgentDefault(ctx context.Context, slug, name string, o Promot
 	if err != nil {
 		return nil, err
 	}
-	switch {
-	case c.Pending:
-		return nil, fmt.Errorf("agent %s in %s takes the saved config at its next start, which replaces what it has now (kept in its home's backup): nothing to save until then", a.Name, slug)
-	case o.Hash != "" && o.Hash != c.Hash:
-		return nil, fmt.Errorf("agent %s's config in %s changed since it was listed: list it again (railswitch agent default changes %s)", a.Name, slug, a.Name)
-	}
 	r := &PromoteResult{Agent: a.Name, Skipped: c.Skipped, Used: c.Used}
-	for _, ch := range c.Changes {
-		switch {
-		case slices.Contains(o.Items, ch.ID), o.Items == nil && ch.Pick:
-			r.Saved = append(r.Saved, ch.ID)
-		case o.Items == nil:
-			r.Kept = append(r.Kept, ch.ID)
-		}
-	}
-	for _, id := range o.Items {
-		if !slices.Contains(r.Saved, id) {
-			return nil, &UsageError{Msg: fmt.Sprintf("%q is no change of agent %s's config in %s (railswitch agent default changes %s)", id, a.Name, slug, a.Name)}
-		}
+	if r.Saved, r.Kept, err = c.choose(o.Items, o.Hash, fmt.Sprintf("agent %s's config in %s", a.Name, slug), "railswitch agent default changes "+a.Name); err != nil {
+		return nil, err
 	}
 	if len(r.Saved) > 0 {
 		if err := agentconfig.Merge(c.home, c.saved, r.Saved, to, c.Shared); err != nil {

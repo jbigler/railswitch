@@ -48,6 +48,16 @@ type signerRevoke struct {
 	Fingerprint string `json:"fingerprint"`
 }
 
+// orchConfigs are the saved orchestrator configs, by agent package (D297).
+type orchConfigs struct {
+	Path     string `json:"path"`
+	Packages []struct {
+		Path   string   `json:"path"`
+		Skills []string `json:"skills"`
+		Files  []string `json:"files"`
+	} `json:"packages"`
+}
+
 type machineView struct {
 	Title, Prefix string
 	Header        headerView
@@ -57,6 +67,8 @@ type machineView struct {
 	Jobs          jobsView
 
 	Error          string
+	Orch           orchConfigs
+	OrchError      string
 	Templates      []templateRow
 	TemplatesError string
 	Libraries      []signerLibView
@@ -100,6 +112,11 @@ func (s *Server) machinePage(w http.ResponseWriter, r *http.Request) {
 				v.OfficeSets = append(v.OfficeSets, e)
 			}
 		}
+	}
+	if cs, err := readJSON[orchConfigs](r.Context(), s.c.CLI, "orchestrator", "config", "ls"); err != nil {
+		v.OrchError = err.Error()
+	} else {
+		v.Orch = cs
 	}
 	if ls, err := readTemplates(r.Context(), s.c.CLI); err != nil {
 		v.TemplatesError = err.Error()

@@ -42,7 +42,6 @@ func TestOrchestratorUnit(t *testing.T) {
 		"WS/.railswitch/hooks/railswitch-notes.sh:/usr/local/bin/railswitch-notes:ro,z",
 		"/run/user/1000/railswitch/filial:/run/railswitch/mcp:ro,z",
 		"WS/.railswitch/hooks/railswitch-mcp.sh:/usr/local/bin/railswitch-mcp:ro,z",
-		"/home/dev/.config/railswitch/orchestrator/claude:/opt/railswitch/agent-default:ro,z",
 		"WS/.railswitch/assets/claude/CLAUDE.md:/opt/railswitch/agent/CLAUDE.md:ro,z",
 		"WS/.railswitch/assets/claude/ORCHESTRATOR.md:/opt/railswitch/agent/ORCHESTRATOR.md:ro,z",
 		"WS/.railswitch/assets/claude/memory.sh:/usr/local/bin/railswitch-memory:ro,z",
@@ -113,8 +112,8 @@ func TestOrchestratorEnv(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, d := range []string{".railswitch/agent-home/orchestrator/claude"} {
-		if !slices.Contains(p.Homes, d) || !slices.Contains(p.DefaultHomes, d) {
-			t.Errorf("%s is not a home that takes the config", d)
+		if !slices.Contains(p.Homes, d) || slices.Contains(p.DefaultHomes, d) {
+			t.Errorf("%s is no home, or its package's script would apply the worktree agents' config there", d)
 		}
 	}
 	if _, ok := p.Files[".railswitch/env/orchestrator/agent-claude.env"]; !ok || !slices.Contains(p.StatusDirs, ".railswitch/status/orchestrator") {

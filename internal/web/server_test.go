@@ -74,7 +74,7 @@ func TestActions(t *testing.T) {
 		{"allow live meta", "/p/ftest/b/fw-allow/web", form("host", "meta:github", "for", "10m"), 422, nil, "not a host"},
 		{"allow live floor", "/p/ftest/b/fw-allow/web", form("host", "169.254.169.254", "for", "10m"), 422, nil, "not a host"},
 		{"allow live unknown service", "/p/ftest/b/fw-allow/nope", form("host", "pay.example.com", "for", "10m"), 404, nil, ""},
-		{"agent config save", "/p/ftest/b/agent-default/promote", form("name", "claude", "hash", "sha256:h", "shared", "1", "item", ".claude/skills/x", "item", "--all"), 202, append(slices.Clone(wsb), "agent", "default", "promote", "claude", "--hash=sha256:h", "--shared", "--item=.claude/skills/x", "--item=--all"), ""},
+		{"agent config save", "/p/ftest/b/agent-default/promote", form("name", "claude", "hash", "sha256:h", "shared", "1", "item", ".claude/skills/x", "item", "--all"), 202, append(slices.Clone(wsb), "agent", "default", "promote", "claude", "--hash=sha256:h", "--item=.claude/skills/x", "--item=--all", "--shared"), ""},
 		{"agent config save for the project", "/p/ftest/b/agent-default/promote", form("name", "claude", "hash", "sha256:h", "item", "a"), 202, append(slices.Clone(wsb), "agent", "default", "promote", "claude", "--hash=sha256:h", "--item=a"), ""},
 		{"agent config save nothing", "/p/ftest/b/agent-default/promote", form("name", "claude", "hash", "sha256:h"), 422, nil, "Tick what to save"},
 		{"agent config save unseen", "/p/ftest/b/agent-default/promote", form("name", "claude", "item", "a"), 422, nil, "Tick what to save"},

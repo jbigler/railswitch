@@ -150,6 +150,7 @@ function afterSwap(id) {
     markCurrent();
     const key = $("#orch-link")?.dataset.key || "";
     if (view === "orchestrator" && key !== orchKey) loadCards();
+    if (view === "orchestrator") showUnsaved();
     orchKey = key;
     // Worktrees returns to the worktree last shown (after markCurrent,
     // which matches the plain link).

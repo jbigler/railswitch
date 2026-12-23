@@ -653,7 +653,8 @@ It needs an `entrypoint`, which must limit the agent when
 writes a file, and `/usr/local/bin/railswitch-mcp` as its only MCP server.
 In that container the package gets its own `[[mounts]]` files and its
 `[env]` without values that hold a placeholder, but no `[[shared]]` volume
-and no `setup`.
+and no `setup`. Its `[config]` works there too, without the entrypoint's
+help: railswitch puts what is saved in the home before each start (D297).
 
 An agent run as a service (D142) runs its `entrypoint`, then its `[unit]
 exec` words (or the user's arguments), in a tmux session inside its

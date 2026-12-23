@@ -7,7 +7,7 @@ Requires=railswitch-orchestrator-phx.socket
 After=railswitch-orchestrator-phx.socket
 
 [Container]
-Label=phx.unit-hash=64c1ff322a3f
+Label=phx.unit-hash=2a6cd4f94d7a
 Image=localhost/phx/agent-claude:elixir1.18.4-otp27-db10201b
 ContainerName=phx-orchestrator-agent-claude
 Network=phx-orchestrator-dev.network:alias=agent-claude
@@ -20,7 +20,6 @@ Volume=/WORKSPACES/phoenix/notes:/home/appuser/notes:ro,z
 Volume=/WORKSPACES/phoenix/.railswitch/hooks/railswitch-notes.sh:/usr/local/bin/railswitch-notes:ro,z
 Volume=/run/user/1000/railswitch/phx:/run/railswitch/mcp:ro,z
 Volume=/WORKSPACES/phoenix/.railswitch/hooks/railswitch-mcp.sh:/usr/local/bin/railswitch-mcp:ro,z
-Volume=/home/dev/.config/railswitch/orchestrator/claude:/opt/railswitch/agent-default:ro,z
 Volume=/WORKSPACES/phoenix/.railswitch/assets/claude/CLAUDE.md:/opt/railswitch/agent/CLAUDE.md:ro,z
 Volume=/WORKSPACES/phoenix/.railswitch/assets/claude/ORCHESTRATOR.md:/opt/railswitch/agent/ORCHESTRATOR.md:ro,z
 Volume=/WORKSPACES/phoenix/.railswitch/assets/claude/memory.sh:/usr/local/bin/railswitch-memory:ro,z

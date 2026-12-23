@@ -937,6 +937,27 @@ ever in gh's arguments. The title is at most 256 characters and the
 description at most 65536 bytes, both UTF-8. It prints `opened #43: <url>`
 and has no `--json`: it is a write.
 
+## `orchestrator config changes`
+
+What the project's orchestrator changed of its config (D279, D297): the same
+document as [`agent default changes`](#agent-default-changes-name---shared)
+prints, with `shared` and `used` always `true`. `orchestrator config save`
+takes its `hash` and its changes' `id`s. An orchestrator that never started
+is `pending`.
+
+## `orchestrator config ls`
+
+The orchestrator configs saved on this machine. It needs no project.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `path` | string | The folder that holds them. |
+| `packages` | array | One per agent package with a folder there, by name; `[]` for none. |
+| `packages[].package` | string | The agent package. |
+| `packages[].path` | string | Its folder, laid out as the agent's home. |
+| `packages[].skills` | array | The names of the folders in it that have a `SKILL.md`. |
+| `packages[].files` | array | The other files, relative to `path`. What a `.git` holds is left out. |
+
 ## `proposal ls`
 
 What the project's orchestrator proposes (D272, `docs/orchestrator.md`),

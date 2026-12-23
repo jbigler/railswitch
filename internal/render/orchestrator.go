@@ -67,9 +67,6 @@ func (b *builder) orchestrator() (*Model, error) {
 		{Source: literal(machine.OrchestratorSocketDir(b.in.Host.RuntimeDir, b.m.Prefix)), Target: mcpMount, Options: "ro,z"},
 		{Source: literal(b.ws(mcpBridgeRel)), Target: mcpBridge, Options: "ro,z"},
 	}
-	if len(ag.Config.Paths) > 0 {
-		s.Mounts = append(s.Mounts, Mount{Source: literal(machine.OrchestratorConfigDir(b.in.ConfigDir, ag.Name)), Target: pack.AgentDefaultMount, Options: "ro,z"})
-	}
 	// The package's own files only: another source is a host path or a
 	// worktree's.
 	files := slices.DeleteFunc(slices.Clone(ag.Mounts), func(mt pack.Mount) bool {

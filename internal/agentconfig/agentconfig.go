@@ -773,7 +773,7 @@ func Changes(home, saved *Config, base map[string]string) ([]Change, error) {
 		}
 		a, cutA := clip(a)
 		b, cutB := clip(b)
-		ch.Diff = textdiff.Unified("saved", "this worktree", safefile.Spelled(a), safefile.Spelled(b))
+		ch.Diff = textdiff.Unified("saved", "unsaved", safefile.Spelled(a), safefile.Spelled(b))
 		if len(ch.Diff) > maxDiff {
 			ch.Diff, cutA = strings.ToValidUTF8(ch.Diff[:maxDiff], ""), true
 		}
@@ -942,6 +942,131 @@ func Merge(home, saved *Config, ids []string, dir string, rest bool) error {
 		}
 	}
 	return nil
+}
+
+// Due are the items an agent takes from the saved config at its start: those
+// that differ and that nobody changed in its home since it took them, by
+// base, which becomes what it has then.
+func Due(home, saved *Config, base map[string]string) []string {
+	all := map[string]bool{}
+	for _, m := range []map[string]string{home.Hashes(), saved.Hashes(), base} {
+		for id := range m {
+			all[id] = true
+		}
+	}
+	var ids []string
+	for _, id := range slices.Sorted(maps.Keys(all)) {
+		h, s := home.items[id].hash, saved.items[id].hash
+		if h != s {
+			if h != base[id] {
+				continue
+			}
+			ids = append(ids, id)
+		}
+		if base[id] = s; s == "" {
+			delete(base, id)
+		}
+	}
+	return ids
+}
+
+// Put replaces the items ids of have in dir, the folder it was copied from,
+// with those of from, and removes there what from lacks. The rest of dir,
+// which can be an agent's home and so hostile, stays as it is. It knows no
+// rules.Folders.
+func Put(dir *os.Root, have, from *Config, ids []string) error {
+	src, err := os.OpenRoot(from.dir)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	const part = ".railswitch-new" // each file is whole before it takes the old one's place
+	defer dir.RemoveAll(part)
+	put := func(p string, write func(tmp *os.Root) error) error {
+		if err := errors.Join(dir.RemoveAll(part), dir.MkdirAll(path.Join(part, path.Dir(p)), 0o755), dir.MkdirAll(path.Dir(p), 0o755)); err != nil {
+			return err
+		}
+		tmp, err := dir.OpenRoot(part)
+		if err != nil {
+			return err
+		}
+		defer tmp.Close()
+		if err := write(tmp); err != nil {
+			return err
+		}
+		if err := dir.RemoveAll(p); err != nil {
+			return err
+		}
+		return dir.Rename(path.Join(part, p), p)
+	}
+	t := &safefile.TreeCopy{Files: maxFiles, Bytes: maxBytes}
+	files := map[string]map[string]any{}
+	for _, id := range ids {
+		it, ok := from.items[id]
+		if !ok {
+			if it = have.items[id]; it.path == "" {
+				continue
+			}
+		}
+		switch {
+		case it.keys != nil:
+			top := files[it.path]
+			if top == nil {
+				if top, err = readObject(dir, it.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					return err
+				}
+				if top == nil {
+					top = map[string]any{}
+				}
+				files[it.path] = top
+			}
+			setKey(top, it.keys, it.value, ok)
+		case ok:
+			if err := put(it.path, func(tmp *os.Root) error { return t.CopyIn(src, it.path, tmp) }); err != nil {
+				return err
+			}
+		default:
+			if err := dir.RemoveAll(it.path); err != nil {
+				return err
+			}
+		}
+	}
+	for p, top := range files {
+		data, err := encode(top)
+		if err != nil {
+			return err
+		}
+		mode := fs.FileMode(0o600)
+		if fi, err := dir.Lstat(p); err == nil {
+			mode = fi.Mode().Perm()
+		}
+		if err := put(p, func(tmp *os.Root) error { return tmp.WriteFile(p, data, mode) }); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// setKey sets the one or two keys of a JSON object to v, or deletes it, and
+// the object it leaves empty.
+func setKey(top map[string]any, keys []string, v any, set bool) {
+	if len(keys) == 1 {
+		if top[keys[0]] = v; !set {
+			delete(top, keys[0])
+		}
+		return
+	}
+	sub, _ := top[keys[0]].(map[string]any)
+	if sub == nil {
+		if !set {
+			return
+		}
+		sub = map[string]any{}
+		top[keys[0]] = sub
+	}
+	if setKey(sub, keys[1:], v, set); len(sub) == 0 {
+		delete(top, keys[0])
+	}
 }
 
 // keep copies item p of a config into the one that will replace the saved

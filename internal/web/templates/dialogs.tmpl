@@ -35,6 +35,32 @@
 {{end}}<div class="btns"><button type="button" class="ln" data-cancel>Cancel</button><button class="ln danger">Delete volumes</button></div>
 </form>{{end}}
 
+{{/* An agent's unsaved config changes, each with its tick and difference:
+an agentDefaultRow. */}}
+{{define "cfg-items"}}<ul class="cfg-items">
+{{range .Changes}}<li><input type="checkbox" name="item" value="{{.ID}}"{{if .Pick}} checked{{end}} aria-label="Save {{.Name}}"><details><summary><span class="cfg-what">{{.Change}}</span> <span class="mono">{{.Name}}</span>{{if .Runs}} <span class="red">runs commands</span>{{end}}{{if .Newer}} <span class="yellow">replaces a newer version</span>{{end}}</summary>
+{{if .Empty}}<p class="muted">No text to show.</p>{{else}}<pre class="out mono rv-diff">{{range .Lines}}<span class="dl {{.Class}}">{{.Text}}</span>{{end}}</pre>{{end}}</details></li>
+{{end}}</ul>
+{{with .Skipped}}<p class="note">Left out, not files of their own: <span class="mono">{{range $i, $p := .}}{{if $i}}, {{end}}{{$p}}{{end}}</span></p>
+{{end}}{{end}}
+
+{{/* The orchestrator config (D279, D297), one for all projects. */}}
+{{define "orchconfig"}}<div class="agentdefault" data-url="{{.URL}}">
+<h2>Orchestrator config</h2>
+<p>One for all your projects, apart from the worktree agents' config.</p>
+{{if .Err}}<p class="red">The changes can't be read: {{.Err}}</p>
+{{else if .Pending}}<p class="yellow">This project's orchestrator takes the saved config when it next starts{{if .Running}} (it runs now: press Stop, then Reopen){{end}}.</p>
+{{else if .Changes}}<p>Changed in this project's orchestrator, and in no other yet:</p>
+<form method="post" action="{{.URL}}/save" data-post><input type="hidden" name="hash" value="{{.Hash}}">
+{{template "cfg-items" .}}
+<p class="note">The orchestrator reads what strangers write, and can change its own setup. Open what you don't remember asking for before you save it.</p>
+<div class="btns"><button class="ln main">Save for all projects</button></div></form>
+<form method="post" action="{{.URL}}/discard" data-post data-confirm="Discard them all? The orchestrator goes back to the saved config when it next starts." class="agentdef-row"><span>Go back to the saved config</span><button class="ln danger">Discard</button></form>
+{{else}}<p class="muted">No unsaved changes.</p>
+{{end}}<p class="note">Change it inside the orchestrator ("make a skill that sorts new issues"), or by hand in the folder the <a href="/machine#orchestrator-config">Machine page</a> names. Each project's orchestrator takes what was saved when it next starts, and keeps what you changed inside it.</p>
+<div class="btns"><button type="button" class="ln" data-cancel>Close</button></div>
+</div>{{end}}
+
 {{/* The worktree agent config (D284, D286): what each of the worktree's
 agents has that isn't saved, to tick and save, and taking the saved one. */}}
 {{define "agentdefault"}}<div class="agentdefault" data-url="{{.URL}}">
@@ -47,12 +73,8 @@ agents has that isn't saved, to tick and save, and taking the saved one. */}}
 {{else}}{{if and .Own .Shared}}<p>Compared with the config for all projects, which this project doesn't use:</p>
 {{end}}{{if .Changes}}<form method="post" action="{{$v.URL}}/promote" data-post class="cfg-form"><input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="hash" value="{{.Hash}}">
 {{if and .Used .Default (not .Recorded)}}<p class="note">What this {{.Name}} started from isn't known, so every difference is listed.</p>
-{{end}}<ul class="cfg-items">
-{{range .Changes}}<li><input type="checkbox" name="item" value="{{.ID}}"{{if .Pick}} checked{{end}} aria-label="Save {{.Name}}"><details><summary><span class="cfg-what">{{.Change}}</span> <span class="mono">{{.Name}}</span>{{if .Runs}} <span class="red">runs commands</span>{{end}}{{if .Newer}} <span class="yellow">replaces a newer version</span>{{end}}</summary>
-{{if .Empty}}<p class="muted">No text to show.</p>{{else}}<pre class="out mono rv-diff">{{range .Lines}}<span class="dl {{.Class}}">{{.Text}}</span>{{end}}</pre>{{end}}</details></li>
-{{end}}</ul>
-{{with .Skipped}}<p class="note">Left out, not files of their own: <span class="mono">{{range $i, $p := .}}{{if $i}}, {{end}}{{$p}}{{end}}</span></p>
-{{end}}<p class="note">{{$v.Slug}}'s {{.Name}} can write all of this itself. What runs commands runs in every worktree that has it: open it before you save it.</p>
+{{end}}{{template "cfg-items" .}}
+<p class="note">{{$v.Slug}}'s {{.Name}} can write all of this itself. What runs commands runs in every worktree that has it: open it before you save it.</p>
 <div class="btns">{{if and .Own (not .Shared)}}<button class="ln main">Save for this project</button>{{else}}<button class="ln main" name="shared" value="1">Save for all projects</button>{{if not .Own}}<button class="ln" data-confirm="Save for this project only? It then has its own config, and gets nothing you save for all projects.">Save for this project only</button>{{end}}{{end}}</div></form>
 {{else}}<p class="muted">No unsaved changes.</p>
 {{end}}{{end}}{{if .Own}}<p><a class="quiet-link" href="{{.CompareURL}}" data-dialog="agentdefault">{{if .Shared}}Compare with this project's own config{{else}}Compare with the config for all projects{{end}}</a></p>

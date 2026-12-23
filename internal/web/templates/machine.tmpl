@@ -20,6 +20,14 @@
 <p class="note">A recorded request (the extension's <strong>Record</strong>) is transcribed and its frames taken on this machine, offline, by the transcription image: about 1.4 GB, built the first time a recording is processed. <strong>Prepare recordings</strong> builds it now, so the first recording doesn't wait; it does nothing once built. <code>railswitch machine</code> says whether it is. See <code>docs/recordings.md</code>.</p>
 <form method="post" action="/machine/recordings/prepare" data-post data-show-job><div class="btns"><button class="ln">Prepare recordings</button></div></form>
 </section>
+<section class="card" id="orchestrator-config">
+<h2>Orchestrator config</h2>
+<p class="note">The skills, instructions and settings that every project's orchestrator starts with. Change them inside an orchestrator and save them from its page, or put files here yourself, laid out as in the agent's home. An orchestrator takes them when it next starts. See <code>docs/orchestrator.md</code>.</p>
+{{if .OrchError}}<p class="red set-error">{{.OrchError}}</p>
+{{end}}{{range .Orch.Packages}}<p><code>{{.Path}}</code></p>
+<p>Skills: {{range $i, $s := .Skills}}{{if $i}}, {{end}}<span class="mono">{{$s}}</span>{{else}}<span class="muted">none</span>{{end}}{{with .Files}}<br>Files: {{range $i, $f := .}}{{if $i}}, {{end}}<span class="mono">{{$f}}</span>{{end}}{{end}}</p>
+{{else}}{{with .Orch.Path}}<p class="muted">Nothing yet. An orchestrator's first start makes its folder in <code>{{.}}</code>.</p>
+{{end}}{{end}}</section>
 <section class="card">
 <h2>Library signers</h2>
 <p class="note">A <strong>package library</strong> is a git repository of packs, options and agents that someone else publishes, which your projects can use (the Library page's Libraries tab). Its publisher signs it with an SSH key, and railswitch installs nothing from it until you trust that key here. You need this only if you use someone else's library; the built-in packages need no signers.</p>

@@ -1,13 +1,10 @@
 # The orchestrator
 
-Status: designed, partly built (D272–D283, D288–D290). Built: parts 1 and
-2 under [Building it](#building-it). Until part 4, a change made inside it
-can't be saved for all projects, the Machine page doesn't show its config
-folder, and any change to that folder puts the whole folder in place of
-what the orchestrator has at its next start: with one skill there, every
-skill made inside is moved to a backup, which the next such change
-overwrites. This page describes the feature as it will work; building it
-makes the code match it, then removes this line and the last section.
+Status: designed, partly built (D272–D283, D288–D290, D297). Built: parts
+1 to 4 under [Building it](#building-it). Not built yet: **Send to
+orchestrator** in the browser extension. This page describes the feature as
+it will work; building it makes the code match it, then removes this line
+and the last section.
 
 The **orchestrator** is an agent you type to on a project's page to hand
 out work: "the footer's broken on mobile, fix it in its own worktree",
@@ -165,8 +162,7 @@ image is the base worktree's. It differs from a worktree agent's in what
 it lacks:
 
 - **No checkout, no `.git`, no GitHub token.** Its mounts are its home,
-  its config, `~/notes`, the socket, and the scripts of railswitch and its
-  package. A package's volumes that the project's agents share (Claude's
+  `~/notes`, the socket, and the scripts of railswitch and its package. A package's volumes that the project's agents share (Claude's
   plugin cache) aren't among them: a worktree's agent can write there.
 - **None of the project's settings but its own agent's**
   `[agents.<name>] env`, less any value with a placeholder: those describe
@@ -261,22 +257,27 @@ folder is fine: railswitch's own instructions (what the tools do, plain
 prompts, hand anything that needs code to a worktree) come with the
 package.
 
-Its home takes the folder when it is new, and again at the next start
-after the folder changed, as the worktree agents' config is applied
-(D135): each entry directly under `.claude` replaces the home's whole, so
-`skills` there replaces all its skills, and the last ones replaced are kept
-in `~/.railswitch-default-backup`. Copy files there,
-don't link them: a link names nothing inside the container, and a start
-warns about each.
+Each time it starts, a project's orchestrator takes what changed in the
+folder since its last start, item by item: a skill, a file, or a key of its
+settings (D297). What you changed inside it stays. Copy files there, don't
+link them: a link names nothing inside the container, and a start warns
+about each. It warns too about what the agent's package doesn't list as
+config (`[config] paths`), which isn't taken; a `README` or `.git` beside
+it is left alone.
 
 You can also change it from inside: pick a theme or a model, or type
 "make a skill that sorts new issues". It asks before it writes each file,
 and the change stays in this project's orchestrator until you save it.
-The page then shows **Unsaved config changes**, with **Save for all
-projects** and **Discard**. Saving follows the rules of the worktree
-agent config: a list of what was added, changed or removed, a tick for
-each, and only the ticked ones saved. Other projects' orchestrators take
-them when they next start.
+The page then says how many config changes are unsaved, and
+**Orchestrator config…** lists them, with **Save for all projects** and
+**Discard**. Saving follows the rules of the worktree agent config: a list
+of what was added, changed or removed, a tick for each, and only the ticked
+ones saved, as they were listed. They go into the folder; the rest of it
+stays as it is, but a JSON file that is saved to has its keys sorted. Other
+projects' orchestrators take them when they next start. **Discard** puts
+this one back to the saved config at its next start (press **Stop**, then
+**Reopen**), and keeps what that replaced in `~/.railswitch-default-backup`
+in its home.
 
 Plugins aren't part of it for now. Copy the skill you want out of one.
 
@@ -320,8 +321,12 @@ which requests replace the queue, which follows this one.
 - `railswitch orchestrator [stop]`: joins it in this terminal, starting it
   when needed (the first start builds its image when the base worktree
   hasn't); stops it, and ends its conversation.
-- `railswitch orchestrator config changes|save|discard`: its unsaved
-  config changes.
+- `railswitch orchestrator config changes`: its unsaved config changes,
+  with their hash; `config save [--item <item>]… [--hash <hash>]` saves
+  them, or only those named, for all projects; `config discard` has it go
+  back to the saved config at its next start.
+- `railswitch orchestrator config ls`: the saved configs on this machine,
+  with the skills in each. It needs no project.
 - `railswitch proposal ls` and `proposal show <id>`: the proposals, and
   one in full with its hash.
 - `railswitch proposal approve <id> --hash <hash>`: approves it, or one

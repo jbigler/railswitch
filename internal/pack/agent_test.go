@@ -182,6 +182,40 @@ func TestResolveAgentRunFromPackage(t *testing.T) {
 	}
 }
 
+// D278: a package that can run the orchestrator names good hosts and has an
+// entrypoint, and only its agents take the mark.
+func TestAgentOrchestrator(t *testing.T) {
+	load := func(extra string) (*Catalog, error) {
+		fsys := withAgent()
+		fsys["agents/a/agent.toml"] = &fstest.MapFile{Data: []byte(extra)}
+		fsys["agents/a/entry.sh"] = &fstest.MapFile{Data: []byte("#!/bin/sh\n")}
+		return Load(fsys)
+	}
+	good := "entrypoint = \"entry.sh\"\n" + agentToml + "[orchestrator]\nallow = [\"y.example\"]\n"
+	for toml, want := range map[string]string{
+		strings.Replace(good, "y.example", "not a host", 1):     "orchestrator.allow",
+		agentToml + "[orchestrator]\nallow = [\"y.example\"]\n": "an agent without an entrypoint",
+	} {
+		if _, err := load(toml); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v; want %q", toml, err, want)
+		}
+	}
+	marked := agentProject(map[string]config.Agent{"x": {Use: "a@1", Orchestrator: true}})
+	c, err := load(good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, err := c.Resolve(marked); err != nil || st.Orchestrator == nil || st.Orchestrator.Name != "x" {
+		t.Errorf("a good one: %v", err)
+	}
+	if c, err = load(agentToml); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Resolve(marked); err == nil || !strings.Contains(err.Error(), "agents.x.orchestrator: package a@1 can't be the orchestrator") {
+		t.Errorf("a package without [orchestrator]: %v", err)
+	}
+}
+
 func TestResolveContainerfileCollision(t *testing.T) {
 	fsys := withAgent()
 	fsys["agents/a/Containerfile.base"] = &fstest.MapFile{Data: []byte("FROM base\n")}

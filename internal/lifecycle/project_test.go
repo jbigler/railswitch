@@ -135,6 +135,9 @@ func TestProjectRemoveExactNames(t *testing.T) {
 		t.Errorf("%d disconnects:\n%s", n, dump(nonGit(f)))
 	}
 	find(t, nonGit(f), "podman network disconnect api_proxy railswitch-traefik")
+	// Its orchestrator goes too (D288).
+	find(t, nonGit(f), "systemctl --user stop api-orchestrator-agent-claude.service")
+	find(t, nonGit(f), "podman network rm api-orchestrator-dev")
 	if after := unitNames(t, dirs.Quadlet, "api2"); !slices.Equal(after, before) {
 		t.Errorf("api2 units %v, want %v", after, before)
 	}

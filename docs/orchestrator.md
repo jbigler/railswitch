@@ -4,8 +4,10 @@ Status: designed, partly built (D272–D283, D288). Built: part 1 under
 [Building it](#building-it), and part 2 but for the page: `railswitch
 orchestrator` runs it in a terminal, and `railswitch proposal` approves
 what it proposes. Until part 4, a change made inside it can't be saved for
-all projects, and a change to the config folder replaces the
-orchestrator's own copy of the same item at its next start. This page
+all projects, and any change to the config folder puts the whole folder
+in place of what the orchestrator has at its next start: with one skill
+there, every skill made inside is moved to a backup, which the next such
+change overwrites. This page
 describes the feature as it will work; building it makes the code match
 it, then removes this line and the last section.
 
@@ -256,9 +258,10 @@ prompts, hand anything that needs code to a worktree) come with the
 package.
 
 Its home takes the folder when it is new, and again at the next start
-after the folder changed, item by item as the worktree agents' config is
-applied (D135): a skill folder there replaces the home's, and what it
-replaced is kept once in `~/.railswitch-default-backup`. Copy files there,
+after the folder changed, as the worktree agents' config is applied
+(D135): each entry directly under `.claude` replaces the home's whole, so
+`skills` there replaces all its skills, and the last ones replaced are kept
+in `~/.railswitch-default-backup`. Copy files there,
 don't link them: a link names nothing inside the container, and a start
 warns about each.
 

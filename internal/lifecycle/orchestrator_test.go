@@ -11,6 +11,7 @@ import (
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/sys"
+	"github.com/jbigler/railswitch/internal/unithash"
 )
 
 const orchCtr = "filial-orchestrator-agent-claude"
@@ -51,6 +52,29 @@ func TestOrchestratorStart(t *testing.T) {
 	}
 	if fi, err := os.Stat(machine.OrchestratorConfigDir(d.Config, "claude")); err != nil || !fi.IsDir() {
 		t.Error("no config folder to mount", err)
+	}
+}
+
+// A unit rendered since systemd loaded it (a settings change, a new base
+// digest) is reloaded before the start, though its socket's units are the
+// same; an unchanged one isn't.
+func TestOrchestratorReloads(t *testing.T) {
+	e := setup(t)
+	if err := e.orchestrator(t); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(e.l.WS.Dirs.Quadlet, orchCtr+".container"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for h, want := range map[string]int{unithash.Read(data, unithash.Key("filial")): 0, "000000000000": 1} {
+		e.units("LoadState=loaded\nNeedDaemonReload=no\nActiveState=inactive\nExecStart={ path=/usr/bin/podman ; argv[]=/usr/bin/podman run --label filial.unit-hash="+h+" x ; }\n", orchCtr+".service")
+		if err := e.orchestrator(t); err != nil {
+			t.Fatal(err)
+		}
+		if n := count(e.calls(), "systemctl --user daemon-reload"); n != want {
+			t.Errorf("hash %s: %d reloads; want %d", h, n, want)
+		}
 	}
 }
 

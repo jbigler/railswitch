@@ -28,8 +28,8 @@ rewrites a card that waits for the user. */}}
 <div class="orch-open">{{range .Waiting}}{{template "orch-card" .}}{{end}}</div>
 <p class="muted orch-none"{{if .Waiting}} hidden{{end}}>Nothing. Tell the orchestrator what you want done: "the footer's broken on mobile, fix it in its own worktree".</p>
 <div class="orch-done">{{if .Done}}<h2 class="lbl">Done</h2>
-<ul class="lib-list striped">
-{{range .Done}}<li><span class="nt">{{if eq .State "done"}}✓ {{end}}{{if and (eq .Kind "issue") .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{.What}}</a>{{else if and .Worktree (eq .State "done")}}<a href="/p/{{$.Prefix}}/{{.Worktree}}">{{.What}}</a>{{else}}{{.What}}{{end}}</span><span class="sp"></span><span class="muted src">{{.Did}}</span></li>
+<ul>
+{{range .Done}}<li><span>{{if eq .State "done"}}✓ {{end}}{{if and (eq .Kind "issue") .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{.What}}</a>{{else if and .Worktree (eq .State "done")}}<a href="/p/{{$.Prefix}}/{{.Worktree}}">{{.What}}</a>{{else}}{{.What}}{{end}}</span><span class="muted">{{.Did}}</span></li>
 {{end}}</ul>{{end}}</div>
 </section>{{end}}
 

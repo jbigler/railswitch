@@ -741,12 +741,16 @@ body.board-edit{margin:0;height:100vh;display:flex;flex-direction:column;backgro
 .orch-hd{display:flex;align-items:center;margin-bottom:8px}
 .orch-hd h1{margin:0}
 #orch-term{flex:1;border:1px solid var(--border)}
-#orch-cards{padding:12px 20px 0}
+#orch-cards .note{margin:0 0 12px;padding:0}
 .orch-open{display:flex;flex-direction:column;gap:12px}
+.orch-done ul{list-style:none;margin:0 0 16px;padding:0}
+.orch-done li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.orch-done li>.muted{white-space:nowrap}
+.orch-done h2{margin-top:20px}
 .pcard{border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:var(--card);overflow-wrap:anywhere}
 .pcard h3{margin:0 0 6px}
 .pcard .lbl{display:block;margin:10px 0 4px}
-.pcard textarea,.pcard .lbl input{display:block;width:100%;margin-top:4px;padding:6px;font:inherit;text-transform:none;letter-spacing:normal;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px}
+.pcard textarea,.pcard .lbl input{display:block;width:100%;margin-top:4px;padding:6px 8px;font-family:inherit;font-size:14px;line-height:1.45;text-transform:none;letter-spacing:normal;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px}
 .pcard textarea{resize:vertical;field-sizing:content;min-height:4em} /* the whole text shows */
 .pcard blockquote,.pcard .ptext{white-space:pre-wrap;margin:4px 0;padding:6px 10px;border-left:3px solid var(--border)}
 @media (max-width:800px){.grid.orch{grid-template-columns:minmax(0,1fr)}.grid.orch>.left{position:static;height:70vh}}

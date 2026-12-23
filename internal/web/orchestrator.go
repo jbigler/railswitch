@@ -301,6 +301,10 @@ func (s *Server) proposalWrite(w http.ResponseWriter, r *http.Request, stdin []b
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
+	if !strings.Contains(r.Header.Get("Accept"), "application/json") { // clicked before app.js ran
+		http.Redirect(w, r, orchestratorURL(p.Prefix), http.StatusSeeOther)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -344,7 +348,12 @@ const stepRetry = time.Minute
 // a time, as a project-level job that waits for no worktree's (D289); then
 // each new worktree starts as a job of its own. s.mu is held.
 func (s *Server) proposalsDue(p *projectState, ov overview) []jobs.Spec {
-	due := slices.DeleteFunc(slices.Clone(ov.Proposals), func(x proposalStep) bool { return x.State != "approved" || x.Error != "" })
+	due := slices.DeleteFunc(slices.Clone(ov.Proposals), func(x proposalStep) bool {
+		if x.Error != "" { // Try again starts it at once, even in the same second
+			delete(p.stepTried, strconv.Itoa(x.ID))
+		}
+		return x.State != "approved" || x.Error != ""
+	})
 	slices.SortStableFunc(due, func(a, b proposalStep) int {
 		first := func(x proposalStep) int {
 			if x.Step == "add" {

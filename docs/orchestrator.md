@@ -380,10 +380,9 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
 - Whether a cloud session or a background MCP task wakes Claude when it
   ends, as subagents and workflows do (seen in 2.1.356). Until one is seen
   to, a turn that ends with only those running is `done`.
-- Adding a worktree while others start: each start renders the project
-  too. Renders take turns on the registry's lock, which each holds from
-  reading the worktrees to writing the units, so none should remove a
-  unit it doesn't know. Check it with three cards approved at once, and
-  how long the adding step takes on a large repo.
+- How long adding a worktree takes on a large repo, since the next card
+  waits for it. (Adding one while two others start loses no unit: seen on
+  2026-12-23 with real git and rendering, but stand-ins for podman and
+  systemd.)
 - Several worktrees that start together and need the same new image: each
   may build it.

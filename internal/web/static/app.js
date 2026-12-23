@@ -2210,7 +2210,7 @@ async function postCard(f, by) {
   parts.forEach((b) => (b.disabled = true));
   let refused = "";
   try {
-    const r = await fetch(by.formAction, { method: "POST", body: data, credentials: "same-origin" });
+    const r = await fetch(by.formAction, { method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" } });
     if (!r.ok) refused = (await r.text()).trim() || r.statusText;
   } catch (e) {
     refused = e.message;

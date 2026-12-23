@@ -93,7 +93,9 @@ func TestOrchestratorActions(t *testing.T) {
 	f.cli.set(approve, "approved")
 	f.cli.set("-C /ws/ftest proposal cancel 1", "cancelled")
 	// An emptied field is sent as emptied; one not in the form is left out.
-	w := f.do(req("POST", "/p/ftest/orchestrator/approve", form("id", "1", "hash", "sha256:h1", "branch", "", "text", "Fix\r\nit")))
+	r := req("POST", "/p/ftest/orchestrator/approve", form("id", "1", "hash", "sha256:h1", "branch", "", "text", "Fix\r\nit"))
+	r.Header.Set("Accept", "application/json")
+	w := f.do(r)
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("approve: %d %s", w.Code, w.Body)
 	}
@@ -105,8 +107,8 @@ func TestOrchestratorActions(t *testing.T) {
 	if err := json.Unmarshal(in, &edit); err != nil || len(edit) != 2 || edit["branch"] != "" || edit["text"] != "Fix\r\nit" {
 		t.Errorf("approve's stdin: %v %v", edit, err)
 	}
-	if w := f.do(req("POST", "/p/ftest/orchestrator/cancel", form("id", "1"))); w.Code != http.StatusNoContent {
-		t.Errorf("cancel: %d %s", w.Code, w.Body)
+	if w := f.do(req("POST", "/p/ftest/orchestrator/cancel", form("id", "1"))); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/p/ftest/orchestrator" {
+		t.Errorf("cancel without the script: %d %s", w.Code, w.Body)
 	}
 	for _, id := range []string{"", "0", "--x"} {
 		if w := f.do(req("POST", "/p/ftest/orchestrator/cancel", form("id", id))); w.Code != 400 {
@@ -166,6 +168,15 @@ func TestProposalsDue(t *testing.T) {
 		if s := due(add(2, 10)); len(s) != c.n {
 			t.Errorf("after %s: %d due, want %d", c.after, len(s), c.n)
 		}
+	}
+	// Failed, then approved again within the same second: due at once.
+	failed := add(2, 10)
+	failed.Error = "x"
+	if s := due(failed); len(s) != 0 {
+		t.Errorf("a failed step is due: %+v", s)
+	}
+	if s := due(add(2, 10)); len(s) != 1 {
+		t.Errorf("approved again: %d due, want 1", len(s))
 	}
 	// The step after it is a new one, due at once.
 	next := add(2, 10)

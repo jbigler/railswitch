@@ -79,6 +79,7 @@ var commands = map[string]command{
 	"db":            cmdDB,
 	"hooks":         cmdHooks,
 	"pr":            cmdPr,
+	"proposal":      cmdProposal,
 	"stack":         cmdStack,
 	"branch":        cmdBranch,
 	"task":          cmdTask,

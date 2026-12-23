@@ -103,8 +103,18 @@ func TestQueueNext(t *testing.T) {
 	if it, why, err := e.l.QueueNext(ctx, "feat", nil); err != nil || it != nil || !strings.Contains(why, "not reported") || sent() != 1 {
 		t.Fatalf("again: %v %q %v, sent %d", it, why, err, sent())
 	}
+	// D276: a / command comes first in its message, so it gets no lead
+	if err := agentqueue.Update(ws, "feat", func(q *agentqueue.Queue) error { q.Delivered, q.Items[0].Text = 0, "/review 7"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, why, err := e.l.QueueNext(ctx, "feat", func(context.Context) string { return "PR-LEAD" }); err != nil || !strings.Contains(fmt.Sprint(e.calls()), "-- /review 7]") {
+		t.Fatalf("a command: %q %v; want it typed alone", why, err)
+	}
+	if _, err := agentqueue.Add(ws, "feat", "second", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	status("permission", time.Now().Add(time.Minute).Unix())
-	if it, why, err := e.l.QueueNext(ctx, "feat", nil); err != nil || it != nil || !strings.Contains(why, "permission") || sent() != 1 {
+	if it, why, err := e.l.QueueNext(ctx, "feat", nil); err != nil || it != nil || !strings.Contains(why, "permission") || sent() != 2 {
 		t.Fatalf("permission: %v %q %v, sent %d", it, why, err, sent())
 	}
 	// a delivery that fails keeps its item

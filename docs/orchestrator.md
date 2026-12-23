@@ -1,8 +1,8 @@
 # The orchestrator
 
 Status: designed, mostly not built yet (D272–D283). Built: part 1 under
-[Building it](#building-it), and from part 2 `issue show` and `issue
-create`. This page describes the feature as it will work; building it makes
+[Building it](#building-it), and from part 2 `issue show`, `issue create`
+and the `proposal` commands (nothing makes a proposal yet). This page describes the feature as it will work; building it makes
 the code match it, then removes this line and the last section.
 
 The **orchestrator** is an agent you type to on a project's page to hand
@@ -81,7 +81,9 @@ stays, with the reason. Proposals never expire: they wait until you
 approve or cancel them or the orchestrator replaces them.
 
 **Approve several at once** and they start side by side. A new worktree
-takes two steps:
+takes two steps (a step cut short, by a stopped job or a restart, says so
+on the card and waits for **Try again**, so no prompt is typed twice and no
+issue opened twice unseen):
 
 1. **Add it:** the branch, the checkout, its place in the project. One at
    a time, in the order you clicked, as a job for the whole project; it
@@ -284,8 +286,9 @@ which requests replace the queue, which follows this one.
   config changes.
 - `railswitch proposal ls` and `proposal show <id>`: the proposals, and
   one in full with its hash.
-- `railswitch proposal approve <id> --hash <hash>`: approves it; with
-  `--edit`, as edited, on stdin. `proposal cancel <id>` drops it.
+- `railswitch proposal approve <id> --hash <hash>`: approves it, or one
+  whose step failed, to try again; with `--edit`, changed first as the JSON
+  on stdin says. `proposal cancel <id>` drops it.
 - `railswitch proposal run <id>`: does an approved proposal's next step.
   The dashboard runs it: for a new worktree, once as a job of the project
   to add it, then as a job of the new worktree to start it. A dashboard

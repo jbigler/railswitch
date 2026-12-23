@@ -393,6 +393,71 @@ func (m *Manager) startPoint(ctx context.Context, base string) (string, error) {
 	return "HEAD", nil
 }
 
+// findBranch looks for branch here, then on origin (fetched when this
+// clone doesn't know it).
+func (m *Manager) findBranch(ctx context.Context, base, branch string) (local, remote bool, err error) {
+	if local, err = m.hasRef(ctx, base, "refs/heads/"+branch); err != nil || local {
+		return local, false, err
+	}
+	if remote, err = m.hasRef(ctx, base, "refs/remotes/origin/"+branch); err != nil || remote {
+		return false, remote, err
+	}
+	// Best effort: a branch origin lacks, or no network, is a new branch.
+	if m.fetch(ctx, base, "refs/heads/"+branch+":refs/remotes/origin/"+branch) == nil {
+		remote, err = m.hasRef(ctx, base, "refs/remotes/origin/"+branch)
+	}
+	return false, remote, err
+}
+
+// Registered reports whether the project has worktree slug.
+func (m *Manager) Registered(slug string) (bool, error) {
+	entries, err := m.registered()
+	return slices.ContainsFunc(entries, func(e machine.WorktreeEntry) bool { return e.Slug == slug }), err
+}
+
+// Found is what a branch name stands for before Add uses it.
+type Found struct {
+	Worktree string // the worktree it is checked out in, "" for none
+	Exists   bool   // here or on origin; else Add makes it
+	Head     string // the local branch's commit, "" without one
+}
+
+// Find looks branch up as Add would, changing nothing but origin's refs.
+func (m *Manager) Find(ctx context.Context, branch string) (Found, error) {
+	base, err := m.baseDir()
+	if err != nil {
+		return Found{}, err
+	}
+	if err := m.checkBranch(ctx, base, branch); err != nil {
+		return Found{}, err
+	}
+	entries, err := m.registered()
+	if err != nil {
+		return Found{}, err
+	}
+	wts, err := m.worktrees(ctx, base, entries)
+	if err != nil {
+		return Found{}, err
+	}
+	var f Found
+	if i := slices.IndexFunc(wts, func(w worktree) bool { return w.Branch == branch }); i >= 0 {
+		f.Worktree = wts[i].Slug
+	}
+	local, remote, err := m.findBranch(ctx, base, branch)
+	if err != nil {
+		return Found{}, err
+	}
+	f.Exists = local || remote
+	if local {
+		out, err := m.git(ctx, base, "rev-parse", "--verify", "-q", "refs/heads/"+branch+"^{commit}")
+		if err != nil {
+			return Found{}, fmt.Errorf("branch %s: %w", branch, err)
+		}
+		f.Head = strings.TrimSpace(out)
+	}
+	return f, nil
+}
+
 // gitWorktreeAdd checks branch out at dir: an existing local branch, a
 // new tracking branch for origin/<branch> (fetched first: one pushed since
 // the last fetch is still found), else a new branch from the project's
@@ -400,23 +465,11 @@ func (m *Manager) startPoint(ctx context.Context, base string) (string, error) {
 // created: it created the local branch.
 func (m *Manager) gitWorktreeAdd(ctx context.Context, base, dir, branch string) (created bool, err error) {
 	args := []string{"worktree", "add", dir, branch}
-	local, err := m.hasRef(ctx, base, "refs/heads/"+branch)
+	local, remote, err := m.findBranch(ctx, base, branch)
 	if err != nil {
 		return false, err
 	}
 	if !local {
-		remote, err := m.hasRef(ctx, base, "refs/remotes/origin/"+branch)
-		if err != nil {
-			return false, err
-		}
-		if !remote {
-			// Best effort: a branch origin lacks, or no network, is a new branch.
-			if m.fetch(ctx, base, "refs/heads/"+branch+":refs/remotes/origin/"+branch) == nil {
-				if remote, err = m.hasRef(ctx, base, "refs/remotes/origin/"+branch); err != nil {
-					return false, err
-				}
-			}
-		}
 		if remote {
 			args = []string{"worktree", "add", "--track", "-b", branch, dir, "origin/" + branch}
 		} else {

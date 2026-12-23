@@ -273,4 +273,12 @@ func TestWtAddPrompt(t *testing.T) {
 			t.Fatalf("prompt %.10q added a worktree", bad)
 		}
 	}
+	// Nor does an agent that can't be typed into.
+	editProject(t, ws, "run = \"service\"", "run = \"on-demand\"")
+	if _, code, _, errs := add("feat-bad", "hello", "feat-bad"); code != 1 || !strings.Contains(errs, "runs on demand") {
+		t.Errorf("on-demand agent: exit %d %s", code, errs)
+	}
+	if _, err := os.Stat(filepath.Join(ws, "worktrees", "feat-bad")); err == nil {
+		t.Error("an on-demand agent added a worktree")
+	}
 }

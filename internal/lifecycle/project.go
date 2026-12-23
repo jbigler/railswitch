@@ -29,7 +29,7 @@ import (
 // unit its marked units name); the project leaves the registry and the
 // machine units; Traefik leaves <prefix>_proxy; every network the marked
 // units name is removed (no -f, <prefix>_proxy last); the marked unit files
-// are deleted and systemd reloaded; each image name railswitch built for
+// are deleted, the orchestrator's socket units too, and systemd reloaded; each image name railswitch built for
 // the prefix is removed (no -f: a name in use is kept). purge also removes the "<prefix>_…"
 // volumes the units name (and, when the workspace loads, those its model
 // names: an on-demand agent has no unit) and <workspace>/.railswitch. The workspace
@@ -97,6 +97,14 @@ func ProjectRemove(ctx context.Context, r sys.Runner, dirs machine.Dirs, out io.
 		for _, wt := range wts {
 			if err := l.Down(ctx, wt.Slug, true); err != nil {
 				return fmt.Errorf("down %s: %w", wt.Slug, err)
+			}
+		}
+		// The orchestrator, which is no worktree; its socket stops with it.
+		for _, u := range units {
+			if base, ok := strings.CutSuffix(filepath.Base(u.Path), ".container"); ok && strings.HasPrefix(base, naming.Container(prefix, naming.OrchestratorSlug, "")) {
+				if err := sd.StopLoaded(ctx, base+".service"); err != nil {
+					return err
+				}
 			}
 		}
 		if purge {
@@ -191,6 +199,12 @@ func ProjectRemove(ctx context.Context, r sys.Runner, dirs machine.Dirs, out io.
 		if err := os.Remove(u.Path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
+	}
+	if err := sd.StopLoaded(ctx, naming.OrchestratorSocketUnit(prefix)); err != nil {
+		return err
+	}
+	if err := machine.RemoveOrchestratorUnits(dirs, prefix); err != nil {
+		return err
 	}
 	if err := sd.DaemonReload(ctx); err != nil {
 		return err

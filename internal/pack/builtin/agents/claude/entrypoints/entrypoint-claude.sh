@@ -13,12 +13,15 @@ mkdir -p "$CONFIG_DIR"
 
 # The project's default config (railswitch agent default promote, D135): a
 # home holding the request (a new home, or `agent default apply`) takes it
-# once, before the steps below put railswitch's own entries back.
+# once, before the steps below put railswitch's own entries back. The
+# orchestrator's home takes the orchestrator config the same way (D279).
 REQUEST="$HOME/.railswitch-apply-default"
 if [ -f "$REQUEST" ]; then
   if [ -n "$(ls -A /opt/railswitch/agent-default 2>/dev/null)" ]; then
     /usr/local/bin/railswitch-apply-default /opt/railswitch/agent-default "$HOME"
-    echo "railswitch: applied the project's default Claude config (what it replaced: ~/.railswitch-default-backup)" >&2
+    what="the project's default Claude config"
+    [ -z "${RAILSWITCH_ORCHESTRATOR:-}" ] || what="the orchestrator config"
+    echo "railswitch: applied $what (what it replaced: ~/.railswitch-default-backup)" >&2
   fi
   rm -f "$REQUEST"
 fi
@@ -88,11 +91,23 @@ if cmp -s "$tmp" "$SETTINGS_JSON"; then rm -f "$tmp"; else mv "$tmp" "$SETTINGS_
 # Refresh railswitch's instructions as ~/.claude/railswitch.md, imported by
 # one line of ~/.claude/CLAUDE.md, which otherwise stays the user's (rtk
 # init's @RTK.md survives restarts).
-/usr/local/bin/railswitch-memory /opt/railswitch/agent/CLAUDE.md "$CONFIG_DIR"
+INSTRUCTIONS=CLAUDE.md
+[ -z "${RAILSWITCH_ORCHESTRATOR:-}" ] || INSTRUCTIONS=ORCHESTRATOR.md
+/usr/local/bin/railswitch-memory "/opt/railswitch/agent/$INSTRUCTIONS" "$CONFIG_DIR"
 
 # ~/.local/bin/claude keeps PATH and /doctor's native-install check happy.
 mkdir -p "$HOME/.local/bin"
 ln -sf /usr/bin/claude "$HOME/.local/bin/claude"
+
+# The orchestrator (D278) gets no shell, no web and no subagents, railswitch's
+# tools as its only MCP server, and asks before it writes a file. On the
+# command line, not in settings.json: it can write that. The mode is named
+# because Claude Code's own default is auto.
+if [ -n "${RAILSWITCH_ORCHESTRATOR:-}" ]; then
+  exec claude --permission-mode default --tools Skill,Read,Write,Edit \
+    --allowedTools mcp__railswitch --strict-mcp-config \
+    --mcp-config '{"mcpServers":{"railswitch":{"command":"/usr/local/bin/railswitch-mcp"}}}'
+fi
 
 # No args, or a first arg starting with '-': run claude. Otherwise run the
 # given command (e.g. bash).

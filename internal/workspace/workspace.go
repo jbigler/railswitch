@@ -460,6 +460,7 @@ func (w *Workspace) Model(reg *machine.Registry, host render.Host) (*render.Mode
 		Worktrees: wts,
 		Generated: gen,
 		Host:      host,
+		ConfigDir: w.Dirs.Config,
 		Mounts:    mounts,
 		LAN:       machineLAN(cfg, prefix),
 		Overlay:   w.overlay,
@@ -721,6 +722,17 @@ func WriteDashboardUnit(d machine.Dirs) (changed bool, err error) {
 	return machine.WriteDashboardUnit(d, exe)
 }
 
+// WriteOrchestratorUnits writes the units behind the orchestrator's socket
+// (machine.OrchestratorUnits) for this railswitch; container is the unit
+// they stop with. changed as for WriteDashboardUnit.
+func (w *Workspace) WriteOrchestratorUnits(runtime, container string) (changed bool, err error) {
+	exe, err := executable()
+	if err != nil {
+		return false, fmt.Errorf("the orchestrator's socket needs railswitch's path: %w", err)
+	}
+	return machine.WriteUserUnits(w.Dirs, machine.OrchestratorUnits(w.Project.Project.Prefix, w.Root, exe, runtime, container))
+}
+
 // portList is " name=base" for each port, sorted by name.
 func portList(ports map[string]int) string {
 	var b strings.Builder
@@ -746,7 +758,11 @@ func NetworkDir(ctx context.Context, r sys.Runner) (string, error) {
 // LocalHost is what render needs from the host without running anything:
 // CPU count and $HOME, no git identity.
 func LocalHost() render.Host {
-	return render.Host{CPUs: runtime.NumCPU(), Home: os.Getenv("HOME")}
+	run := os.Getenv("XDG_RUNTIME_DIR")
+	if !filepath.IsAbs(run) { // as systemd sets it for the user's units
+		run = fmt.Sprintf("/run/user/%d", os.Getuid())
+	}
+	return render.Host{CPUs: runtime.NumCPU(), Home: os.Getenv("HOME"), RuntimeDir: run}
 }
 
 // ReadHost reads what render needs from the host: LocalHost and the host

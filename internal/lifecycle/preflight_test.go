@@ -42,7 +42,7 @@ func filialModel(t *testing.T) *render.Model {
 		Workspace: ws, Project: p, Stack: st, Generated: gen,
 		Machine:   machine.ProjectEntry{Prefix: "filial", Workspace: ws, Subnet: 1},
 		Worktrees: []render.Worktree{{Slug: "master", ID: 1, Dir: filepath.Join(ws, "worktrees", "master"), Branch: "master"}},
-		Host:      render.Host{CPUs: 8, Home: "/home/u"},
+		Host:      render.Host{CPUs: 8, Home: "/home/u", RuntimeDir: "/run/user/1000"},
 	})
 	if err != nil {
 		t.Fatal(err)

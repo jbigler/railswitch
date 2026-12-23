@@ -921,10 +921,19 @@ func (l *loader) checkAgent(dir string, a *Agent) bool {
 	l.required(file, "image.file", a.Image.File)
 	l.file(file, "image.file", dir, a.Image.File)
 	l.file(file, "entrypoint", dir, a.Entrypoint)
-	for i, h := range a.Allow {
-		// meta:<name> is a published range set the firewall hook fetches (meta:github, meta:google, meta:anthropic).
-		if !hostRe.MatchString(strings.TrimPrefix(h, "meta:")) {
-			l.add(file, "allow[%d]: %q is not a host name or meta:<name>", i, h)
+	hosts := func(field string, allow []string) {
+		for i, h := range allow {
+			// meta:<name> is a published range set the firewall hook fetches (meta:github, meta:google, meta:anthropic).
+			if !hostRe.MatchString(strings.TrimPrefix(h, "meta:")) {
+				l.add(file, "%s[%d]: %q is not a host name or meta:<name>", field, i, h)
+			}
+		}
+	}
+	hosts("allow", a.Allow)
+	if o := a.Orchestrator; o != nil {
+		hosts("orchestrator.allow", o.Allow)
+		if a.Entrypoint == "" {
+			l.add(file, "orchestrator: an agent without an entrypoint can't limit itself to it")
 		}
 	}
 	if len(a.Unit.AddCapability) > 0 {

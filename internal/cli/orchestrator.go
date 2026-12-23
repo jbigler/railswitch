@@ -19,18 +19,52 @@ import (
 	"github.com/jbigler/railswitch/internal/workspace"
 )
 
-const orchestratorUsage = "usage: railswitch orchestrator mcp"
+const orchestratorUsage = "usage: railswitch orchestrator [stop | mcp]"
+
+// railswitch orchestrator: join the project's orchestrator in this terminal,
+// starting it when it isn't running; stop it (D273).
+func cmdOrchestrator(ctx context.Context, e *env, args []string) int {
+	if len(args) > 0 && args[0] == "mcp" {
+		return cmdOrchestratorMCP(ctx, e, args[1:])
+	}
+	stop := len(args) > 0 && args[0] == "stop"
+	name := "orchestrator"
+	if stop {
+		name, args = "orchestrator stop", args[1:]
+	}
+	fs := e.flags(name)
+	if code, ok := parse(fs, args); !ok {
+		return code
+	}
+	if fs.NArg() != 0 {
+		return e.usageErr("%s", orchestratorUsage)
+	}
+	l, err := e.loadLifecycle(ctx)
+	if err != nil {
+		return e.fail(err)
+	}
+	if stop {
+		if err := l.OrchestratorStop(ctx); err != nil {
+			return e.fail(err)
+		}
+		return 0
+	}
+	if !l.TTY {
+		return e.fail(errors.New("orchestrator: it needs a terminal"))
+	}
+	if err := l.Orchestrator(ctx); err != nil {
+		return e.failCommand(err)
+	}
+	return 0
+}
 
 // railswitch orchestrator mcp: the orchestrator's tools (D272, D274), MCP
 // on stdin and stdout. systemd runs it for each connection to the socket
 // mounted in the orchestrator's container, so all it reads is hostile. Its
 // tools read, or write a proposal; none of them acts.
-func cmdOrchestrator(ctx context.Context, e *env, args []string) int {
-	if len(args) == 0 || args[0] != "mcp" {
-		return e.usageErr("%s", orchestratorUsage)
-	}
+func cmdOrchestratorMCP(ctx context.Context, e *env, args []string) int {
 	fs := e.flags("orchestrator mcp")
-	if code, ok := parse(fs, args[1:]); !ok {
+	if code, ok := parse(fs, args); !ok {
 		return code
 	}
 	if fs.NArg() != 0 {

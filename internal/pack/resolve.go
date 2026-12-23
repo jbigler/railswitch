@@ -22,6 +22,54 @@ type Stack struct {
 	// AgentBase is the agent base image's files (Catalog.AgentBase) when
 	// the stack has agents; nil otherwise.
 	AgentBase fs.FS
+	// Orchestrator is the agent of Agents that runs the project's
+	// orchestrator (D278); nil: none can, or several and nothing says which.
+	Orchestrator *ChosenAgent
+}
+
+// DefaultAgent is the agent run when none is named (D140): the one
+// project.toml marks default = true, else the only one whose package is the
+// built-in default (the agent project new adds).
+func (s *Stack) DefaultAgent(p *config.Project) (string, bool) {
+	var builtin []string
+	for _, a := range s.Agents {
+		if p.Agents[a.Name].Default {
+			return a.Name, true
+		}
+		if a.Agent.Default {
+			builtin = append(builtin, a.Name)
+		}
+	}
+	if len(builtin) == 1 {
+		return builtin[0], true
+	}
+	return "", false
+}
+
+// orchestrator is the agent that runs the project's orchestrator (D278),
+// among those whose package can: the one project.toml marks orchestrator =
+// true, else the default agent, else the only one. nil: none, or several
+// and nothing says which.
+func (s *Stack) orchestrator(p *config.Project) *ChosenAgent {
+	var can []*ChosenAgent
+	def, _ := s.DefaultAgent(p)
+	var isDef *ChosenAgent
+	for _, a := range s.Agents {
+		if a.Agent.Orchestrator == nil {
+			continue
+		}
+		if p.Agents[a.Name].Orchestrator {
+			return a
+		}
+		if a.Name == def {
+			isDef = a
+		}
+		can = append(can, a)
+	}
+	if isDef == nil && len(can) == 1 {
+		return can[0]
+	}
+	return isDef
 }
 
 // ChosenAgent is one [agents.<name>] of the project, resolved.
@@ -181,6 +229,9 @@ func (c *Catalog) Resolve(p *config.Project) (*Stack, error) {
 		if run == "" {
 			run = "on-demand"
 		}
+		if pa.Orchestrator && a.Orchestrator == nil {
+			errs = append(errs, fmt.Errorf("agents.%s.orchestrator: package %s can't be the orchestrator (it has no [orchestrator])", name, r))
+		}
 		var allow []string
 		for _, h := range slices.Concat(a.Allow, pa.Allow) {
 			if !slices.Contains(allow, h) {
@@ -193,6 +244,7 @@ func (c *Catalog) Resolve(p *config.Project) (*Stack, error) {
 	if len(s.Agents) > 0 {
 		s.AgentBase = c.AgentBase
 	}
+	s.Orchestrator = s.orchestrator(p)
 
 	// Service ids name containers, units and DNS aliases: one owner each.
 	app := p.Stack.App

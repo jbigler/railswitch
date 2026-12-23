@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -89,6 +90,13 @@ func Quadlet(m *Model) (map[string][]byte, error) {
 	}
 	for name, b := range out {
 		out[name] = machine.NoNetworkWait(b)
+	}
+	if m.Orchestrator != nil {
+		units, err := Quadlet(m.Orchestrator)
+		if err != nil {
+			return nil, fmt.Errorf("orchestrator: %w", err)
+		}
+		maps.Copy(out, units)
 	}
 	if fs := Lint(out); len(fs) > 0 {
 		errs := make([]error, len(fs))
@@ -221,6 +229,7 @@ func containerUnit(in *Instance, s *Service, routes []RenderedRoute) (*unit, err
 	for _, id := range s.Requires {
 		requires = append(requires, svcUnit(id))
 	}
+	requires = append(requires, s.RequiresUnits...)
 	for _, id := range s.Wants {
 		wants = append(wants, svcUnit(id))
 	}

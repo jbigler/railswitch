@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/jbigler/railswitch/internal/naming"
 )
 
 // Finding is one lint failure in a rendered unit file.
@@ -87,7 +89,7 @@ func parseUnit(name string, data []byte) *lintUnit {
 func (u *lintUnit) values(section, key string) []lintEntry {
 	var out []lintEntry
 	for _, e := range u.entries {
-		if e.Key == key && (section == "" || e.Section == section) {
+		if (key == "" || e.Key == key) && (section == "" || e.Section == section) {
 			out = append(out, e)
 		}
 	}
@@ -122,6 +124,7 @@ func (u *lintUnit) lint(units map[string]*lintUnit) []Finding {
 	}
 	u.lintNetworkDeps(units, add)
 	u.lintFirewall(units, add)
+	u.lintOrchestrator(add)
 	return out
 }
 
@@ -215,6 +218,46 @@ func (u *lintUnit) lintNetworkDeps(units map[string]*lintUnit, add func(int, str
 		svc := strings.TrimSuffix(file, ".network") + "-network.service"
 		if !slices.Contains(requires, svc) || !slices.Contains(after, svc) {
 			add(e.Line, "network-dependency", "Network=%s is not a .network reference and Requires=/After= do not both name %s", x, svc)
+		}
+	}
+}
+
+// lintOrchestrator: the orchestrator reads what strangers write, so its
+// container has no checkout, no volume the other agents use, no published
+// port, no GitHub token, and no network but its own; and no worktree joins
+// that one (D273). Its socket tells it from the services of a worktree that
+// had its name before the name was reserved.
+func (u *lintUnit) lintOrchestrator(add func(int, string, string, ...any)) {
+	const rule = "orchestrator-alone"
+	own := naming.DevNetworkUnit(u.prefix, naming.OrchestratorSlug)
+	is := false
+	for _, e := range u.values("Unit", "Requires") {
+		is = is || slices.Contains(strings.Fields(e.Value), naming.OrchestratorSocketUnit(u.prefix))
+	}
+	for _, e := range u.values("Container", "Volume") {
+		is = is || strings.Contains(e.Value, ":"+mcpMount)
+	}
+	ws, _, _ := strings.Cut(strings.TrimPrefix(u.lines[0], Marker), "/project.toml (")
+	for _, e := range u.values("Container", "") {
+		switch e.Key {
+		case "Network":
+			x, _, _ := strings.Cut(e.Value, ":")
+			if is && x != own || x == own && u.slug != naming.OrchestratorSlug {
+				add(e.Line, rule, "Network=%s: the orchestrator's container joins %s alone, and no worktree joins it", e.Value, own)
+			}
+		case "PublishPort":
+			if is {
+				add(e.Line, rule, "the orchestrator publishes no port")
+			}
+		case "Secret":
+			if is && (!strings.Contains(e.Value, "type=env") || strings.HasSuffix(e.Value, "target=GH_TOKEN")) {
+				add(e.Line, rule, "Secret=%s: the orchestrator gets its agent's own login only", e.Value)
+			}
+		case "Volume":
+			src, _, _ := strings.Cut(e.Value, ":")
+			if is && (!strings.HasPrefix(src, "/") || strings.HasPrefix(src+"/", ws+"/"+naming.WorktreesDir+"/")) {
+				add(e.Line, rule, "Volume=%s: the orchestrator mounts no checkout and no shared volume", e.Value)
+			}
 		}
 	}
 }

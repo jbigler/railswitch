@@ -127,7 +127,7 @@ func TestProjectRemoveExactNames(t *testing.T) {
 			continue
 		}
 		j := joined(c)
-		if !(strings.HasPrefix(j, "podman container inspect ") && c[len(c)-1] == traefikContainer) && j != "systemctl --user daemon-reload" && j != "podman network ls --format json" && j != "podman images --format json" {
+		if !(strings.HasPrefix(j, "podman container inspect ") && c[len(c)-1] == traefikContainer) && j != "systemctl --user daemon-reload" && j != "systemctl --user stop railswitch-orchestrator-api.socket" && j != "podman network ls --format json" && j != "podman images --format json" {
 			t.Errorf("unexpected call: %q", c)
 		}
 	}

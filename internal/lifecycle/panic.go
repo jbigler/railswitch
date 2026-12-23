@@ -2,11 +2,13 @@ package lifecycle
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jbigler/railswitch/internal/machine"
+	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/podman"
 	"github.com/jbigler/railswitch/internal/sys"
 )
@@ -45,12 +47,19 @@ const panicStep = 10 * time.Second
 // stays as it is to be looked at. A container belongs to a worktree when
 // its name starts exactly with "<prefix>-<slug>-": the units' containers
 // and the transient ones (deps, exec --fresh, on-demand agents), which are
-// named so. It needs no workspace, so a project that doesn't load is still
+// named so, and the project's orchestrator. It needs no workspace, so a project that doesn't load is still
 // reached. Each step is best effort: one that fails is in its row and the
 // rest go on. A restart of the worktree brings it back: new containers,
 // new rules.
 func Panic(ctx context.Context, r sys.Runner, wts []machine.WorktreeEntry) ([]PanicRow, error) {
 	p := podman.Podman{R: r}
+	wts = slices.Clone(wts)
+	for _, w := range slices.Clone(wts) { // each project's orchestrator (D288)
+		o := machine.WorktreeEntry{Prefix: w.Prefix, Slug: naming.OrchestratorSlug}
+		if !slices.ContainsFunc(wts, func(x machine.WorktreeEntry) bool { return x.Prefix == o.Prefix && x.Slug == o.Slug }) {
+			wts = append(wts, o)
+		}
+	}
 	res, err := r.Run(ctx, sys.Cmd{Name: "podman", Args: []string{"ps", "-a", "--format", "{{.Names}}"}, Timeout: panicStep})
 	if err != nil {
 		return nil, err

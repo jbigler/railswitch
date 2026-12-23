@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/jbigler/railswitch/internal/config"
+	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/render"
 )
@@ -94,6 +95,11 @@ func Files(prefix, ws, networkDir string, st *pack.Stack, fw config.Firewall) (m
 		list := allowlist("# The "+a.Service+" profile's allowlist: agent "+a.Name+"'s package ("+a.Ref.String()+") allow\n# and [agents."+a.Name+"] allow, then [firewall] allow.agent. Written by\n# railswitch render.\n",
 			a.Allow, fw.Allow["agent"])
 		out[path.Join(Dir, AllowFile(a.Service))] = render.File{Data: list, Mode: 0o644}
+	}
+
+	if o := st.Orchestrator; o != nil {
+		list := allowlist("# The orchestrator's allowlist: agent "+o.Name+"'s package ("+o.Ref.String()+") [orchestrator] allow,\n# and nothing from project.toml. Written by railswitch render.\n", o.Agent.Orchestrator.Allow)
+		out[path.Join(Dir, AllowFile("agent-"+naming.OrchestratorSlug))] = render.File{Data: list, Mode: 0o644}
 	}
 
 	out[render.ResolvConfRel] = render.File{Data: []byte(render.ResolvConf), Mode: 0o644}

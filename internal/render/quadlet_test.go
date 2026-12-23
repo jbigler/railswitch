@@ -541,6 +541,11 @@ func TestUnitHashLabel(t *testing.T) {
 			envOf[naming.Container("filial", wt.Slug, s.ID)+".container"] = EnvFile(in.Env[s.ID])
 		}
 	}
+	oin, err := m.Orchestrator.Instance(m.Orchestrator.Inputs.Worktrees[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	envOf[orchestratorUnit] = EnvFile(oin.Env["agent-claude"])
 	key := unithash.Key("filial")
 	for file, data := range units {
 		h := unithash.Read(data, key)

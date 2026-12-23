@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -132,5 +134,41 @@ func TestClaudeMemory(t *testing.T) {
 	run(promoted)
 	if got := read(filepath.Join(promoted, "CLAUDE.md")); got != "@railswitch.md\n@RTK.md\nAlways run the linter.\n" {
 		t.Errorf("promoted CLAUDE.md = %q", got)
+	}
+}
+
+// TestClaudeOrchestrator (D278): in the orchestrator's container the
+// entrypoint starts claude with the four tools, railswitch's MCP server alone
+// and a mode that asks; anywhere else as before.
+func TestClaudeOrchestrator(t *testing.T) {
+	data, err := os.ReadFile("builtin/agents/claude/entrypoints/entrypoint-claude.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const start = "if [ -n \"${RAILSWITCH_ORCHESTRATOR:-}\" ]; then"
+	i := strings.Index(string(data), start)
+	if i < 0 {
+		t.Fatal("no orchestrator branch")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte("#!/bin/sh\nprintf '%s\\n' \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run := func(orchestrator string) []string {
+		cmd := exec.Command("bash", "-c", "set -euo pipefail\n"+string(data)[i:], "entrypoint")
+		cmd.Env = []string{"PATH=" + dir + ":" + os.Getenv("PATH"), "HOME=" + dir, "RAILSWITCH_ORCHESTRATOR=" + orchestrator}
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		return strings.Split(strings.TrimSpace(string(out)), "\n")
+	}
+	want := []string{"--permission-mode", "default", "--tools", "Skill,Read,Write,Edit", "--allowedTools", "mcp__railswitch",
+		"--strict-mcp-config", "--mcp-config", `{"mcpServers":{"railswitch":{"command":"/usr/local/bin/railswitch-mcp"}}}`}
+	if got := run("1"); !slices.Equal(got, want) {
+		t.Errorf("orchestrator: claude %q", got)
+	}
+	if got := run(""); !slices.Equal(got, []string{"--dangerously-skip-permissions"}) {
+		t.Errorf("worktree agent: claude %q", got)
 	}
 }

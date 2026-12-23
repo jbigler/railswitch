@@ -7,6 +7,7 @@ import (
 	"github.com/jbigler/railswitch/internal/attachments"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -174,6 +175,19 @@ func (m *Model) Plan() (*Plan, error) {
 	}
 	for _, a := range m.Assets {
 		files[a.Rel] = File{Data: a.Data, Mode: a.Mode}
+	}
+	if m.Orchestrator != nil {
+		o, err := m.Orchestrator.Plan()
+		if err != nil {
+			return nil, fmt.Errorf("orchestrator: %w", err)
+		}
+		maps.Copy(files, o.Files)
+		homes, homeDirs, defaultHomes = append(homes, o.Homes...), append(homeDirs, o.HomeDirs...), append(defaultHomes, o.DefaultHomes...)
+		for _, d := range o.StatusDirs {
+			if !slices.Contains(status, d) {
+				status = append(status, d)
+			}
+		}
 	}
 	return &Plan{Units: units, Files: files, Homes: homes, HomeDirs: homeDirs, StatusDirs: status, DefaultHomes: defaultHomes}, nil
 }

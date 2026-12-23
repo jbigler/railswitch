@@ -20,7 +20,7 @@ import (
 func TestPanic(t *testing.T) {
 	f := &systest.Fake{}
 	f.On([]string{"podman", "ps", "-a", "--format", "{{.Names}}"}, sys.Result{Stdout: []byte(
-		"filial-feat-rails\nfilial-feat-agent-probe\nfilial-feat-db\nfilial-feat-deps-run-abc\nfilial-feat-x-rails\nfilial-other-rails\nshop-feat-rails\nrailswitch-traefik\n")}, nil)
+		"filial-feat-rails\nfilial-feat-agent-probe\nfilial-feat-db\nfilial-feat-deps-run-abc\nfilial-feat-x-rails\nfilial-other-rails\nshop-feat-rails\nfilial-orchestrator-agent-claude\nrailswitch-traefik\n")}, nil)
 	inspect := func(name, out string) {
 		f.On([]string{"podman", "container", "inspect", "--format", "{{.State.Pid}} {{.State.Status}}", name}, sys.Result{Stdout: []byte(out)}, nil)
 	}
@@ -29,6 +29,7 @@ func TestPanic(t *testing.T) {
 	inspect("filial-feat-db", "0 exited\n")
 	inspect("filial-feat-deps-run-abc", "6161 running\n")
 	inspect("filial-feat-x-rails", "7171 running\n")
+	inspect("filial-orchestrator-agent-claude", "8181 running\n")
 	f.On([]string{"podman", "unshare", "nsenter", "-t", "4242"}, sys.Result{Stderr: []byte("nope")}, errors.Join(sys.ErrExit, errors.New("exit 1")))
 
 	// filial's project.toml may not even load: the registry is enough.
@@ -40,8 +41,11 @@ func TestPanic(t *testing.T) {
 	for _, r := range rows {
 		got[r.Container] = r
 	}
-	if len(got) != 4 {
-		t.Errorf("rows %+v; want rails, agent, deps transient, feat-x rails", rows)
+	if len(got) != 5 {
+		t.Errorf("rows %+v; want rails, agent, deps transient, feat-x rails, the orchestrator", rows)
+	}
+	if r := got["filial-orchestrator-agent-claude"]; !r.Quarantined || !r.Paused || r.Project != "filial" {
+		t.Errorf("orchestrator row %+v; want quarantined and paused", r)
 	}
 	if r := got["filial-feat-agent-probe"]; !r.Quarantined || !r.Paused || r.Error != "" {
 		t.Errorf("agent row %+v; want quarantined, already paused", r)

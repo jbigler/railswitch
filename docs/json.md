@@ -913,6 +913,57 @@ ever in gh's arguments. The title is at most 256 characters and the
 description at most 65536 bytes, both UTF-8. It prints `opened #43: <url>`
 and has no `--json`: it is a write.
 
+## `proposal ls`
+
+What the project's orchestrator proposes (D272, `docs/orchestrator.md`),
+oldest first: at most 20 that wait and the last 20 that ended, from
+`<workspace>/.railswitch/proposals/proposals.json` (0700, 0600; no
+container mounts it). `proposal show <id>` prints one as an element of the
+array. The texts come from the orchestrator, which reads what strangers
+write: the text form prints control characters as spaces. The text form is
+a table `ID STATE PROPOSAL ERROR`.
+
+```json
+{"proposals": [{"id": 3, "kind": "worktree", "state": "waiting", "from_issue": 0, "from_pr": 322, "branch": "footer", "base": "", "worktree": "",
+  "answers": "", "asked": 0, "title": "", "text": "Review pull request #322…", "warnings": ["…"],
+  "created": 1798000000, "approved": 0, "ended": 0, "step": "", "started": 0, "error": "", "by": 0, "number": 0, "url": "", "hash": "sha256:4be1…"}]}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | number | Never reused in the project. |
+| `kind` | string | `worktree` (a new one with a first prompt), `work` (text for an existing one's agent) or `issue` (a new GitHub issue). |
+| `state` | string | `waiting` (for the user), `approved` (until its last step has run), `done`, `cancelled`, or `replaced` (by the orchestrator). |
+| `from_issue`, `from_pr` | number | What a new worktree starts from; both 0 for a branch. |
+| `branch`, `base` | string | A new worktree's branch, and the branch it starts from when it is new (`""`: it exists). |
+| `worktree` | string | The worktree the text is for; a new one's name once it is added, `""` before. |
+| `answers`, `asked` | string, number | The agent's message the text answers and its status's `ts`; `""` and 0 for other work. |
+| `title` | string | A new issue's title. |
+| `text` | string | The prompt, or a new issue's description. |
+| `warnings` | array of strings | What to know before approving; never null. |
+| `created`, `approved`, `ended` | number | Unix seconds; 0 for not yet. |
+| `step` | string | An approved proposal's next step: `add` or `open` (the project's), `start` or `send` (the worktree's); else `""`. |
+| `started` | number | When that step started, Unix seconds; 0 while it doesn't run. |
+| `error` | string | Why the last approval or step failed; `""` for none. An approved proposal with one waits to be approved again. |
+| `by` | number | The proposal that replaced this one; 0 for none. |
+| `number`, `url` | number, string | The issue it opened. |
+| `hash` | string | `sha256:<hex>` over what the proposal shows (`id` to `warnings`, without a new worktree's name): what `proposal approve` takes. |
+
+`proposal approve <id> --hash <hash> [--edit]` checks the proposal against
+how things are now and marks it `approved`. It exits 1 when the hash is not
+the proposal's, and, with the reason also in `error`, when a new worktree's
+branch has one already, a new branch exists by now, the PR is not open, the
+worktree is gone, or the agent has moved on from the question. `--edit`
+reads `{"branch", "title", "text"}`, each optional, from stdin and changes
+the proposal first; only a new branch can be renamed. An approved proposal
+whose step failed is approved again to try that step again.
+
+`proposal run <id>` does an approved proposal's next step and exits 1 when
+it fails, with the reason in `error`. A step that was cut short is not
+repeated: it becomes an `error` too (D287). `proposal cancel <id>` ends one
+that waits, or an approved one that isn't running. None has `--json`: they
+are writes.
+
 ## `whiteboard show`
 
 A worktree's office whiteboard (D151), in

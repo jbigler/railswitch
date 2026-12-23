@@ -76,7 +76,7 @@ func Read(ws, slug string) (*Queue, error) {
 // Update applies fn to worktree slug's queue under its lock and writes it
 // (0600, atomically) when fn succeeds.
 func Update(ws, slug string, fn func(*Queue) error) error {
-	unlock, ok, err := lock(filepath.Join(Dir(ws, slug), "lock"), false)
+	unlock, ok, err := Lock(filepath.Join(Dir(ws, slug), "lock"), false)
 	if err != nil || !ok {
 		return err
 	}
@@ -136,11 +136,12 @@ func Remove(q *Queue, id int, quiet bool) error {
 // TryDeliver takes worktree slug's delivery lock without waiting: ok false
 // while another delivery holds it.
 func TryDeliver(ws, slug string) (unlock func(), ok bool, err error) {
-	return lock(filepath.Join(Dir(ws, slug), "deliver.lock"), true)
+	return Lock(filepath.Join(Dir(ws, slug), "deliver.lock"), true)
 }
 
-// lock flocks path (created 0600, its directory 0700), waiting unless nb.
-func lock(path string, nb bool) (unlock func(), ok bool, err error) {
+// Lock flocks path (created 0600, its directory 0700), waiting unless nb;
+// ok false when nb and another holds it.
+func Lock(path string, nb bool) (unlock func(), ok bool, err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, false, err
 	}

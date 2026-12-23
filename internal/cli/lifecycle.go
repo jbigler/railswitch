@@ -25,9 +25,18 @@ func (e *env) lifecycle(ctx context.Context, cmd string) (*lifecycle.L, string, 
 // projectLifecycle loads the workspace and wires a lifecycle.L for a
 // project-wide command: no worktree needed.
 func (e *env) projectLifecycle(ctx context.Context) (*lifecycle.L, int) {
-	w, err := workspace.Load(ctx, e.dir, e.slug)
+	l, err := e.loadLifecycle(ctx)
 	if err != nil {
 		return nil, e.fail(err)
+	}
+	return l, 0
+}
+
+// loadLifecycle is projectLifecycle with the error to act on.
+func (e *env) loadLifecycle(ctx context.Context) (*lifecycle.L, error) {
+	w, err := workspace.Load(ctx, e.dir, e.slug)
+	if err != nil {
+		return nil, err
 	}
 	// -t only when both ends are a terminal: redirected output gets no tty mangling.
 	tty := false
@@ -36,7 +45,7 @@ func (e *env) projectLifecycle(ctx context.Context) (*lifecycle.L, int) {
 			tty = true
 		}
 	}
-	return &lifecycle.L{R: e.run, WS: w, Out: e.stdout, Err: e.stderr, In: e.stdin, TTY: tty, LookPath: lookPath, ConfigDir: w.Dirs.Config, TraefikAPI: traefikAPI}, 0
+	return &lifecycle.L{R: e.run, WS: w, Out: e.stdout, Err: e.stderr, In: e.stdin, TTY: tty, LookPath: lookPath, ConfigDir: w.Dirs.Config, TraefikAPI: traefikAPI}, nil
 }
 
 // traefikAPI is the Traefik API up waits on for the app's route ("": the

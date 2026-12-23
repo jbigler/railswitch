@@ -122,6 +122,15 @@ func wtAdd(ctx context.Context, e *env, args []string) int {
 			return e.fail(err)
 		}
 	}
+	if *agent {
+		l, code := e.projectLifecycle(ctx)
+		if code != 0 {
+			return code
+		}
+		if err := l.CheckPromptAgent(ctx); err != nil {
+			return e.fail(err)
+		}
+	}
 	m, err := e.manager(ctx)
 	if err != nil {
 		return e.fail(err)

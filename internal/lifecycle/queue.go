@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jbigler/railswitch/internal/agentqueue"
@@ -44,7 +45,7 @@ func QueueHold(a *AgentRow, delivered int64, now time.Time) string {
 // held. One delivery runs at a time per worktree; another is a hold.
 // lead (nil: none) is asked once the item may go, for a line to type before
 // it (D213: the PR's state now); a line that would take the text past
-// MaxSend is left out.
+// MaxSend is left out, and a / command gets none.
 func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Context) string) (*agentqueue.Item, string, error) {
 	ws := l.WS.Root
 	unlock, ok, err := agentqueue.TryDeliver(ws, slug)
@@ -62,17 +63,9 @@ func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Contex
 	if len(q.Items) == 0 {
 		return nil, "the queue is empty", nil
 	}
-	name, err := l.CheckAgent(ctx, "")
+	a, err := l.defaultAgentRow(ctx, slug)
 	if err != nil {
 		return nil, "", err
-	}
-	rows, err := l.AgentList(ctx, slug)
-	if err != nil {
-		return nil, "", err
-	}
-	var a *AgentRow
-	if i := slices.IndexFunc(rows, func(r AgentRow) bool { return r.Name == name }); i >= 0 {
-		a = &rows[i]
 	}
 	start := time.Now()
 	if why := QueueHold(a, q.Delivered, start); why != "" {
@@ -80,12 +73,12 @@ func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Contex
 	}
 	it := q.Items[0]
 	text := it.Text
-	if lead != nil {
+	if lead != nil && !strings.HasPrefix(text, "/") { // D276: a command must come first
 		if line := lead(ctx); line != "" && len(line)+2+len(text) <= MaxSend {
 			text = line + "\n\n" + text
 		}
 	}
-	if err := l.AgentPrompt(ctx, slug, name, text); err != nil {
+	if err := l.AgentPrompt(ctx, slug, a.Name, text); err != nil {
 		return nil, "", err
 	}
 	err = agentqueue.Update(ws, slug, func(q *agentqueue.Queue) error {
@@ -98,4 +91,66 @@ func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Contex
 		}))
 	}
 	return &it, "", err
+}
+
+// defaultAgentRow is worktree slug's default agent, nil when AgentList
+// doesn't have it.
+func (l *L) defaultAgentRow(ctx context.Context, slug string) (*AgentRow, error) {
+	name, err := l.CheckAgent(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := l.AgentList(ctx, slug)
+	if err != nil {
+		return nil, err
+	}
+	if i := slices.IndexFunc(rows, func(r AgentRow) bool { return r.Name == name }); i >= 0 {
+		return &rows[i], nil
+	}
+	return nil, nil
+}
+
+// CheckPromptAgent reports whether the project's default agent can be
+// typed into at all: one that runs on demand can't.
+func (l *L) CheckPromptAgent(ctx context.Context) error {
+	_, _, err := l.serviceAgent(ctx, "", "", "a prompt")
+	return err
+}
+
+// CheckAnswer reports whether worktree slug's agent still waits for the
+// answer to the message its turn ended with at asked (its status's ts).
+func (l *L) CheckAnswer(ctx context.Context, slug string, asked int64) error {
+	a, err := l.defaultAgentRow(ctx, slug)
+	switch {
+	case err != nil:
+		return err
+	case a == nil || !a.Running || !a.Reply || a.TS != asked:
+		return fmt.Errorf("the agent in %s has moved on from the question this answers", slug)
+	}
+	return nil
+}
+
+// AgentWork gives text to worktree slug's default agent (D277): typed at
+// once when asked says which question it answers (CheckAnswer), queued
+// while the agent has a session, else the agent is started on it. queued is
+// the queue's item, 0 when the text was typed.
+func (l *L) AgentWork(ctx context.Context, slug, text string, asked int64) (queued int, err error) {
+	if err := l.CheckPromptAgent(ctx); err != nil {
+		return 0, err
+	}
+	if asked != 0 {
+		if err := l.CheckAnswer(ctx, slug, asked); err != nil {
+			return 0, err
+		}
+		return 0, l.AgentSend(ctx, slug, "", text)
+	}
+	a, err := l.defaultAgentRow(ctx, slug)
+	if err != nil {
+		return 0, err
+	}
+	if a != nil && a.Running && a.State != "off" {
+		it, err := agentqueue.Add(l.WS.Root, slug, text, time.Now())
+		return it.ID, err
+	}
+	return 0, l.AgentPrompt(ctx, slug, "", text)
 }

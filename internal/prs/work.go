@@ -133,3 +133,25 @@ func IssueBranch(n int, title string) string {
 	}
 	return b
 }
+
+// Head is where a pull request is now, as a new worktree on it needs it.
+type Head struct {
+	Title  string
+	State  string // "draft", "open", "merged", "closed"
+	Branch string // in the PR's repository
+	Commit string
+	Fork   bool // that repository is another one
+}
+
+// HeadOf reads PR n of repo.
+func HeadOf(ctx context.Context, r sys.Runner, repo string, n int) (Head, error) {
+	out, err := gh(ctx, r, "pr", "view", strconv.Itoa(n), "--repo", repo, "--json", "title,state,isDraft,headRefName,headRefOid,isCrossRepository")
+	if err != nil {
+		return Head{}, fmt.Errorf("PR #%d: %w", n, err)
+	}
+	var raw ghPR
+	if err := json.Unmarshal(out, &raw); err != nil {
+		return Head{}, fmt.Errorf("gh pr view: %w", err)
+	}
+	return Head{Title: raw.Title, State: state(raw), Branch: raw.HeadRefName, Commit: raw.HeadRefOid, Fork: raw.IsCross}, nil
+}

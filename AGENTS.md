@@ -81,6 +81,7 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 - `internal/naming`: sanitized names, object and unit names, and worktree paths.
 - `internal/agentstatus`: the agents' status files (D58), read as hostile.
 - `internal/agentqueue`: a worktree's agent work queue (D159), host-side; `lifecycle.QueueNext` delivers it.
+- `internal/proposals`: what the orchestrator proposes (D272, D275), host-side: the store and the hash an approval takes; `internal/cli/proposal.go` checks and runs one.
 - `internal/extension`: the browser extension's files (`files/`, embedded), which `extension path` writes out; its logic's `node:test` tests in `jstest/`.
 - `internal/attachments`: annotated and recorded requests (D255–D259, D263–D271): checks what the browser extension sends, writes the files agents read at `~/attachments`, keeps each request's record, and builds a recording's timeline from what `internal/transcribe` found.
 - `internal/transcribe`: the machine's transcription image (D266), embedded and built at first use, and its locked-down runs; all it writes is hostile.

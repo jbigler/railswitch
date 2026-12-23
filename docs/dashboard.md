@@ -1376,7 +1376,8 @@ Every action is a job (below).
   request for the branch). When `gh` fails or takes over 5 s the line
   says the state is unknown and to run `gh pr view`; the item is typed
   all the same. A project on no GitHub repo, or a line that would take
-  the text past 4096 bytes, gets no line.
+  the text past 4096 bytes, gets no line; nor does a text that starts with
+  `/`, a command, which must come first (D276).
 - **Open window ↗** (at the end of the Terminal menu) runs `railswitch
   term`: a new terminal tab or window on the host with your shell in the
   worktree's folder.

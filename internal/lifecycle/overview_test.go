@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/config"
 	"github.com/jbigler/railswitch/internal/proposals"
 	"github.com/jbigler/railswitch/internal/render"
@@ -428,7 +429,8 @@ func TestOverviewOrchestrator(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ov.Orchestrator == nil || *ov.Orchestrator != c.want {
+		c.want.State, c.want.Queue, c.want.Processing = "off", []agentqueue.Item{}, []string{}
+		if ov.Orchestrator == nil || !reflect.DeepEqual(*ov.Orchestrator, c.want) {
 			t.Errorf("orchestrator %+v, want %+v", ov.Orchestrator, c.want)
 		}
 		if len(ov.Proposals) != 1 || ov.Proposals[0].ID != 2 || ov.Proposals[0].State != proposals.Waiting {

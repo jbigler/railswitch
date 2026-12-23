@@ -149,7 +149,10 @@ function afterSwap(id) {
     headerHeight();
     markCurrent();
     const key = $("#orch-link")?.dataset.key || "";
-    if (view === "orchestrator" && key !== orchKey) loadCards();
+    if (view === "orchestrator" && key !== orchKey) {
+      loadCards();
+      loadPanel(); // the requests sent to it
+    }
     if (view === "orchestrator") showUnsaved();
     orchKey = key;
     // Worktrees returns to the worktree last shown (after markCurrent,
@@ -2304,7 +2307,11 @@ async function postCard(f, by) {
     if (view === "library") startStabs();
     if (view === "editor") startEditor();
     if (view === "notes") startNotes();
-    if (view === "orchestrator") startOrchestrator();
+    if (view === "orchestrator") {
+      startOrchestrator();
+      panelShown = "requests orchestrator";
+      loadPanel().then(() => location.hash === "#requests" && $("#reqpanel").scrollIntoView()); // the extension's link
+    }
     if (view === "welcome" || view === "machine") startChecks();
     connect();
     return;

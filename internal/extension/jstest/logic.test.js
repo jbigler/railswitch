@@ -129,6 +129,11 @@ test("snapshots: the schedule, the size and where a picture sits", () => {
   assert.equal(L.clock(65999), "1:05");
 });
 
+test("sendPath: the page's worktree, or the orchestrator", () => {
+  assert.equal(L.sendPath("requests", "feat.shop.localhost", ""), "/ext/requests?host=feat.shop.localhost");
+  assert.equal(L.sendPath("recordings", "feat.shop.localhost", "orchestrator"), "/ext/recordings?host=feat.shop.localhost&to=orchestrator");
+});
+
 test("canRecord: dashboard protocol 2 and later", () => {
   assert.equal(L.canRecord({ protocol: 1 }), false);
   assert.equal(L.canRecord({ protocol: 2 }), true);

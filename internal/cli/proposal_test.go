@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jbigler/railswitch/internal/agentqueue"
+	"github.com/jbigler/railswitch/internal/attachments"
+	"github.com/jbigler/railswitch/internal/lifecycle"
 	"github.com/jbigler/railswitch/internal/proposals"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/sys/systest"
@@ -296,5 +298,67 @@ func TestProposalInvisibleText(t *testing.T) {
 				t.Errorf("%s %q: %v", p.Kind, text, err)
 			}
 		}
+	}
+}
+
+// D282: a proposal made from a request takes its files to the worktree, and
+// the line that names them follows the text; the orchestrator keeps the
+// request while another proposal needs it.
+func TestProposalRequest(t *testing.T) {
+	v := newProposalEnv(t)
+	const id = "20261220-150000-0001"
+	queueRequest(t, v.ws, "orchestrator", id)
+	if err := attachments.Update(v.ws, "orchestrator", id, func(r *attachments.Record) { r.Status = attachments.Sent }); err != nil {
+		t.Fatal(err)
+	}
+	for args, want := range map[string]string{
+		`{"worktree":"feat","text":"x","request":"20261220-150000-0002"}`:                                       "is gone",
+		`{"worktree":"feat","text":"x","request":"../feat"}`:                                                    "is not a request id",
+		`{"worktree":"feat","text":"` + strings.Repeat("x", lifecycle.MaxSend-10) + `","request":"` + id + `"}`: "names its request",
+	} {
+		if text, isErr := v.tool("propose_work", args); !isErr || !strings.Contains(text, want) {
+			t.Errorf("%.80s: %q; want %q", args, text, want)
+		}
+	}
+	v.tool("propose_worktree", `{"branch":"fix-footer","prompt":"Fix the footer","request":"`+id+`"}`)
+	v.tool("propose_work", `{"worktree":"feat","text":"Then the header","request":"`+id+`"}`)
+	first, second := v.get(1), v.get(2)
+	if first.Request != id || second.Request != id {
+		t.Fatalf("proposals %+v %+v", first, second)
+	}
+	has := func(slug string) bool {
+		_, err := os.Stat(filepath.Join(attachments.Dir(v.ws, slug), id, "1.png"))
+		return err == nil
+	}
+	line := "\n\n[Annotated request " + id + ": 1 annotation, details in ~/attachments/" + id + "/request.md]"
+	do := func(verb func() (int, string, string)) {
+		t.Helper()
+		if code, out, errs := verb(); code != 0 {
+			t.Fatalf("exit %d %s%s", code, out, errs)
+		}
+	}
+	do(func() (int, string, string) { return v.approve(1) })
+	do(func() (int, string, string) { return v.run("", "run", "1") })
+	v.agent("fix-footer", `{"v":1,"state":"working","message":"","ts":1}`)
+	do(func() (int, string, string) { return v.run("", "run", "1") })
+	if got := v.typed("fix-footer"); !slices.Equal(got, []string{"Fix the footer" + line}) {
+		t.Errorf("typed %q", got)
+	}
+	if !has("fix-footer") || !has("orchestrator") {
+		t.Error("the first approval: want the files in both")
+	}
+	v.agent("feat", `{"v":1,"state":"working","message":"","ts":1}`)
+	v.f.On([]string{"podman", "container", "inspect", "--format", "{{range .Mounts}}{{.Destination}}\n{{end}}", "filial-feat-agent-probe"}, sys.Result{Stdout: []byte("/home/appuser/attachments\n")}, nil)
+	do(func() (int, string, string) { return v.approve(2) })
+	do(func() (int, string, string) { return v.run("", "run", "2") })
+	q, err := agentqueue.Read(v.ws, "feat")
+	if err != nil || len(q.Items) != 1 || q.Items[0].Request != id || q.Items[0].Text != "Then the header"+line {
+		t.Errorf("feat's queue: %+v %v", q, err)
+	}
+	if r, err := attachments.Get(v.ws, "feat", id); err != nil || r.Status != attachments.Queued || r.Queue != 1 {
+		t.Errorf("feat's request: %+v %v", r, err)
+	}
+	if !has("feat") || has("orchestrator") {
+		t.Error("the last approval: want the files moved")
 	}
 }

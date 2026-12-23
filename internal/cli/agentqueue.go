@@ -15,6 +15,7 @@ import (
 	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/lifecycle"
+	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/prs"
 	"github.com/jbigler/railswitch/internal/render"
 	"github.com/jbigler/railswitch/internal/safefile"
@@ -126,7 +127,11 @@ func cmdAgentQueue(ctx context.Context, e *env, args []string) int {
 		}
 		fmt.Fprintf(e.stdout, "cleared %s's queue\n", slug)
 	case "next":
-		it, why, err := l.QueueNext(ctx, slug, func(ctx context.Context) string { return e.prLead(ctx, l.WS, slug) })
+		lead := func(ctx context.Context) string { return e.prLead(ctx, l.WS, slug) }
+		if slug == naming.OrchestratorSlug { // it is on no branch
+			lead = nil
+		}
+		it, why, err := l.QueueNext(ctx, slug, lead)
 		if err != nil {
 			return e.fail(err)
 		}

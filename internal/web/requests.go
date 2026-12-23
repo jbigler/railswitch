@@ -14,6 +14,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/jobs"
+	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/safefile"
 )
 
@@ -61,11 +62,25 @@ type requestDoc struct {
 	} `json:"timeline"`
 }
 
+// requestsOf is lookup for a page that shows requests: a worktree's, or the
+// orchestrator's (D282).
+func (s *Server) requestsOf(w http.ResponseWriter, r *http.Request) (projectRow, worktree, bool) {
+	if r.PathValue("slug") == naming.OrchestratorSlug {
+		if p, ok, err := s.project(r.Context(), r.PathValue("prefix")); ok && err == nil {
+			if ov, err := s.overviewOf(r.Context(), p.Prefix, p.Workspace); err == nil && ov.Orchestrator != nil {
+				return p, ov.Orchestrator.worktree(), true
+			}
+		}
+	}
+	return s.lookup(w, r) // says what failed
+}
+
 type requestsView struct {
 	Slug, RmURL, ProcessURL string
 	Error                   string
 	Rows                    []requestRow
 	Queued                  int
+	Orchestrator            bool
 	Size                    string
 }
 
@@ -99,12 +114,12 @@ var requestFileRE = regexp.MustCompile(`^[0-9]{1,2}(\.png|-context\.jpg|\.jpg)$`
 func clock(ms int64) string { return fmt.Sprintf("%d:%02d", ms/60000, ms/1000%60) }
 
 func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
-	p, wt, ok := s.lookup(w, r)
+	p, wt, ok := s.requestsOf(w, r)
 	if !ok {
 		return
 	}
 	base := worktreePath(p, wt.Slug)
-	v := requestsView{Slug: wt.Slug, RmURL: base + "/requests/rm", ProcessURL: base + "/requests/process"}
+	v := requestsView{Slug: wt.Slug, Orchestrator: wt.Slug == naming.OrchestratorSlug, RmURL: base + "/requests/rm", ProcessURL: base + "/requests/process"}
 	doc, err := readJSON[requestsDoc](r.Context(), s.c.CLI, "-C", p.Workspace, "-w", wt.Slug, "agent", "request", "ls")
 	if err != nil {
 		v.Error = err.Error()
@@ -169,7 +184,7 @@ type timelineView struct {
 // requestTimeline is a processed recording's player and timeline, from
 // agent request show: the Requests tab loads it when its row opens.
 func (s *Server) requestTimeline(w http.ResponseWriter, r *http.Request) {
-	p, wt, ok := s.lookup(w, r)
+	p, wt, ok := s.requestsOf(w, r)
 	if !ok {
 		return
 	}
@@ -212,7 +227,7 @@ func (s *Server) requestTimeline(w http.ResponseWriter, r *http.Request) {
 // its folder (D269: written only by agent request process, after its
 // checks), with range requests so the player seeks.
 func (s *Server) requestVideo(w http.ResponseWriter, r *http.Request) {
-	p, wt, ok := s.lookup(w, r)
+	p, wt, ok := s.requestsOf(w, r)
 	if !ok {
 		return
 	}
@@ -240,7 +255,7 @@ func (s *Server) requestVideo(w http.ResponseWriter, r *http.Request) {
 // requestsProcess processes a failed recording again (form value
 // process): Process again, a side job like the first run (D267).
 func (s *Server) requestsProcess(w http.ResponseWriter, r *http.Request) {
-	p, wt, ok := s.lookup(w, r)
+	p, wt, ok := s.requestsOf(w, r)
 	if !ok {
 		return
 	}
@@ -273,7 +288,7 @@ func (s *Server) requestsProcess(w http.ResponseWriter, r *http.Request) {
 // requestFile serves a request's screenshot by exact name from its folder
 // (D260: written only by agent request, after its checks).
 func (s *Server) requestFile(w http.ResponseWriter, r *http.Request) {
-	p, wt, ok := s.lookup(w, r)
+	p, wt, ok := s.requestsOf(w, r)
 	if !ok {
 		return
 	}
@@ -299,7 +314,7 @@ func (s *Server) requestFile(w http.ResponseWriter, r *http.Request) {
 // requestsRemove deletes the selected requests (form values id), each one
 // agent request ls lists, with agent request rm as a job.
 func (s *Server) requestsRemove(w http.ResponseWriter, r *http.Request) {
-	p, wt, ok := s.lookup(w, r)
+	p, wt, ok := s.requestsOf(w, r)
 	if !ok {
 		return
 	}

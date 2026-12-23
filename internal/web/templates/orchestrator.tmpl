@@ -16,6 +16,7 @@ rewrites or moves a card that waits for the user (D290). */}}
 </section>
 <section class="pane">
 {{template "orch-cards" .Cards}}
+<div id="reqpanel"></div>
 {{template "jobs" .Jobs}}
 </section>
 </main>
@@ -49,6 +50,7 @@ doesn't move them. */}}
 {{if eq $c.Kind "worktree"}}<div class="pbranch">{{if and $c.Open $c.NewBranch}}<label>branch <input name="branch" class="mono" value="{{$c.Branch}}" required spellcheck="false"></label>{{else}}branch <span class="mono">{{$c.Branch}}</span>{{end}}{{with $c.Base}} <span class="muted">from {{.}}</span>{{end}}{{with $c.Worktree}} · <a href="/p/{{$.Prefix}}/{{.}}">{{.}}</a>{{end}}</div>
 {{else if eq $c.Kind "work"}}<div><a href="/p/{{.Prefix}}/{{$c.Worktree}}">{{$c.Worktree}}</a></div>
 {{end}}{{with $c.Answers}}<div class="lbl">Its agent asked</div><blockquote>{{.}}</blockquote>
+{{end}}{{if $c.Request}}<p class="muted">With the request you sent from the browser, and its files.</p>
 {{end}}{{range $c.Warnings}}<p class="yellow">⚠ {{.}}</p>
 {{end}}{{if $c.Open}}{{if eq $c.Kind "issue"}}<label class="lbl">Title <input name="title" value="{{$c.Title}}" required></label>
 {{end}}<label class="lbl">{{if eq $c.Kind "issue"}}Description{{else if $c.Answers}}Your answer{{else}}Prompt{{end}} <textarea name="text" rows="3">

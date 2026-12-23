@@ -335,6 +335,75 @@ func Message(text, id string, n int, mount string) string {
 	return fmt.Sprintf("%s\n\n[Annotated request %s: %d annotation%s, details in %s/%s/request.md]", strings.TrimRight(text, "\n\t "), id, n, s, mount, id)
 }
 
+// Message is what an agent is typed for r: text, then a line naming r's file
+// in mount.
+func (r Record) Message(text, mount string) string {
+	if r.Kind == KindRecorded {
+		return RecordedMessage(text, r.ID, r.DurationMS, mount)
+	}
+	return Message(text, r.ID, r.Annotations, mount)
+}
+
+// Hand gives request id, sent to worktree from's agent, to worktree to
+// (D282), and with move takes it from from. Its files are linked: none is
+// ever changed in place. One that to has already is left as it is, so a try
+// cut short can be made again.
+func Hand(ws, from, to, id string, move bool) (Record, error) {
+	r, err := Get(ws, to, id)
+	if errors.Is(err, fs.ErrNotExist) {
+		r, err = link(ws, from, to, id)
+	}
+	if err != nil || !move {
+		return r, err
+	}
+	return r, Remove(ws, from, id, true)
+}
+
+func link(ws, from, to, id string) (Record, error) {
+	gone := fmt.Errorf("request %s is gone: it was removed, or went to another worktree", id)
+	unlock, err := lockExisting(ws, from)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Record{}, gone
+	}
+	if err != nil {
+		return Record{}, err
+	}
+	defer unlock()
+	r, err := read(ws, from, id)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Record{}, gone
+	}
+	if err != nil {
+		return Record{}, err
+	}
+	unlockTo, err := lock(ws, to)
+	if err != nil {
+		return Record{}, err
+	}
+	defer unlockTo()
+	if err := makeRoom(ws, to, r.Bytes); err != nil {
+		return Record{}, err
+	}
+	src := filepath.Join(Dir(ws, from), id)
+	ents, err := os.ReadDir(src)
+	if err != nil {
+		return Record{}, err
+	}
+	tmp, err := Scratch(ws, to, "tmp-"+id)
+	if err != nil {
+		return Record{}, err
+	}
+	for _, e := range ents {
+		if err := os.Link(filepath.Join(src, e.Name()), filepath.Join(tmp, e.Name())); err != nil {
+			return Record{}, errors.Join(err, os.RemoveAll(tmp))
+		}
+	}
+	if err := os.Rename(tmp, filepath.Join(Dir(ws, to), id)); err != nil {
+		return Record{}, errors.Join(err, os.RemoveAll(tmp))
+	}
+	return r, nil
+}
+
 // NewID is a request id for now: sortable by time, then four random hex digits.
 func NewID(now time.Time) string {
 	b := make([]byte, 2)

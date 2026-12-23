@@ -25,7 +25,7 @@ var synopses = map[string]string{
 	"agent queue next":            "agent queue next  (type the next item into an idle agent)",
 	"agent queue rm":              "agent queue rm <id>",
 	"agent screen":                "agent screen [<name>]",
-	"agent request":               "agent request [--recording]  (the request on stdin: docs/extension.md, docs/recordings.md)",
+	"agent request":               "agent request [--recording] [--orchestrator]  (the request on stdin: docs/extension.md, docs/recordings.md)",
 	"agent request show":          "agent request show <id>",
 	"agent request process":       "agent request process <id>",
 	"agent request ls":            "agent request ls",

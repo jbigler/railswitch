@@ -14,8 +14,8 @@ import (
 	"github.com/jbigler/railswitch/internal/attachments"
 )
 
-// queueRequest writes a request as AgentRequest does and queues it.
-func queueRequest(t *testing.T, ws, id string) {
+// queueRequest writes a request as AgentRequest does and queues it for worktree slug.
+func queueRequest(t *testing.T, ws, slug, id string) {
 	t.Helper()
 	var b bytes.Buffer
 	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
@@ -29,10 +29,10 @@ func queueRequest(t *testing.T, ws, id string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := attachments.Write(ws, "feat", id, c, "~", time.Now()); err != nil {
+	if _, err := attachments.Write(ws, slug, id, c, "~", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agentqueue.AddRequest(ws, "feat", "Fix", id, time.Now()); err != nil {
+	if _, err := agentqueue.AddRequest(ws, slug, "Fix", id, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -46,8 +46,8 @@ func TestAgentRequestCLI(t *testing.T) {
 	run := func(args ...string) (int, string, string) {
 		return runWith(t, f, append(append([]string{}, wt...), args...)...)
 	}
-	queueRequest(t, ws, "20261220-150000-0001")
-	queueRequest(t, ws, "20261220-150001-0002")
+	queueRequest(t, ws, "feat", "20261220-150000-0001")
+	queueRequest(t, ws, "feat", "20261220-150001-0002")
 	code, out, errs := runWith(t, f, append([]string{"--json"}, append(wt, "agent", "request", "ls")...)...)
 	var doc requestsDoc
 	if code != 0 || json.Unmarshal([]byte(out), &doc) != nil || doc.Slug != "feat" || len(doc.Requests) != 2 || doc.Requests[0].Status != "queued" {

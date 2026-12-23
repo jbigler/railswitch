@@ -156,6 +156,26 @@ func (l *L) AgentPrompt(ctx context.Context, slug, name, text string) error {
 	if err != nil {
 		return err
 	}
+	return l.typeSettled(ctx, in, name, text)
+}
+
+// orchestratorPrompt is AgentPrompt for the orchestrator, which it doesn't
+// start.
+func (l *L) orchestratorPrompt(ctx context.Context, _, name, text string) error {
+	if err := CheckSendText(text); err != nil {
+		return err
+	}
+	_, in, _, err := l.orchestrator(ctx)
+	if err != nil {
+		return err
+	}
+	return l.typeSettled(ctx, in, name, text)
+}
+
+// typeSettled types text into running agent name of in once its screen has
+// settled.
+func (l *L) typeSettled(ctx context.Context, in *render.Instance, name, text string) error {
+	slug := in.Worktree.Slug
 	status := filepath.Join(in.Values["status.dir"], name+".json")
 	deadline := time.Now().Add(settle.Max)
 	var last string

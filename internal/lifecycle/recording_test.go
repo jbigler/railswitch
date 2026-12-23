@@ -88,7 +88,7 @@ func TestProcessRecording(t *testing.T) {
 	host := in.Values["worktree.host"]
 	ws := e.l.WS.Root
 
-	rec, err := e.l.AgentRecording(ctx, "feat", bytes.NewReader(recordingStream(t, host, "")))
+	rec, err := e.l.AgentRecording(ctx, "feat", "feat", bytes.NewReader(recordingStream(t, host, "")))
 	if err != nil || rec.Status != attachments.Processing || rec.Kind != attachments.KindRecorded {
 		t.Fatalf("recording: %+v %v", rec, err)
 	}
@@ -153,7 +153,7 @@ func TestProcessRecording(t *testing.T) {
 	}
 
 	// a transcriber that leaves something it shouldn't, or fails: failed
-	rec2, err := e.l.AgentRecording(ctx, "feat", bytes.NewReader(recordingStream(t, host, "make it green")))
+	rec2, err := e.l.AgentRecording(ctx, "feat", "feat", bytes.NewReader(recordingStream(t, host, "make it green")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestProcessRecordingStopped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec, err := e.l.AgentRecording(ctx, "feat", bytes.NewReader(recordingStream(t, in.Values["worktree.host"], "note")))
+	rec, err := e.l.AgentRecording(ctx, "feat", "feat", bytes.NewReader(recordingStream(t, in.Values["worktree.host"], "note")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestProcessRecordingMissingFrame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec, err := e.l.AgentRecording(ctx, "feat", bytes.NewReader(recordingStream(t, in.Values["worktree.host"], "make it green")))
+	rec, err := e.l.AgentRecording(ctx, "feat", "feat", bytes.NewReader(recordingStream(t, in.Values["worktree.host"], "make it green")))
 	if err != nil {
 		t.Fatal(err)
 	}

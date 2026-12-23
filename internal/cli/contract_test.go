@@ -83,6 +83,7 @@ func TestDashboardContract(t *testing.T) {
 	f.On([]string{"podman", "exec", "filial-feat-db", "psql"}, sys.Result{Stdout: []byte("filial_dev\n")}, nil)
 	mustRunStdin(t, f, "", "-C", ws, "-w", "feat", "db", "snapshot", "s1")
 	mustRunStdin(t, f, "", "-C", ws, "-w", "feat", "agent", "queue", "add", "fix", "the", "build")
+	mustRunStdin(t, f, "", "-C", ws, "-w", "orchestrator", "agent", "queue", "add", "sort", "the", "issues")
 	// A whiteboard with both pictures (D218).
 	mustRunStdin(t, f, `{"scene":{"type":"excalidraw","version":2,"elements":[{"id":"a"}],"appState":{},"files":{}},"png":"`+pngB64(t, 2, 1)+`","png_light":"`+pngB64(t, 1, 2)+`"}`, "-C", ws, "-w", "feat", "whiteboard", "write", "--if-hash", "")
 	// A processed recording (D268), for agent request ls and show.

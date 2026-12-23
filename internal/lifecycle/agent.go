@@ -11,6 +11,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/agentstatus"
 	"github.com/jbigler/railswitch/internal/agentusage"
+	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/render"
 	"github.com/jbigler/railswitch/internal/sys"
@@ -223,6 +224,9 @@ func (l *L) serviceAgent(ctx context.Context, slug, name, what string) (string, 
 	m, err := l.model(ctx)
 	if err != nil {
 		return "", "", err
+	}
+	if slug == naming.OrchestratorSlug && m.Orchestrator != nil { // a service, whatever the agent is in worktrees
+		m = m.Orchestrator
 	}
 	if name, err = l.agentName(m, name); err != nil {
 		return "", "", err

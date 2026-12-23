@@ -17,6 +17,7 @@
   const colors = { ...(scheme.matches ? dark : light) };
 
   let worktree = null;
+  let orchestrator = null; // the project's: {name, state}; null: none
   let version = ""; // the dashboard's railswitch
   let annotating = false;
   let items = []; // {kind, el, rel: area box relative to el, note, data}
@@ -53,6 +54,11 @@
   const modeBtn = button("Annotate", () => setMode(!annotating));
   const list = h("div", { display: "flex", flexDirection: "column", gap: "8px", margin: "10px 0" });
   const text = h("textarea", { ...font, width: "100%", boxSizing: "border-box", minHeight: "70px", resize: "vertical", background: colors.bg2, border: "1px solid " + colors.line, borderRadius: "6px", padding: "6px" }, { placeholder: "What should change? Refer to annotations by number: make 1 match 2." });
+  // Send to (D282): shown when the project has an orchestrator.
+  const toPick = h("select", { ...font, background: colors.bg2, border: "1px solid " + colors.line, borderRadius: "6px", padding: "3px 6px" });
+  toPick.append(h("option", null, { value: "", textContent: "this worktree's agent" }), h("option", null, { value: "orchestrator", textContent: "the orchestrator" }));
+  const toRow = h("label", { display: "none", gap: "6px", alignItems: "center", marginTop: "8px" });
+  toRow.append(document.createTextNode("Send to"), toPick);
   const status = h("div", { fontSize: "12px", color: colors.muted, minHeight: "1.4em", margin: "8px 0 0", overflowWrap: "anywhere" });
   const sendBtn = button("Send", send, true);
   const clearBtn = button("Clear", clearAll);
@@ -60,7 +66,7 @@
   const row = h("div", { display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" });
   row.append(sendBtn, clearBtn, closeBtn);
   const help = h("div", { color: colors.muted, fontSize: "12px" }, { textContent: "Click an element, or drag over an area. Esc stops annotating; your annotations stay." });
-  panel.append(title, sub, modeBtn, help, list, text, row, status);
+  panel.append(title, sub, modeBtn, help, list, text, toRow, row, status);
 
   function button(label, fn, main) {
     const b = h("button", {
@@ -93,6 +99,8 @@
     const a = worktree.agent;
     title.textContent = "railswitch · " + worktree.slug;
     sub.textContent = worktree.prefix + " · " + (a ? "agent " + a.name + ": " + a.state : "no agent") + (version ? " · railswitch " + version : "");
+    toRow.style.display = orchestrator ? "flex" : "none";
+    toPick.value = "";
     setMode(true);
     draw();
   }
@@ -306,23 +314,26 @@
     if (!items.length) return say("Annotate something first: click an element or drag over an area.", colors.warn);
     if (!words) return say("Write what should change.", colors.warn);
     if (L.bytes(words) > L.limits.text) return say("The text is over 3 KB: shorten it.", colors.warn);
+    const to = toPick.value;
     busy = true;
     sendBtn.disabled = true;
     say("Sending…");
     try {
       const req = L.request(words, items.map((it) => ({ ...it.data, note: it.note })));
       if (L.tooBig(req)) return say("The screenshots come to over 32 MB: remove an annotation or two, or annotate smaller parts.", colors.warn);
-      const res = await api.runtime.sendMessage({ type: "send", request: req });
+      const res = await api.runtime.sendMessage({ type: "send", to, request: req });
       if (!res || !res.ok) return say("Not sent: " + ((res && res.body && res.body.message) || "no answer"), colors.mark);
       const b = res.body;
       items = [];
       text.value = "";
       draw();
       status.replaceChildren();
-      status.append(document.createTextNode((b.status === "sent" ? "Sent to the agent" : "Added to the agent's queue: it gets it when it is idle") + " (request " + b.id + "). "));
+      const who = to ? "the orchestrator" : "the agent";
+      const when = to && orchestrator.state === "stopped" ? "it gets it once you open its page, which starts it" : "it gets it when it is idle";
+      status.append(document.createTextNode((b.status === "sent" ? "Sent to " + who : "Added to " + who + "'s queue: " + when) + " (request " + b.id + "). "));
       // The extension opens it: a link from this page is another site's,
       // and the dashboard's SameSite=Strict cookie wouldn't go with it.
-      const a = h("a", { color: colors.accent, cursor: "pointer", textDecoration: "underline" }, { href: b.requests, textContent: "Requests" });
+      const a = h("a", { color: colors.accent, cursor: "pointer", textDecoration: "underline" }, { href: b.requests, textContent: to ? "Orchestrator" : "Requests" });
       a.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -340,6 +351,7 @@
   api.runtime.onMessage.addListener((msg) => {
     if (msg.type === "start") {
       worktree = msg.worktree;
+      orchestrator = msg.orchestrator || null;
       version = msg.version || "";
       show();
     }

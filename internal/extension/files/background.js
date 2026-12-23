@@ -28,7 +28,7 @@ async function annotate(tab) {
   }
   await badge(tab.id, "", "railswitch");
   await api.scripting.executeScript({ target: { tabId: tab.id }, files: ["logic.js", "content.js"] });
-  await api.tabs.sendMessage(tab.id, { type: "start", worktree: hello.body.worktree, version: hello.body.version });
+  await api.tabs.sendMessage(tab.id, { type: "start", worktree: hello.body.worktree, orchestrator: hello.body.orchestrator, version: hello.body.version });
 }
 
 function annotateTab(tab) {
@@ -58,7 +58,7 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
   }
   if (msg.type === "send") {
     const host = new URL(tab.url).hostname;
-    call("/ext/requests?host=" + encodeURIComponent(host), {
+    call(globalThis.rsLogic.sendPath("requests", host, msg.to), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(msg.request),

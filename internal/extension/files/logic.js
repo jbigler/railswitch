@@ -157,6 +157,13 @@
     }
   }
 
+  // sendPath is the /ext/ path that sends a request ("requests") or a
+  // recording ("recordings") made on host's app: to its worktree, or, with
+  // to "orchestrator", to its project's orchestrator (D282).
+  function sendPath(what, host, to) {
+    return "/ext/" + what + "?host=" + encodeURIComponent(host) + (to ? "&to=" + encodeURIComponent(to) : "");
+  }
+
   // canRecord: the dashboard (its hello) takes recordings.
   function canRecord(hello) {
     return typeof hello.protocol === "number" && hello.protocol >= RECORD_PROTOCOL;
@@ -282,6 +289,6 @@
 
   root.rsLogic = {
     limits, styleKeys, bytes, clean, cutBytes, trimHTML, contains, dragBox, isDrag, smallestHolding, cropBox, fitScale, protocolCheck, request, tooBig,
-    label, comments, fieldName, noValues, hostOf, canRecord, nextSnapshot, videoSize, fit, action, recording, clock,
+    label, comments, fieldName, noValues, hostOf, sendPath, canRecord, nextSnapshot, videoSize, fit, action, recording, clock,
   };
 })(globalThis);

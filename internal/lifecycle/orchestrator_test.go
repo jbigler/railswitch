@@ -11,7 +11,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/sys"
@@ -343,5 +345,53 @@ func TestNoOrchestrator(t *testing.T) {
 	e = setup(t, "master", "orchestrator")
 	if err := e.orchestrator(t); err == nil || !strings.Contains(err.Error(), "a worktree is named orchestrator") {
 		t.Errorf("a worktree of its name: %v", err)
+	}
+}
+
+// D282: a request made on a worktree's app goes to the orchestrator's own
+// folder and queue, and is typed into it while it is idle; delivering one
+// never starts it.
+func TestOrchestratorRequest(t *testing.T) {
+	old := settle
+	t.Cleanup(func() { settle = old })
+	settle.Every, settle.Max = time.Millisecond, time.Second
+	e := setup(t)
+	_, in, err := e.l.load(ctx, "feat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := e.l.AgentRequest(ctx, "feat", "orchestrator", requestJSON(t, in.Values["worktree.host"]))
+	if err != nil || rec.Status != attachments.Queued {
+		t.Fatalf("%+v %v", rec, err)
+	}
+	if recs, _ := attachments.List(e.ws, "feat"); len(recs) != 0 {
+		t.Errorf("the page's worktree has it: %+v", recs)
+	}
+	if it, why, err := e.l.QueueNext(ctx, "orchestrator", nil); it != nil || err != nil || !strings.Contains(why, "is not running") {
+		t.Fatalf("stopped: %v %q %v", it, why, err)
+	}
+	mounts := []string{"podman", "container", "inspect", "--format", "{{range .Mounts}}{{.Destination}}\n{{end}}", orchCtr}
+	e.agentRunning(orchCtr)
+	e.f.On(mounts, sys.Result{Stdout: []byte("/home/appuser\n")}, nil)
+	if _, err := e.l.AgentRequest(ctx, "feat", "orchestrator", requestJSON(t, in.Values["worktree.host"])); err == nil || !strings.Contains(err.Error(), "railswitch orchestrator stop") {
+		t.Errorf("one from before the mount: %v", err)
+	}
+	e.f.On([]string{"podman", "exec", orchCtr, "tmux", "-L", "agent", "capture-pane"}, sys.Result{Stdout: []byte("> ready\n")}, nil)
+	dir := filepath.Join(e.ws, ".railswitch", "status", "orchestrator")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "claude.json"), fmt.Appendf(nil, `{"v":1,"state":"idle","message":"","ts":%d}`, time.Now().Add(-time.Minute).Unix()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e.reset()
+	if it, why, err := e.l.QueueNext(ctx, "orchestrator", nil); it == nil || err != nil {
+		t.Fatalf("idle: %q %v", why, err)
+	}
+	if !strings.Contains(fmt.Sprint(e.calls()), "Make it blue\n\n[Annotated request "+rec.ID) || count(e.calls(), "systemctl --user start") != 0 {
+		t.Errorf("not typed, or something was started:\n%s", dump(e.calls()))
+	}
+	if r, err := attachments.Get(e.ws, "orchestrator", rec.ID); err != nil || r.Status != attachments.Sent {
+		t.Errorf("after delivery: %+v %v", r, err)
 	}
 }

@@ -48,8 +48,9 @@
   }
 
   // upload sends a recording (D265): the request part, then the video,
-  // reporting progress (0 to 1). It resolves {ok, status, body}.
-  async function upload(host, request, video, progress) {
+  // reporting progress (0 to 1); to as rsLogic.sendPath. It resolves {ok,
+  // status, body}.
+  async function upload(host, to, request, video, progress) {
     const { dashboard, token } = await settings();
     if (!token) return { ok: false, status: 0, body: { message: NO_TOKEN } };
     const form = new FormData();
@@ -57,7 +58,7 @@
     form.append("video", video, "recording.webm");
     return new Promise((resolve) => {
       const x = new XMLHttpRequest();
-      x.open("POST", dashboard + "/ext/recordings?host=" + encodeURIComponent(host));
+      x.open("POST", dashboard + root.rsLogic.sendPath("recordings", host, to));
       for (const [k, v] of Object.entries(headers(token))) x.setRequestHeader(k, v);
       x.upload.onprogress = (e) => e.lengthComputable && progress(e.loaded / e.total);
       x.onload = () => {

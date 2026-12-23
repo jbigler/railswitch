@@ -971,6 +971,10 @@ template with nothing to import (`same`, `older`); then it runs
 (`~machine`), the path one argv element. New project's template picker
 links here.
 
+**Orchestrator config** names the folder of the saved orchestrator config
+of each agent package, with the skills and other files in it, from
+`railswitch --json orchestrator config ls` (D279).
+
 It also has a **Library signers** section: the SSH keys trusted to sign each package library,
 from `railswitch --json signer ls`. Its text says what a package library
 is, that only someone else's library needs a signer, and what Distrust
@@ -1689,6 +1693,15 @@ ones included.
   job, listed with its output and Cancel on that worktree's page (the card
   links it); opening an issue as a side job (D289). A proposal approved
   with `railswitch proposal approve` runs the same way.
+
+- **Orchestrator config…**, beside **Stop**, opens the list of what this
+  project's orchestrator changed of its config (D279, D297), read from
+  `orchestrator config changes` (`GET …/orchestrator/config`), as the
+  worktree agent config's dialog shows it. **Save for all projects** runs
+  `orchestrator config save --hash=<hash> --item=<item>…` with what is
+  ticked, **Discard** (asks first) `orchestrator config discard`, both as
+  side jobs. The count beside the link is
+  `GET …/orchestrator/config-unsaved`, asked for at most once a minute.
 
 A project with a worktree named `orchestrator` has no orchestrator, and
 that address is the worktree's page (D288).

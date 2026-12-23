@@ -6,12 +6,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jbigler/railswitch/internal/buildinfo"
+	"github.com/jbigler/railswitch/internal/lifecycle"
+	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/mcp"
 	"github.com/jbigler/railswitch/internal/proposals"
 	"github.com/jbigler/railswitch/internal/prs"
@@ -19,13 +22,19 @@ import (
 	"github.com/jbigler/railswitch/internal/workspace"
 )
 
-const orchestratorUsage = "usage: railswitch orchestrator [stop | mcp]"
+const (
+	orchestratorUsage       = "usage: railswitch orchestrator [stop | config | mcp]"
+	orchestratorConfigUsage = "usage: railswitch [--json] orchestrator config changes | orchestrator config save [--item <item>]… [--hash <hash>] | orchestrator config discard | orchestrator config ls"
+)
 
 // railswitch orchestrator: join the project's orchestrator in this terminal,
 // starting it when it isn't running; stop it (D273).
 func cmdOrchestrator(ctx context.Context, e *env, args []string) int {
 	if len(args) > 0 && args[0] == "mcp" {
 		return cmdOrchestratorMCP(ctx, e, args[1:])
+	}
+	if len(args) > 0 && args[0] == "config" {
+		return cmdOrchestratorConfig(ctx, e, args[1:])
 	}
 	stop := len(args) > 0 && args[0] == "stop"
 	name := "orchestrator"
@@ -54,6 +63,106 @@ func cmdOrchestrator(ctx context.Context, e *env, args []string) int {
 	}
 	if err := l.Orchestrator(ctx); err != nil {
 		return e.failCommand(err)
+	}
+	return 0
+}
+
+// railswitch orchestrator config changes: what this project's orchestrator
+// changed of its config, one for all projects (D279, D297).
+// railswitch orchestrator config save: saves those changes, or the --item
+// ones, for all projects.
+// railswitch orchestrator config discard: it goes back to the saved one at
+// its next start.
+// railswitch orchestrator config ls: the saved ones on this machine, of
+// each agent package; it needs no project.
+func cmdOrchestratorConfig(ctx context.Context, e *env, args []string) int {
+	if len(args) == 0 {
+		return e.usageErr("%s", orchestratorConfigUsage)
+	}
+	var items []string
+	hash := new(string)
+	var fs *flag.FlagSet
+	switch args[0] {
+	case "changes":
+		fs = e.flags("orchestrator config changes")
+	case "save":
+		fs = e.flags("orchestrator config save")
+		fs.Var((*stringList)(&items), "item", "save only this `item` of orchestrator config changes (repeatable; default: each one)")
+		hash = fs.String("hash", "", "refuse when the changes aren't the ones listed with this `hash`")
+	case "discard":
+		fs = e.flags("orchestrator config discard")
+	case "ls":
+		fs = e.flags("orchestrator config ls")
+	default:
+		return e.usageErr("%s", orchestratorConfigUsage)
+	}
+	if code, ok := parse(fs, args[1:]); !ok {
+		return code
+	}
+	if fs.NArg() != 0 {
+		return e.usageErr("%s", orchestratorConfigUsage)
+	}
+	if args[0] == "ls" {
+		return e.orchestratorConfigs()
+	}
+	l, err := e.loadLifecycle(ctx)
+	if err != nil {
+		return e.fail(err)
+	}
+	switch args[0] {
+	case "changes":
+		c, cerr := l.OrchestratorConfigChanges(ctx)
+		if err = cerr; err == nil {
+			return e.agentDefaultChanges(c)
+		}
+	case "save":
+		var saved []string
+		saved, err = l.OrchestratorConfigSave(ctx, items, *hash)
+		for _, id := range saved {
+			fmt.Fprintf(e.stdout, "saved %s\n", safefile.Printable(safefile.Spelled(id)))
+		}
+		switch {
+		case err != nil:
+		case len(saved) == 0:
+			fmt.Fprintln(e.stdout, "the orchestrator's config has no changes to save")
+		default:
+			fmt.Fprintln(e.stdout, "every project's orchestrator takes them when it next starts")
+		}
+	case "discard":
+		if err = l.OrchestratorConfigDiscard(ctx); err == nil {
+			fmt.Fprintln(e.stdout, "the orchestrator goes back to the saved config when it next starts (a running one: railswitch orchestrator stop, then start it again)")
+		}
+	}
+	if err != nil {
+		var u *lifecycle.UsageError
+		if errors.As(err, &u) {
+			return e.usageErr("%s", u.Msg)
+		}
+		return e.fail(err)
+	}
+	return 0
+}
+
+func (e *env) orchestratorConfigs() int {
+	dirs, err := machine.DefaultDirs()
+	if err != nil {
+		return e.fail(err)
+	}
+	cs, err := machine.OrchestratorConfigs(dirs.Config)
+	if err != nil {
+		return e.fail(err)
+	}
+	if e.json {
+		if err := json.NewEncoder(e.stdout).Encode(map[string]any{"path": machine.OrchestratorConfigDir(dirs.Config, ""), "packages": cs}); err != nil {
+			return e.fail(err)
+		}
+		return 0
+	}
+	if len(cs) == 0 {
+		fmt.Fprintf(e.stdout, "none yet: %s\n", machine.OrchestratorConfigDir(dirs.Config, "<agent package>"))
+	}
+	for _, c := range cs {
+		fmt.Fprintf(e.stdout, "%s  %s\n  skills: %s\n  files:  %s\n", c.Package, c.Path, cmp.Or(strings.Join(c.Skills, ", "), "none"), cmp.Or(strings.Join(c.Files, ", "), "none"))
 	}
 	return 0
 }

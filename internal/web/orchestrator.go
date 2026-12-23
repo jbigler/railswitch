@@ -177,6 +177,7 @@ type orchestratorView struct {
 	Jobs          jobsView
 	Cards         cardsView
 	TTY, StopURL  string
+	ConfigURL     string // the orchestrator config dialog (D297)
 }
 
 type cardsView struct {
@@ -222,7 +223,7 @@ func (s *Server) orchestratorPage(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	s.html(w, http.StatusOK, "orchestrator", orchestratorView{Title: "Orchestrator · " + p.Prefix, Prefix: p.Prefix,
 		Header: pv.Header, Projects: pv.Projects, Strip: pv.Strip, Banner: pv.Banner, Jobs: jv,
-		Cards: s.cards(r.Context(), p, *o), TTY: "/p/" + p.Prefix + "/tty/" + naming.OrchestratorSlug + "/agent", StopURL: orchestratorURL(p.Prefix) + "/stop"})
+		Cards: s.cards(r.Context(), p, *o), TTY: "/p/" + p.Prefix + "/tty/" + naming.OrchestratorSlug + "/agent", StopURL: orchestratorURL(p.Prefix) + "/stop", ConfigURL: orchestratorURL(p.Prefix) + "/config"})
 }
 
 func (s *Server) orchestratorCards(w http.ResponseWriter, r *http.Request) {
@@ -328,6 +329,62 @@ func (s *Server) orchestratorStop(w http.ResponseWriter, r *http.Request) {
 	}
 	s.start(w, r, jobs.Spec{Project: p.Prefix, Label: "stop the orchestrator", Dir: p.Workspace, Side: true,
 		Argv: []string{s.c.Exe, "-C", p.Workspace, "orchestrator", "stop"}}, nil, orchestratorURL(p.Prefix))
+}
+
+// orchConfigView is the orchestrator config dialog.
+type orchConfigView struct {
+	agentDefaultRow
+	URL string
+}
+
+// orchestratorChanges is what the project's orchestrator changed of its
+// config (D297); false when it answered already.
+func (s *Server) orchestratorChanges(w http.ResponseWriter, r *http.Request) (v orchConfigView, ok bool) {
+	p, o, ok := s.orchestratorOf(w, r)
+	if !ok {
+		return v, false
+	}
+	if o == nil {
+		http.Error(w, "this project has no orchestrator", http.StatusNotFound)
+		return v, false
+	}
+	c, err := readJSON[configChanges](r.Context(), s.c.CLI, "-C", p.Workspace, "orchestrator", "config", "changes")
+	return orchConfigView{newAgentDefaultRow("", agentRow{Name: o.Agent, Running: o.Running}, c, err), orchestratorURL(p.Prefix) + "/config"}, true
+}
+
+func (s *Server) orchestratorConfig(w http.ResponseWriter, r *http.Request) {
+	if v, ok := s.orchestratorChanges(w, r); ok {
+		s.html(w, http.StatusOK, "orchconfig", v)
+	}
+}
+
+func (s *Server) orchestratorUnsaved(w http.ResponseWriter, r *http.Request) {
+	if v, ok := s.orchestratorChanges(w, r); ok {
+		plain(w, len(v.Changes))
+	}
+}
+
+// orchestratorConfigDo runs `orchestrator config save|discard`.
+func (s *Server) orchestratorConfigDo(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.cyberProject(w, r)
+	if !ok {
+		return
+	}
+	verb := r.PathValue("verb")
+	argv := []string{s.c.Exe, "-C", p.Workspace, "orchestrator", "config", verb}
+	switch verb {
+	case "save":
+		ticked, ok := tickedItems(w, r)
+		if !ok {
+			return
+		}
+		argv = append(argv, ticked...)
+	case "discard":
+	default:
+		http.Error(w, "unknown action", http.StatusNotFound)
+		return
+	}
+	s.start(w, r, jobs.Spec{Project: p.Prefix, Label: "orchestrator config " + verb, Dir: p.Workspace, Side: true, Argv: argv}, nil, orchestratorURL(p.Prefix))
 }
 
 // proposalLabel starts the label of a job running a proposal's step.

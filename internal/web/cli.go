@@ -528,7 +528,6 @@ func readStackQuick(ctx context.Context, c CLI, ws, slug string) (ghStackDoc, er
 type agentRow struct {
 	Name    string `json:"name"`
 	Config  bool   `json:"config"`
-	Pending bool   `json:"default_pending"` // takes the default at its next start
 	Running bool   `json:"running"`
 	Default *struct {
 		From     string    `json:"from"`
@@ -544,8 +543,9 @@ func readAgents(ctx context.Context, c CLI, ws, slug string) ([]agentRow, error)
 // configChanges is what a worktree's agent config has that isn't saved
 // (D286); the agent wrote what it holds.
 type configChanges struct {
-	Shared   bool `json:"shared"` // against the config for all projects
-	Used     bool `json:"used"`   // that is the one this project uses
+	Shared   bool `json:"shared"`  // against the config for all projects
+	Used     bool `json:"used"`    // that is the one this project uses
+	Pending  bool `json:"pending"` // the agent takes the saved one at its next start
 	Recorded bool `json:"recorded"`
 	Changes  []struct {
 		ID     string `json:"id"`

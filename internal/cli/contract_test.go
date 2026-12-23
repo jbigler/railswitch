@@ -175,6 +175,18 @@ func TestDashboardContract(t *testing.T) {
 				writeFile(t, request, "")
 			}
 		},
+		// orchestrator config changes: it has a skill, and the saved one
+		// another.
+		"orchestrator-config-changes": func() func() {
+			home := filepath.Join(ws, ".railswitch", "agent-home", "orchestrator", "claude")
+			for _, f := range []string{filepath.Join(home, ".claude", "skills", "tidy", "SKILL.md"), filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "railswitch", "orchestrator", "claude", ".claude", "skills", "triage", "SKILL.md")} {
+				if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, f, "Tidy up.\n")
+			}
+			return func() {} // orchestrator config ls comes next, and lists the saved one
+		},
 		// lock --review: a local package changed since the lock.
 		"lock-review": func() func() {
 			text := readFile(t, probe)

@@ -84,7 +84,7 @@ func TestOrchestratorTools(t *testing.T) {
 	if strings.Join(got, " ") != want {
 		t.Errorf("tools %s\nwant  %s", strings.Join(got, " "), want)
 	}
-	for _, args := range [][]string{{"mcp", "x"}, {"x"}, {"stop", "x"}} {
+	for _, args := range [][]string{{"mcp", "x"}, {"x"}, {"stop", "x"}, {"config"}, {"config", "x"}, {"config", "changes", "x"}} {
 		if code, _, _ := runStdin(t, v.f, "", append([]string{"-C", v.ws, "orchestrator"}, args...)...); code != 2 {
 			t.Errorf("%q: exit %d; want 2", args, code)
 		}

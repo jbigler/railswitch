@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/tomlfile"
@@ -25,6 +26,59 @@ func OrchestratorSocketDir(runtime, prefix string) string {
 // for all projects (D279); config is Dirs.Config.
 func OrchestratorConfigDir(config, pkg string) string {
 	return filepath.Join(config, "orchestrator", pkg)
+}
+
+// OrchestratorConfig is what the user has in an OrchestratorConfigDir.
+type OrchestratorConfig struct {
+	Package string   `json:"package"`
+	Path    string   `json:"path"`
+	Skills  []string `json:"skills"` // the folders with a SKILL.md, by name
+	Files   []string `json:"files"`  // the other files, relative to Path
+}
+
+// OrchestratorConfigs lists every agent package's; config is Dirs.Config.
+func OrchestratorConfigs(config string) ([]OrchestratorConfig, error) {
+	out := []OrchestratorConfig{}
+	root := OrchestratorConfigDir(config, "")
+	pkgs, err := os.ReadDir(root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return out, nil
+	} else if err != nil {
+		return nil, err
+	}
+	for _, p := range pkgs {
+		dir := filepath.Join(root, p.Name())
+		if strings.HasPrefix(p.Name(), ".") {
+			continue // a lock
+		}
+		real, err := filepath.EvalSymlinks(dir) // WalkDir enters no link
+		if err != nil {
+			return nil, err
+		}
+		c := OrchestratorConfig{Package: p.Name(), Path: dir, Skills: []string{}, Files: []string{}}
+		err = filepath.WalkDir(real, func(f string, d fs.DirEntry, err error) error {
+			switch {
+			case err != nil:
+				return err
+			case !d.IsDir():
+				rel, err := filepath.Rel(real, f)
+				c.Files = append(c.Files, filepath.ToSlash(rel))
+				return err
+			case d.Name() == ".git":
+				return fs.SkipDir
+			}
+			if _, err := os.Stat(filepath.Join(f, "SKILL.md")); err == nil {
+				c.Skills = append(c.Skills, d.Name())
+				return fs.SkipDir
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, nil
 }
 
 // AgentConfigDir is the worktree agent config of agent package pkg for all

@@ -2,15 +2,8 @@ package lifecycle
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 
-	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/render"
 	"github.com/jbigler/railswitch/internal/unithash"
@@ -127,8 +120,8 @@ func (l *L) Orchestrator(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := l.orchestratorConfig(m, in); err != nil {
-		return err
+	if err := l.takeOrchestratorConfig(m, in); err != nil { // no reason not to start
+		fmt.Fprintf(l.Err, "warning: the orchestrator starts without what changed in its saved config: %v\n", err)
 	}
 	if err := l.startAgentUnit(ctx, slug, ctr); err != nil {
 		return err
@@ -144,65 +137,4 @@ func (l *L) OrchestratorStop(ctx context.Context) error {
 		return err
 	}
 	return l.systemd().StopLoaded(ctx, containerOf(m, in.Worktree.Slug, s.ID)+".service")
-}
-
-// orchestratorConfig has the orchestrator's home take the user's
-// orchestrator config (D279) at the start that follows, when the config
-// changed since this project last took it: what was changed inside stays
-// until then. A new home asks for it by itself (render.Apply).
-func (l *L) orchestratorConfig(m *render.Model, in *render.Instance) error {
-	a := m.Inputs.Stack.Agents[0]
-	dir := machine.OrchestratorConfigDir(m.Inputs.ConfigDir, a.Agent.Name)
-	if err := os.MkdirAll(dir, 0o700); err != nil { // mounted, so it must exist
-		return err
-	}
-	sum, err := l.configHash(dir)
-	if err != nil {
-		return fmt.Errorf("orchestrator config: %w", err)
-	}
-	taken := filepath.Join(m.Inputs.Workspace, ".railswitch", "orchestrator-config."+a.Name)
-	if old, err := os.ReadFile(taken); err == nil && string(old) == sum {
-		return nil
-	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if len(a.Agent.Config.Paths) > 0 {
-		if err := requestDefaultIn(filepath.Join(in.Values["agent.home"], a.Name)); err != nil {
-			return err
-		}
-	}
-	return os.WriteFile(taken, []byte(sum), 0o600)
-}
-
-// configHash is a hash of the files under dir: their paths, whether they
-// run, and their contents. It warns about each symlink, which names nothing
-// in the container.
-func (l *L) configHash(dir string) (string, error) {
-	h := sha256.New()
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		rel, err := filepath.Rel(dir, path)
-		if err != nil {
-			return err
-		}
-		if !d.Type().IsRegular() {
-			fmt.Fprintf(l.Err, "warning: %s is not a regular file, and a link names nothing in the container: copy the file there\n", path)
-			fmt.Fprintf(h, "%s\x00other\x00", rel)
-			return nil
-		}
-		fi, err := d.Info()
-		if err != nil {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(h, "%s\x00%v\x00%d\x00", rel, fi.Mode()&0o100 != 0, len(data))
-		h.Write(data)
-		return nil
-	})
-	return hex.EncodeToString(h.Sum(nil)), err
 }

@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -267,5 +268,63 @@ func TestOrchestratorTerminal(t *testing.T) {
 	}
 	if _, no := cmd("/p/hello/tty/orchestrator/agent"); no == nil {
 		t.Error("a project without one was not refused")
+	}
+}
+
+// D297: the config dialog lists what this project's orchestrator changed,
+// and saves what is ticked, by the hash of that list.
+func TestOrchestratorConfig(t *testing.T) {
+	f := orchFixture(t, "", "")
+	const read = "--json -C /ws/ftest orchestrator config changes"
+	get := func(p string) string {
+		t.Helper()
+		w := f.do(req("GET", "/p/ftest/orchestrator/"+p, nil))
+		if w.Code != 200 {
+			t.Fatalf("%s: %d %s", p, w.Code, w.Body)
+		}
+		return w.Body.String()
+	}
+	doc := func(pending, changes string) {
+		f.cli.set(read, `{"agent":"bot","shared":true,"used":true,"pending":`+pending+`,"recorded":true,"changes":[`+changes+`],"hash":"sha256:h1","skipped":[]}`)
+	}
+	doc("false", `{"id":".x/skills/t","change":"added","runs":true,"newer":false,"pick":true,"diff":"--- saved\n+++ unsaved\n@@ -0,0 +1 @@\n+<b>\n"}`)
+	body := get("config")
+	for _, want := range []string{`action="/p/ftest/orchestrator/config/save"`, `name="hash" value="sha256:h1"`, `name="item" value=".x/skills/t" checked`, "runs commands", "&#43;&lt;b&gt;", `action="/p/ftest/orchestrator/config/discard"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the dialog lacks %s:\n%s", want, body)
+		}
+	}
+	if n := get("config-unsaved"); n != "1" {
+		t.Errorf("%s unsaved", n)
+	}
+	doc("true", "")
+	if body := get("config"); !strings.Contains(body, "takes the saved config when it next starts (it runs now: press Stop, then Reopen)") || strings.Contains(body, "<form") {
+		t.Errorf("pending:\n%s", body)
+	}
+	doc("false", "")
+	if body := get("config"); !strings.Contains(body, "No unsaved changes") || get("config-unsaved") != "0" {
+		t.Errorf("nothing changed:\n%s", body)
+	}
+
+	for i, c := range []struct {
+		verb string
+		form url.Values
+		code int
+		argv []string
+	}{
+		{"save", form("hash", "sha256:h1", "item", ".x/skills/t", "item", ".x/a"), 202, []string{"save", "--hash=sha256:h1", "--item=.x/skills/t", "--item=.x/a"}},
+		{"save", form("hash", "sha256:h1"), 422, nil},
+		{"save", form("item", "a"), 422, nil},
+		{"discard", form(), 202, []string{"discard"}},
+		{"changes", form(), 404, nil},
+	} {
+		had := len(f.run.Argvs())
+		if w := f.do(req("POST", "/p/ftest/orchestrator/config/"+c.verb, c.form)); w.Code != c.code {
+			t.Errorf("%d %s: %d %s", i, c.verb, w.Code, w.Body)
+		} else if c.argv != nil {
+			if got, want := f.run.wait(t, had+1)[had], append([]string{testExe, "-C", "/ws/ftest", "orchestrator", "config"}, c.argv...); !slices.Equal(got, want) {
+				t.Errorf("%d %s runs %q", i, c.verb, got)
+			}
+		}
 	}
 }

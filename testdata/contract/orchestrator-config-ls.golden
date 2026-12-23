@@ -1,0 +1,2 @@
+["orchestrator","config","ls"]
+{"packages":[{"package":"claude","path":"/xdg/config/railswitch/orchestrator/claude","skills":["triage"],"files":[]}],"path":"/xdg/config/railswitch/orchestrator"}

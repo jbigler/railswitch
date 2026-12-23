@@ -125,6 +125,9 @@ func New(c Config) *Server {
 	m.HandleFunc("POST /p/{prefix}/orchestrator/approve", s.proposalApprove)
 	m.HandleFunc("POST /p/{prefix}/orchestrator/cancel", s.proposalCancel)
 	m.HandleFunc("POST /p/{prefix}/orchestrator/stop", s.orchestratorStop)
+	m.HandleFunc("GET /p/{prefix}/orchestrator/config", s.orchestratorConfig)
+	m.HandleFunc("GET /p/{prefix}/orchestrator/config-unsaved", s.orchestratorUnsaved)
+	m.HandleFunc("POST /p/{prefix}/orchestrator/config/{verb}", s.orchestratorConfigDo)
 	m.HandleFunc("GET /p/{prefix}/notes", s.notesPage)
 	m.HandleFunc("POST /p/{prefix}/notes/write/{name}", s.cyberNoteWrite)
 	m.HandleFunc("POST /p/{prefix}/notes/inbox/{slug}/{name}", s.notesInboxPost)
@@ -568,8 +571,29 @@ func (s *Server) agentDefaultUnsaved(w http.ResponseWriter, r *http.Request) {
 	for _, a := range v.Agents {
 		n += len(a.Changes)
 	}
+	plain(w, n)
+}
+
+// plain answers with v alone.
+func plain(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	fmt.Fprint(w, n)
+	fmt.Fprint(w, v)
+}
+
+// tickedItems are the --hash and --item arguments for what was ticked in a
+// list of config changes; false when it answered already.
+func tickedItems(w http.ResponseWriter, r *http.Request) ([]string, bool) {
+	hash := r.PostFormValue("hash")
+	items := r.PostForm["item"]
+	if len(items) == 0 || hash == "" {
+		http.Error(w, "Tick what to save.", http.StatusUnprocessableEntity)
+		return nil, false
+	}
+	argv := []string{"--hash=" + hash}
+	for _, id := range items {
+		argv = append(argv, "--item="+id)
+	}
+	return argv, true
 }
 
 // agentDefault runs `agent default promote|apply|rm <name>` (D284, D286).
@@ -585,18 +609,14 @@ func (s *Server) agentDefault(w http.ResponseWriter, r *http.Request) {
 	}
 	argv := []string{s.c.Exe, "-C", p.Workspace, "-w", wt.Slug, "agent", "default", verb, name}
 	switch verb {
-	case "promote": // what was ticked, of the list as it was shown
-		items, hash := r.PostForm["item"], r.PostFormValue("hash")
-		if len(items) == 0 || hash == "" {
-			http.Error(w, "Tick what to save.", http.StatusUnprocessableEntity)
+	case "promote":
+		ticked, ok := tickedItems(w, r)
+		if !ok {
 			return
 		}
-		argv = append(argv, "--hash="+hash)
+		argv = append(argv, ticked...)
 		if r.PostFormValue("shared") != "" {
 			argv = append(argv, "--shared")
-		}
-		for _, id := range items {
-			argv = append(argv, "--item="+id)
 		}
 	case "apply":
 		if r.PostFormValue("all") != "" {

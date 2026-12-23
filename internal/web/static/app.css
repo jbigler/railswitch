@@ -746,7 +746,7 @@ body.board-edit{margin:0;height:100vh;display:flex;flex-direction:column;backgro
 /* The Orchestrator page (D280): its terminal beside the proposals' cards */
 .grid.orch{grid-template-columns:minmax(0,1.4fr) minmax(340px,1fr)}
 .grid.orch>.left{display:flex;flex-direction:column;position:sticky;top:var(--hd-h,0px);align-self:start;height:calc(100vh - var(--hd-h,0px));padding:12px 16px}
-.orch-hd{display:flex;align-items:center;margin-bottom:8px}
+.orch-hd{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-bottom:8px}
 .orch-hd h1{margin:0}
 #orch-term{flex:1;border:1px solid var(--border)}
 .orch-state p{margin:8px 0 0}

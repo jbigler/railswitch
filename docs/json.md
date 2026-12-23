@@ -2085,7 +2085,8 @@ base = "flexoki"
 ## `panic`
 
 What `railswitch panic` did (D181): every running container of every
-registered worktree (its name starts with `<prefix>-<slug>-`) cut off the
+registered worktree (its name starts with `<prefix>-<slug>-`) and each
+project's orchestrator (`worktree` is then `orchestrator`) cut off the
 network, then paused. It acts, then reports; it exits 1 when any step
 failed, and 1 with no document when podman can't list containers.
 

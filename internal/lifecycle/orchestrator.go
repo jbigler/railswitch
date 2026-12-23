@@ -44,7 +44,7 @@ func noOrchestrator(m *render.Model) error {
 	}
 	switch {
 	case can == 0:
-		return fmt.Errorf("project %s has no agent that can be its orchestrator: its package needs [orchestrator] (docs/packs.md)", m.Prefix)
+		return fmt.Errorf("project %s has no agent that can be its orchestrator: its package needs [orchestrator] (docs/packs.md). If a package update waits for your review, it may add it: railswitch lock", m.Prefix)
 	case m.Inputs.Stack.Orchestrator == nil:
 		return fmt.Errorf("project %s has several agents that can be its orchestrator: set orchestrator = true on one [agents.<name>] in project.toml", m.Prefix)
 	}

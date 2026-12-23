@@ -113,9 +113,10 @@ jq -c --arg prev "$prev" --argjson ts "$(date +%s)" --argjson usage "$usage" '
       else empty
       end
     elif $e == "Stop" then
-      # D283: a turn that ends with subagents still running is not over, Claude
-      # goes on when they finish. A shell, a monitor or a teammate may never end.
-      out(if [.background_tasks[]?.type?] - ["shell", "monitor", "teammate"] == [] then "done" else "working" end;
+      # D283: a turn that ends with subagents or a workflow still running is not
+      # over: Claude goes on by itself when they finish. Only the types known to
+      # do that count; a shell may never end and would hold the queue for good.
+      out(if any(.background_tasks[]?.type?; IN("subagent", "workflow")) then "working" else "done" end;
         (.last_assistant_message // "") | flat | tail(600))
     elif $e == "SessionEnd" then out("off"; "")
     else empty

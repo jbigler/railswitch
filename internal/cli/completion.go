@@ -56,6 +56,7 @@ var completionSubs = map[string][]string{
 	"office tv":          {"jellyfin"},
 	"office tv jellyfin": {"key", "rm", "set"},
 	"office set":         {"add", "check", "ls", "rm", "use"},
+	"orchestrator":       {"mcp"},
 	"pack":               {"eject", "export", "file", "import", "ls", "new", "show"},
 	"pack file":          {"rm", "show", "write"},
 	"pr":                 {"agent", "comment", "ls", "merge", "ready", "reply", "rerun", "resolve", "review", "show", "unresolve"},

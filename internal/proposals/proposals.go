@@ -37,13 +37,14 @@ const (
 )
 
 // States. A proposal waits for the user, is approved until its last step
-// has run, and ends in one of the other three.
+// has run, and ends in one of the others.
 const (
 	Waiting   = "waiting"
 	Approved  = "approved"
 	Done      = "done"
 	Cancelled = "cancelled"
-	Replaced  = "replaced" // by the orchestrator, with another one or none
+	Replaced  = "replaced"  // by the orchestrator, with another one
+	Withdrawn = "withdrawn" // by the orchestrator
 )
 
 // Steps of an approved proposal. Add and Open are the project's, Start and
@@ -280,4 +281,19 @@ func TryRun(ws string, id int) (unlock func(), ok bool, err error) {
 		os.Remove(path)
 		release()
 	}, true, nil
+}
+
+// Withdraw ends waiting proposal id for the orchestrator.
+func Withdraw(ws string, id int, now time.Time) error {
+	return Update(ws, func(f *File) error {
+		p, err := f.Get(id)
+		if err != nil {
+			return err
+		}
+		if p.State != Waiting {
+			return fmt.Errorf("proposal %d is %s, not waiting", id, p.State)
+		}
+		p.End(Withdrawn, now)
+		return nil
+	})
 }

@@ -63,6 +63,7 @@ var commands = map[string]command{
 	"restart":       cmdRestart,
 	"status":        cmdStatus,
 	"stats":         cmdStats,
+	"orchestrator":  cmdOrchestrator,
 	"overview":      cmdOverview,
 	"share":         cmdShare,
 	"unshare":       cmdUnshare,

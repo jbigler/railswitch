@@ -112,7 +112,11 @@ jq -c --arg prev "$prev" --argjson ts "$(date +%s)" --argjson usage "$usage" '
         out("idle"; "")
       else empty
       end
-    elif $e == "Stop" then out("done"; (.last_assistant_message // "") | flat | tail(600))
+    elif $e == "Stop" then
+      # D283: a turn that ends with subagents still running is not over, Claude
+      # goes on when they finish. A shell, a monitor or a teammate may never end.
+      out(if [.background_tasks[]?.type?] - ["shell", "monitor", "teammate"] == [] then "done" else "working" end;
+        (.last_assistant_message // "") | flat | tail(600))
     elif $e == "SessionEnd" then out("off"; "")
     else empty
     end

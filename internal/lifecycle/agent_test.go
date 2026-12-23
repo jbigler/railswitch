@@ -1199,3 +1199,97 @@ func TestAgentConfigShared(t *testing.T) {
 	promote("feat", PromoteOptions{Shared: true})
 	check("its first save for all", own, []string{"x", "y"}, []string{"x", "y", "z"})
 }
+
+// D294: a service agent's container that a save overtook restarts at the
+// next up, unless its agent has a session.
+func TestUpRestartsReplacedConfig(t *testing.T) {
+	const ctr = "filial-feat-agent-claude"
+	procDir = t.TempDir()
+	defer func() { procDir = "/proc" }()
+	for _, c := range []struct {
+		mounts        string // the folder's name now, as the kernel tells
+		live, restart bool
+	}{
+		{"claude", false, false},
+		{".claude.old-1", false, true},
+		{".claude.old-1", true, false},
+		{"claude//deleted", false, true},
+	} {
+		e := setup(t)
+		e.editProject(t, func(s string) string {
+			return strings.Replace(s, "run = \"on-demand\"", "run = \"service\"", 1)
+		})
+		upTwice(t, e)
+		e.units(loadedClean)
+		e.labels(t)
+		if err := os.MkdirAll(filepath.Join(procDir, "4242"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(procDir, "4242", "mountinfo"), []byte("1 2 0:34 / /app rw - btrfs /dev/x rw\n932 1006 0:34 /home/me/agent-config/"+c.mounts+" "+pack.AgentDefaultMount+" ro,relatime - btrfs /dev/x rw\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		e.f.On([]string{"podman", "container", "inspect", "--format", "{{.State.Pid}} {{.State.Status}}", ctr}, sys.Result{Stdout: []byte("4242 running\n")}, nil)
+		if !c.live {
+			e.f.On([]string{"podman", "exec", ctr, "tmux", "-L", "agent", "has-session"}, sys.Result{ExitCode: 1}, fmt.Errorf("podman: %w (exit 1)", sys.ErrExit))
+		}
+		if err := e.l.Up(ctx, "feat"); err != nil {
+			t.Fatal(err)
+		}
+		if got := count(e.calls(), "systemctl --user restart "+ctr+".service") > 0; got != c.restart {
+			t.Errorf("%+v: restarted %v\n%s", c, got, dump(e.calls()))
+		}
+		if w := e.l.Err.(*bytes.Buffer).String(); strings.Contains(w, "older unit") {
+			t.Errorf("%+v: %s", c, w)
+		}
+	}
+}
+
+// A replaced config stays while a container mounts it.
+func TestReplaceDefaultKeepsMounted(t *testing.T) {
+	procDir = t.TempDir()
+	defer func() { procDir = "/proc" }()
+	dest := filepath.Join(t.TempDir(), "claude")
+	save := func(v string) {
+		t.Helper()
+		from := t.TempDir()
+		if err := os.WriteFile(filepath.Join(from, "v"), []byte(v), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := replaceDefault(from, dest, AgentDefault{From: "feat"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	olds := func() (out []string) {
+		dirs, _ := filepath.Glob(filepath.Join(filepath.Dir(dest), ".claude.old-*"))
+		for _, d := range dirs {
+			b, _ := os.ReadFile(filepath.Join(d, "v"))
+			out = append(out, string(b))
+		}
+		return out
+	}
+	save("1")
+	save("2")
+	if got := olds(); !slices.Equal(got, []string{"1"}) {
+		t.Fatalf("after one replace: %q", got)
+	}
+	dirs, _ := filepath.Glob(filepath.Join(filepath.Dir(dest), ".claude.old-*"))
+	if err := os.MkdirAll(filepath.Join(procDir, "7"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mount := filepath.Join(procDir, "7", "mountinfo")
+	if err := os.WriteFile(mount, []byte("9 1 0:34 "+dirs[0]+" "+pack.AgentDefaultMount+" ro - btrfs /dev/x rw\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	save("3")
+	save("4")
+	if got := olds(); !slices.Equal(got, []string{"1", "3"}) { // 2 was mounted nowhere
+		t.Errorf("while 1 is mounted: %q", got)
+	}
+	if err := os.Remove(mount); err != nil {
+		t.Fatal(err)
+	}
+	save("5")
+	if got := olds(); !slices.Equal(got, []string{"4"}) {
+		t.Errorf("once it isn't: %q", got)
+	}
+}

@@ -16,14 +16,15 @@ import (
 
 // manifest is what the checks read from a package manifest.
 type manifest struct {
-	allow    []string          // agent or tool allow
-	firewall []string          // option and tool firewall profiles
-	image    map[string]string // what picks the image a service runs, by field ("image.pull")
-	mounts   []pack.Mount
-	ports    []pack.Port
-	routes   []pack.Route // option routes: hosts Traefik exposes
-	caps     []string     // [unit] add_capability
-	err      error        // the manifest does not load
+	allow        []string          // agent or tool allow
+	orchestrator []string          // an agent's [orchestrator] allow
+	firewall     []string          // option and tool firewall profiles
+	image        map[string]string // what picks the image a service runs, by field ("image.pull")
+	mounts       []pack.Mount
+	ports        []pack.Port
+	routes       []pack.Route // option routes: hosts Traefik exposes
+	caps         []string     // [unit] add_capability
+	err          error        // the manifest does not load
 }
 
 // decode reads a kind's manifest strictly into the package format's types,
@@ -74,6 +75,9 @@ func decode(kind string, data []byte) manifest {
 	case "agent":
 		m.image = map[string]string{"image.file": a.Image.File}
 		m.allow, m.mounts, m.caps = a.Allow, a.Mounts, a.Unit.AddCapability
+		if a.Orchestrator != nil {
+			m.orchestrator = a.Orchestrator.Allow
+		}
 	}
 	return m
 }
@@ -91,6 +95,11 @@ func manifestFlags(old, new manifest) []Flag {
 	for _, h := range new.allow {
 		if !slices.Contains(old.allow, h) {
 			add(CheckFirewall, "allow: adds %s", h)
+		}
+	}
+	for _, h := range new.orchestrator {
+		if !slices.Contains(old.orchestrator, h) {
+			add(CheckFirewall, "orchestrator.allow: adds %s", h)
 		}
 	}
 	if !slices.Equal(old.firewall, new.firewall) {

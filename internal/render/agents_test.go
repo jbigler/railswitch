@@ -246,7 +246,8 @@ func TestApplyCreatesHomeSubdirs(t *testing.T) {
 
 func TestPlanStatusDirs(t *testing.T) {
 	p, ws, qdir := filialPlan(t)
-	want := []string{".railswitch/status/master", ".railswitch/notes-inbox/master", ".railswitch/attachments/master", ".railswitch/status/feat", ".railswitch/notes-inbox/feat", ".railswitch/attachments/feat", "notes", "git", ".railswitch/agent-default/claude", ".railswitch/agent-memory/probe"}
+	want := []string{".railswitch/status/master", ".railswitch/notes-inbox/master", ".railswitch/attachments/master", ".railswitch/status/feat", ".railswitch/notes-inbox/feat", ".railswitch/attachments/feat", "notes", "git", ".railswitch/agent-default/claude", ".railswitch/agent-memory/probe",
+		".railswitch/status/orchestrator", ".railswitch/notes-inbox/orchestrator", ".railswitch/attachments/orchestrator"}
 	if !slices.Equal(p.StatusDirs, want) {
 		t.Errorf("StatusDirs = %v; want %v", p.StatusDirs, want)
 	}

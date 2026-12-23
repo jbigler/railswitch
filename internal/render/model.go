@@ -51,7 +51,10 @@ type Host struct {
 	// DNSFilter: the host has a dnsmasq with nftset in HookPathDirs, so
 	// enforce-mode containers get the hook's DNS filter (D182).
 	DNSFilter bool
-	Missing   map[string]bool // optional machine mount sources absent at render time (D57)
+	// RuntimeDir is the user's XDG_RUNTIME_DIR, where the orchestrator's
+	// socket is (D274).
+	RuntimeDir string
+	Missing    map[string]bool // optional machine mount sources absent at render time (D57)
 }
 
 // HookPathDirs are the directories of the firewall hook's PATH, in order:
@@ -83,6 +86,7 @@ type Inputs struct {
 	Worktrees []Worktree
 	Generated map[string]string // D17 values from config.GeneratedFile (D132)
 	Host      Host
+	ConfigDir string         // railswitch's config dir (machine.Dirs.Config), which holds the orchestrator config
 	Mounts    []MachineMount // machine-local mounts (D57), already filtered to this project
 	LAN       []MachineLAN   // machine-local LAN exceptions (D196), already filtered to this project
 	// Overlay holds workspace Containerfiles read instead of the disk file,
@@ -101,6 +105,10 @@ type Model struct {
 	Inputs   Inputs
 	Warnings []string // non-fatal findings, e.g. a suggested option addon missing from [image] addons
 	Assets   []Asset  // every package asset a service mounts; Plan writes them
+	// Orchestrator is the project as its orchestrator's container sees it
+	// (D288): a model of its own, whose one worktree doesn't exist. nil: the
+	// project has no orchestrator.
+	Orchestrator *Model
 
 	baseDir    string                    // <workspace>/worktrees/<sanitize(base_branch)>
 	chain      []*containerfile          // [image] base, then each addon
@@ -136,7 +144,10 @@ type Service struct {
 	Health      *Health
 	Requires    []string // service ids
 	Wants       []string
-	Firewall    []string // profiles; ["self"] = no hook
+	// RequiresUnits are systemd units outside the project it needs started
+	// before it (the orchestrator's socket).
+	RequiresUnits []string
+	Firewall      []string // profiles; ["self"] = no hook
 	// FirewallMode is the firewall hook's mode for s: "" = the project's
 	// [firewall] mode; an agent's is always "enforce" (D55).
 	FirewallMode string
@@ -302,6 +313,9 @@ func Build(in Inputs) (*Model, error) {
 		return nil, err
 	}
 	b.addonWarnings()
+	if b.m.Orchestrator, err = b.orchestrator(); err != nil {
+		return nil, fmt.Errorf("orchestrator: %w", err)
+	}
 	return b.m, nil
 }
 

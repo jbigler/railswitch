@@ -27,7 +27,11 @@ const SlugMaxLen = 40
 // reservedSlugs are the dashboard's own words at /p/{prefix}/<word>: a
 // worktree slug among them would hide that worktree's page (or, for tty,
 // its actions) behind the dashboard's.
-var reservedSlugs = []string{"virtual-office", "settings", "images", "library", "review", "tty", "ttys", "notes", "palette", "tidy"}
+var reservedSlugs = []string{"virtual-office", "settings", "images", "library", "review", "tty", "ttys", "notes", "palette", "tidy", OrchestratorSlug}
+
+// OrchestratorSlug is the worktree name the orchestrator's container, network
+// and folders are named with (D288): no worktree can have it.
+const OrchestratorSlug = "orchestrator"
 
 // ReservedSlug reports whether s is one of the dashboard's own page words,
 // which no worktree may take.
@@ -129,6 +133,18 @@ func ProxyNetwork(prefix string) string {
 // ProxyNetworkUnit is the project's proxy network unit file: "demo-proxy.network".
 func ProxyNetworkUnit(prefix string) string {
 	return prefix + "-proxy.network"
+}
+
+// OrchestratorSocketUnit is the systemd user socket a project's orchestrator
+// reaches railswitch over (D274): "railswitch-orchestrator-demo.socket".
+func OrchestratorSocketUnit(prefix string) string {
+	return "railswitch-orchestrator-" + prefix + ".socket"
+}
+
+// OrchestratorServiceUnit is the template systemd starts per connection to
+// OrchestratorSocketUnit: "railswitch-orchestrator-demo@.service".
+func OrchestratorServiceUnit(prefix string) string {
+	return "railswitch-orchestrator-" + prefix + "@.service"
 }
 
 // GitHost is the host of a git URL: scheme://[user@]host[:port]/…, or the

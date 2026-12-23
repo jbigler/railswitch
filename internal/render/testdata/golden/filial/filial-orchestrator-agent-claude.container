@@ -1,0 +1,50 @@
+# railswitch: rendered from /WORKSPACES/filial/project.toml (prefix filial, worktree orchestrator). Edit project.toml, not this file.
+# role: agent
+
+[Unit]
+Description=filial agent-claude of worktree orchestrator
+Requires=railswitch-orchestrator-filial.socket
+After=railswitch-orchestrator-filial.socket
+
+[Container]
+Label=filial.unit-hash=b475ae3a0559
+Image=localhost/filial/agent-claude:ruby3.3.6-node22.11.0-0bf27923
+ContainerName=filial-orchestrator-agent-claude
+Network=filial-orchestrator-dev.network:alias=agent-claude
+UserNS=keep-id:uid=1000,gid=1000
+User=1000:1000
+EnvironmentFile=/WORKSPACES/filial/.railswitch/env/orchestrator/agent-claude.env
+Volume=/WORKSPACES/filial/.railswitch/status/orchestrator:/run/railswitch/status:rw,z
+Volume=/WORKSPACES/filial/.railswitch/agent-home/orchestrator/claude:/home/appuser:z
+Volume=/WORKSPACES/filial/notes:/home/appuser/notes:ro,z
+Volume=/WORKSPACES/filial/.railswitch/hooks/railswitch-notes.sh:/usr/local/bin/railswitch-notes:ro,z
+Volume=/run/user/1000/railswitch/filial:/run/railswitch/mcp:ro,z
+Volume=/WORKSPACES/filial/.railswitch/hooks/railswitch-mcp.sh:/usr/local/bin/railswitch-mcp:ro,z
+Volume=/home/dev/.config/railswitch/orchestrator/claude:/opt/railswitch/agent-default:ro,z
+Volume=/WORKSPACES/filial/.railswitch/assets/claude/CLAUDE.md:/opt/railswitch/agent/CLAUDE.md:ro,z
+Volume=/WORKSPACES/filial/.railswitch/assets/claude/ORCHESTRATOR.md:/opt/railswitch/agent/ORCHESTRATOR.md:ro,z
+Volume=/WORKSPACES/filial/.railswitch/assets/claude/memory.sh:/usr/local/bin/railswitch-memory:ro,z
+Volume=/WORKSPACES/filial/.railswitch/assets/claude/apply-default.sh:/usr/local/bin/railswitch-apply-default:ro,z
+Volume=/WORKSPACES/filial/.railswitch/assets/claude/claude-status-hook.sh:/usr/local/bin/claude-status-hook.sh:ro,z
+Volume=/WORKSPACES/filial/.railswitch/assets/claude/entrypoints/entrypoint-claude.sh:/usr/local/bin/entrypoint-claude.sh:ro,z
+Volume=/WORKSPACES/filial/.railswitch/hooks/agent-tmux.conf:/usr/local/share/railswitch/agent-tmux.conf:ro,z
+DropCapability=all
+NoNewPrivileges=true
+Memory=4g
+PidsLimit=4096
+GlobalArgs=--hooks-dir=/WORKSPACES/filial/.railswitch/firewall/hooks.d
+Annotation=filial.firewall=agent-orchestrator
+Annotation=filial.firewall.networks=filial-orchestrator-dev
+Annotation=filial.firewall.mode=enforce
+Annotation=filial.firewall.lists=72dba17d91ef
+PodmanArgs=--hosts-file=none --cpus=4 --tty --interactive
+LogDriver=journald
+Entrypoint=tmux
+Exec=-L agent -f /usr/local/share/railswitch/agent-tmux.conf -D
+
+[Service]
+Restart=on-failure
+RestartSec=5
+
+[Quadlet]
+DefaultDependencies=false

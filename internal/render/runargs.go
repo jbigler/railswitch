@@ -204,6 +204,12 @@ func (in *Instance) allowDigest(s *Service) string {
 			list(fw.Allow[prof])
 		case prof == "agent":
 			list(fw.Allow["agent"])
+		case prof == orchestratorProfile && st != nil:
+			for _, a := range st.Agents {
+				if a.Service == s.ID {
+					list(a.Agent.Orchestrator.Allow)
+				}
+			}
 		case strings.HasPrefix(prof, "agent-") && st != nil:
 			for _, a := range st.Agents {
 				if a.Service == prof {

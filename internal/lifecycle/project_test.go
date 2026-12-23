@@ -127,7 +127,7 @@ func TestProjectRemoveExactNames(t *testing.T) {
 			continue
 		}
 		j := joined(c)
-		if !(strings.HasPrefix(j, "podman container inspect ") && c[len(c)-1] == traefikContainer) && j != "systemctl --user daemon-reload" && j != "podman network ls --format json" && j != "podman images --format json" {
+		if !(strings.HasPrefix(j, "podman container inspect ") && c[len(c)-1] == traefikContainer) && j != "systemctl --user daemon-reload" && j != "systemctl --user stop railswitch-orchestrator-api.socket" && j != "podman network ls --format json" && j != "podman images --format json" {
 			t.Errorf("unexpected call: %q", c)
 		}
 	}
@@ -135,6 +135,9 @@ func TestProjectRemoveExactNames(t *testing.T) {
 		t.Errorf("%d disconnects:\n%s", n, dump(nonGit(f)))
 	}
 	find(t, nonGit(f), "podman network disconnect api_proxy railswitch-traefik")
+	// Its orchestrator goes too (D288).
+	find(t, nonGit(f), "systemctl --user stop api-orchestrator-agent-claude.service")
+	find(t, nonGit(f), "podman network rm api-orchestrator-dev")
 	if after := unitNames(t, dirs.Quadlet, "api2"); !slices.Equal(after, before) {
 		t.Errorf("api2 units %v, want %v", after, before)
 	}

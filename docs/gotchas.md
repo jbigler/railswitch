@@ -24,6 +24,7 @@ Render lints (`internal/render/lint.go`) check the rendered unit files; each row
 |---|---|
 | Without the OCI hook descriptor, podman starts containers unfirewalled without a word | `up` and `exec` refuse (`requireDescriptor` in `internal/lifecycle/preflight.go`). `doctor` checks for the descriptor |
 | A unit that joins a network must add it to the firewall networks annotation | Lint `firewall-networks` |
+| The orchestrator reads what strangers write, so a mount, network or secret added to every agent must not reach it | Its service lists what it gets instead of starting from the agent's (`internal/render/orchestrator.go`). Lint `orchestrator-alone`, and `TestOrchestratorUnit` holds the whole list |
 | The hook must read subnets from netavark's `<name>.json`, not the netns: keep-id containers have no routes yet at createRuntime | `internal/firewall/descriptor.go`, tested against netavark fixtures |
 | Allowlists resolve hostnames once per container start, and CDNs rotate their addresses | Documented in [firewall.md](firewall.md). Restart the container to resolve again |
 

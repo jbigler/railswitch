@@ -22,6 +22,9 @@ allow = [
   "actions.githubusercontent.com",          # gh run view --log (results-receiver.*); subdomains resolve too
 ]
 
+[orchestrator]                # it can hand out a project's work (D278): its hosts then, and no others
+allow = ["claude.ai", "api.anthropic.com", "platform.claude.com", "meta:anthropic"]
+
 [image]                       # built on the agent base image
 file = "Containerfile.claude"
 
@@ -38,6 +41,11 @@ chown = true
 [[mounts]]                    # copied to ~/.claude/railswitch.md by memory.sh
 source = "CLAUDE.md"
 target = "/opt/railswitch/agent/CLAUDE.md"
+options = "ro,z"
+
+[[mounts]]                    # the same for the orchestrator
+source = "ORCHESTRATOR.md"
+target = "/opt/railswitch/agent/ORCHESTRATOR.md"
 options = "ro,z"
 
 [[mounts]]                    # run by the entrypoint: ~/.claude/CLAUDE.md imports railswitch.md

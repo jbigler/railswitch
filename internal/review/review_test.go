@@ -150,6 +150,17 @@ func TestFirewallAgentAllow(t *testing.T) {
 	}
 }
 
+// D278: a host the orchestrator would reach is flagged like any other.
+func TestFirewallOrchestratorAllow(t *testing.T) {
+	with := func(hosts string) fstest.MapFS {
+		return files("agent.toml", agentTOML+"\n[orchestrator]\nallow = ["+hosts+"]\n")
+	}
+	got, err := Compare("agent", with(`"api.example.com"`), with(`"api.example.com", "evil.example"`))
+	if err != nil || len(got) != 1 || len(got[0].Flags) != 1 || got[0].Flags[0].Check != CheckFirewall || !strings.Contains(got[0].Flags[0].Text, "orchestrator.allow: adds evil.example") {
+		t.Errorf("%v, %+v", err, got)
+	}
+}
+
 func TestFirewallProfile(t *testing.T) {
 	old := files("option.toml", optionTOML)
 	if f := flagsOf(t, "option", old, files("option.toml", strings.Replace(optionTOML, `firewall = "deps"`, `firewall = "self"`, 1)), "option.toml"); !slices.Equal(f, []string{"firewall:0"}) {

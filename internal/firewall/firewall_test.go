@@ -120,6 +120,7 @@ func TestScriptFiles(t *testing.T) {
 	slices.Sort(keys)
 	want := []string{
 		".railswitch/firewall/agent-claude.allow",
+		".railswitch/firewall/agent-orchestrator.allow",
 		".railswitch/firewall/agent-probe.allow",
 		".railswitch/firewall/agent.allow",
 		".railswitch/firewall/app.allow",
@@ -1057,5 +1058,16 @@ func TestHookLAN(t *testing.T) {
 		if msg, err := runHook(t, t.TempDir(), hookEnv(t, filepath.Join(t.TempDir(), "nft.out")), ann); err == nil || !strings.Contains(string(msg), "firewall.lan") {
 			t.Errorf("%q: hook passed or failed for another reason: %v\n%s", bad, err, msg)
 		}
+	}
+}
+
+// D273: the orchestrator reaches its package's [orchestrator] hosts and none
+// the project allows its agents.
+func TestOrchestratorAllow(t *testing.T) {
+	_, fw := filial(t)
+	fw.Allow = map[string][]string{"agent": {"evil.example"}}
+	got := listed(files(t, fw)[".railswitch/firewall/agent-orchestrator.allow"].Data)
+	if want := []string{"claude.ai", "api.anthropic.com", "platform.claude.com", "meta:anthropic"}; !slices.Equal(got, want) {
+		t.Errorf("allows %v; want %v", got, want)
 	}
 }

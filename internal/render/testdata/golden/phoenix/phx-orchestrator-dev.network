@@ -1,0 +1,12 @@
+# railswitch: rendered from /WORKSPACES/phoenix/project.toml (prefix phx, worktree orchestrator). Edit project.toml, not this file.
+
+[Unit]
+Description=Dev network of phx worktree orchestrator
+
+[Network]
+NetworkName=phx-orchestrator-dev
+Options=mtu=1400
+Options=isolate=strict
+
+[Quadlet]
+DefaultDependencies=false

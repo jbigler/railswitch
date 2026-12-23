@@ -402,6 +402,8 @@ type Agent struct {
 	Unit       Unit              `toml:"unit"`
 	Config     AgentConfig       `toml:"config"`
 	Memory     AgentMemory       `toml:"memory"`
+	// Orchestrator: the agent can run a project's orchestrator (D278).
+	Orchestrator *AgentOrchestrator `toml:"orchestrator"`
 
 	Files  fs.FS          `toml:"-"` // the package's directory
 	Origin *LibraryOrigin `toml:"-"` // as Pack.Origin
@@ -414,6 +416,13 @@ type Agent struct {
 // AgentDefaultRequest.
 type AgentConfig struct {
 	Paths []string `toml:"paths"`
+}
+
+// AgentOrchestrator is what an agent package needs as the orchestrator: the
+// firewall hosts its container gets then, instead of Allow. Its entrypoint
+// sees RAILSWITCH_ORCHESTRATOR=1 and limits the agent.
+type AgentOrchestrator struct {
+	Allow []string `toml:"allow"`
 }
 
 // AgentMemory is where the agent keeps its own memory files in its home

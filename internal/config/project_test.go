@@ -252,6 +252,19 @@ func TestAgentDefaultUnique(t *testing.T) {
 	}
 }
 
+// D278: orchestrator = true on one agent at most.
+func TestAgentOrchestratorUnique(t *testing.T) {
+	p := loadFilial(t)
+	p.Agents = map[string]Agent{"a": {Use: "claude@1", Orchestrator: true}, "b": {Use: "claude@1"}}
+	if err := p.Validate(); err != nil {
+		t.Fatalf("one: %v", err)
+	}
+	p.Agents["b"] = Agent{Use: "claude@1", Orchestrator: true}
+	if err := p.Validate(); err == nil || !strings.Contains(err.Error(), "orchestrator = true on a and b") {
+		t.Errorf("two: %v", err)
+	}
+}
+
 // D43: [stack] pack, [options] and [agents.<n>] use take local: refs; from does not.
 func TestStackLocalRefs(t *testing.T) {
 	p := loadFilial(t)

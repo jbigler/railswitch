@@ -1,0 +1,12 @@
+# railswitch: rendered from /WORKSPACES/filial/project.toml (prefix filial, worktree orchestrator). Edit project.toml, not this file.
+
+[Unit]
+Description=Dev network of filial worktree orchestrator
+
+[Network]
+NetworkName=filial-orchestrator-dev
+Options=mtu=1400
+Options=isolate=strict
+
+[Quadlet]
+DefaultDependencies=false

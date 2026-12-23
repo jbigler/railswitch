@@ -88,7 +88,8 @@ func catalogInputs(t *testing.T, ws string, cat *pack.Catalog, mutate func(*conf
 		Machine:   machine.ProjectEntry{Prefix: p.Project.Prefix, Workspace: ws, Subnet: 3},
 		Worktrees: wts,
 		Generated: gen,
-		Host:      Host{CPUs: 8, Home: "/home/dev", GitName: "Dev Eloper", GitEmail: "dev@example.com"},
+		Host:      Host{CPUs: 8, Home: "/home/dev", GitName: "Dev Eloper", GitEmail: "dev@example.com", RuntimeDir: "/run/user/1000"},
+		ConfigDir: "/home/dev/.config/railswitch",
 	}
 }
 

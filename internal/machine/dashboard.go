@@ -1,7 +1,6 @@
 package machine
 
 import (
-	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -10,8 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/jbigler/railswitch/internal/tomlfile"
 )
 
 // The dashboard: its plain systemd user unit (not Quadlet: it runs on the
@@ -49,11 +46,14 @@ func DashboardUnit(exe string) []byte {
 		"WantedBy=default.target\n")
 }
 
+// specifiers doubles what systemd would expand.
+var specifiers = strings.NewReplacer("%", "%%", "$", "$$")
+
 // execPath is p as the first word of ExecStart=: % and $ doubled so
 // systemd expands neither, double-quoted with C escapes when it holds a
 // character systemd would split or unquote at.
 func execPath(p string) string {
-	p = strings.NewReplacer("%", "%%", "$", "$$").Replace(p)
+	p = specifiers.Replace(p)
 	if !strings.ContainsAny(p, " \t\n\"'\\") {
 		return p
 	}
@@ -100,22 +100,7 @@ func unexecPath(p string) string {
 // WriteDashboardUnit writes DashboardUnit(exe) to d.SystemdUser (0644,
 // atomically) when it differs from what is there; changed says it did.
 func WriteDashboardUnit(d Dirs, exe string) (changed bool, err error) {
-	path := filepath.Join(d.SystemdUser, DashboardService)
-	data := DashboardUnit(exe)
-	old, err := os.ReadFile(path)
-	if err == nil && bytes.Equal(old, data) {
-		return false, nil
-	}
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return false, err
-	}
-	if err := os.MkdirAll(d.SystemdUser, 0o755); err != nil {
-		return false, err
-	}
-	if err := tomlfile.WriteAtomic(path, data, 0o644); err != nil {
-		return false, err
-	}
-	return true, nil
+	return WriteUserUnits(d, map[string][]byte{DashboardService: DashboardUnit(exe)})
 }
 
 // DashboardToken is the dashboard's login token, from

@@ -11,7 +11,6 @@ import (
 
 	"github.com/jbigler/railswitch/internal/agentstatus"
 	"github.com/jbigler/railswitch/internal/agentusage"
-	"github.com/jbigler/railswitch/internal/config"
 	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/render"
 	"github.com/jbigler/railswitch/internal/sys"
@@ -158,6 +157,13 @@ func (l *L) agent(ctx context.Context, slug, name string, argv []string, noToken
 	if live && detach {
 		return nil // it runs already
 	}
+	return l.joinSession(ctx, in, s, ctr, argv, detach)
+}
+
+// joinSession joins the session of service agent s in its container ctr,
+// or starts it with argv (none: the package's exec words); detach only
+// starts it.
+func (l *L) joinSession(ctx context.Context, in *render.Instance, s *render.Service, ctr string, argv []string, detach bool) error {
 	if len(argv) == 0 { // the package's exec words, as for an on-demand agent
 		argv = s.Session.Exec
 	}
@@ -166,9 +172,9 @@ func (l *L) agent(ctx context.Context, slug, name string, argv []string, noToken
 	}
 	var session []string
 	for _, a := range argv {
-		w, err := pack.Expand(a, in.Scope(id))
+		w, err := pack.Expand(a, in.Scope(s.ID))
 		if err != nil {
-			return fmt.Errorf("%s: session: %w", id, err)
+			return fmt.Errorf("%s: session: %w", s.ID, err)
 		}
 		session = append(session, w)
 	}
@@ -349,24 +355,7 @@ func (l *L) stopIdleAgents(ctx context.Context, m *render.Model, slug string, id
 // project.toml marks default = true, else the only one whose package is the
 // built-in default (the agent project new adds).
 func defaultAgent(m *render.Model) (string, bool) {
-	return DefaultAgent(m.Inputs.Project, m.Inputs.Stack)
-}
-
-// DefaultAgent is defaultAgent of project p and its stack st.
-func DefaultAgent(p *config.Project, st *pack.Stack) (string, bool) {
-	var builtin []string
-	for _, a := range st.Agents {
-		if p.Agents[a.Name].Default {
-			return a.Name, true
-		}
-		if a.Agent.Default {
-			builtin = append(builtin, a.Name)
-		}
-	}
-	if len(builtin) == 1 {
-		return builtin[0], true
-	}
-	return "", false
+	return m.Inputs.Stack.DefaultAgent(m.Inputs.Project)
 }
 
 // tokenSecrets are the project's secrets that deliver agent name's package

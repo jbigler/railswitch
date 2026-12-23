@@ -477,7 +477,7 @@ func (m *Model) imageValues(in *Instance) error {
 	}
 
 	for _, ch := range st.Options {
-		if ch.Option.Image.Build == "" {
+		if ch.Option.Image.Build == "" || m.service(ch.Service) == nil { // the orchestrator's model has no options
 			continue
 		}
 		o, sc := ch.Option, in.Scope(ch.Service)

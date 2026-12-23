@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"text/tabwriter"
 
 	"github.com/jbigler/railswitch/internal/lifecycle"
 	"github.com/jbigler/railswitch/internal/machine"
+	"github.com/jbigler/railswitch/internal/naming"
 )
 
 // panicDoc is `panic --json` (docs/json.md).
@@ -74,6 +76,9 @@ func cmdPanic(ctx context.Context, e *env, args []string) int {
 			fmt.Fprintln(e.stdout, "no running railswitch containers")
 		} else {
 			fmt.Fprintln(e.stdout, "Containers stay as they are. To bring a worktree back: railswitch -C <workspace> -w <worktree> restart")
+			if slices.ContainsFunc(doc.Containers, func(r lifecycle.PanicRow) bool { return r.Worktree == naming.OrchestratorSlug }) {
+				fmt.Fprintln(e.stdout, "To bring an orchestrator back: railswitch -C <workspace> orchestrator stop, then start it again")
+			}
 		}
 	}
 	if failed {

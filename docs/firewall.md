@@ -71,6 +71,7 @@ services, not a LAN exception.
 | The app, its workers, `railswitch exec` | `app` | `app.allow`: the pack's `app.allow`, then `[firewall] allow.app` |
 | `deps` (installs) | `deps` | `deps.allow`: the pack's `deps.allow` (its registries), then `[firewall] allow.deps` |
 | An agent | `agent-<name>` | its package's `allow`, `[agents.<name>] allow`, then `[firewall] allow.agent` |
+| The [orchestrator](orchestrator.md) | `agent-orchestrator` | its package's `[orchestrator] allow` and nothing else; always enforced |
 | nvim | `agent`, `deps` | both lists, plus the tool's own `allow` (GitHub's API and raw files, PyPI, GitHub Copilot's suggestion hosts) and the config repo's host |
 | Data (database, cache, storage) | `none` | nothing: a data container needs no outside access |
 
@@ -256,12 +257,13 @@ still works on it once unpaused; `podman logs` now). A container is the
 worktree's when its name starts with `<prefix>-<slug>-`: the units'
 containers and the throwaway ones too, since `railswitch deps`, `exec
 --fresh` and on-demand agents name theirs `<prefix>-<slug>-<service>-run-<n>`
-or after the agent. It works from the machine registry alone, so a project
-whose `project.toml` doesn't load, or whose workspace is gone, is reached
-all the same. It asks nothing first and goes on past a step that fails,
+or after the agent. Each project's orchestrator is covered too. It works
+from the machine registry alone, so a project whose `project.toml` doesn't
+load, or whose workspace is gone, is reached all the same. It asks nothing first and goes on past a step that fails,
 naming it; `--json` reports what it did (docs/json.md). To bring a
-worktree back, restart it (`railswitch -w <worktree> restart`): new
-containers get the normal rules.
+worktree back, restart it (`railswitch -w <worktree> restart`), and an
+orchestrator, stop it and start it again (`railswitch orchestrator stop`):
+new containers get the normal rules.
 
 ## Host names
 

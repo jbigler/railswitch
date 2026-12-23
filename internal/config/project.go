@@ -102,6 +102,9 @@ type Agent struct {
 	// no name is given and the project has several (D140), over the
 	// package's built-in default; at most one.
 	Default bool `toml:"default"`
+	// Orchestrator: this agent runs the project's orchestrator (D278),
+	// when several could; at most one.
+	Orchestrator bool `toml:"orchestrator"`
 }
 
 // Secret declares one user-provided secret (D33).
@@ -246,7 +249,7 @@ func LibraryRef(s string) (alias, rest string, ok bool) {
 
 // reservedAgents are names an agent cannot take: they are subcommands or
 // image names of `railswitch agent`.
-var reservedAgents = []string{"ls", "stop", "add", "base", "default", "update", "screen", "send", "queue", "usage", "setup", "request"}
+var reservedAgents = []string{"ls", "stop", "add", "base", "default", "update", "screen", "send", "queue", "usage", "setup", "request", "orchestrator"}
 
 // Load decodes path strictly: a key project.toml does not define is an error
 // naming its dotted path. The schema is read first, on its own, so a file from
@@ -495,9 +498,12 @@ func (p *Project) Validate() error {
 		v.containerfile(fmt.Sprintf("image.addons[%d]", i), a)
 	}
 
-	var defaults []string
+	var defaults, orchestrators []string
 	for _, name := range sortedKeys(p.Agents) {
 		path := "agents." + key(name)
+		if p.Agents[name].Orchestrator {
+			orchestrators = append(orchestrators, name)
+		}
 		if p.Agents[name].Default {
 			defaults = append(defaults, name)
 		}
@@ -528,6 +534,9 @@ func (p *Project) Validate() error {
 	}
 	if len(defaults) > 1 {
 		v.add("agents", "default = true on %s: one agent at most", strings.Join(defaults, " and "))
+	}
+	if len(orchestrators) > 1 {
+		v.add("agents", "orchestrator = true on %s: one agent at most", strings.Join(orchestrators, " and "))
 	}
 
 	if t := p.Template; t != nil {

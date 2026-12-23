@@ -212,7 +212,7 @@ inside a firewalled container):
 
 | Check | Flagged |
 |---|---|
-| `firewall` | a host added to `deps.allow`, `app.allow` (D119), an agent's or a tool's `allow`; an option's or tool's `firewall` profiles changed |
+| `firewall` | a host added to `deps.allow`, `app.allow` (D119), an agent's or a tool's `allow`, an agent's `[orchestrator] allow`; an option's or tool's `firewall` profiles changed |
 | `runs-here` | an added or changed `Containerfile.*` instruction (continuation lines and heredoc bodies joined, flagged at its first changed line; commented lines too) that pipes `curl`/`wget` into a shell or interpreter (`sh`, `bash`, `zsh`, `dash`, `ash`, `ksh`, `fish`, `python`, `python3`, `perl`, `ruby`, `node`, `php`; any case or spacing, through `sudo`/`env` or a path), runs one through `<(`, `$(` or backticks, `ADD http(s)://`, `--security=insecure`, `--network=host`; a manifest that does not load; any file that is not text (a NUL or invalid UTF-8 byte: it is still diffed and checked, the byte shown as `\xNN`); a template's `[hooks]` command added or changed (D126: they run without being asked) |
 | `image` | a `Containerfile.*` `FROM` line added or changed; any `[image]` field that picks what a service runs changed: an option's `pull`, `use`, `build`, `tag`, `args` and `[pin] default`, a pack's `file`, `tag` and `args`, a tool's or agent's `file` |
 | `host-mount` | a `[[mounts]]` entry added or changed whose source is an absolute path or a placeholder |
@@ -638,6 +638,22 @@ decisions (D30, D55, D62) in the roadmap. Their fields: `name`, `service` or
 `version`/`run`/`default`, `[image] file`, `entrypoint`, `firewall` or
 `allow`, `worktree`/`home`/`caches` (tools), `[[shared]]`, `[[mounts]]`,
 `[env]`, `[[secrets]]` (agents), `[[ports]]`, `[[links]]`, `[unit]`.
+
+An agent package that can run a project's orchestrator says so with the
+hosts it needs then, which replace its `allow` there (D278,
+[orchestrator.md](orchestrator.md)):
+
+```toml
+[orchestrator]
+allow = ["api.anthropic.com"]
+```
+
+It needs an `entrypoint`, which must limit the agent when
+`RAILSWITCH_ORCHESTRATOR` is set: no shell, a permission prompt before it
+writes a file, and `/usr/local/bin/railswitch-mcp` as its only MCP server.
+In that container the package gets its own `[[mounts]]` files and its
+`[env]` without values that hold a placeholder, but no `[[shared]]` volume
+and no `setup`.
 
 An agent run as a service (D142) runs its `entrypoint`, then its `[unit]
 exec` words (or the user's arguments), in a tmux session inside its

@@ -1,11 +1,15 @@
 # The orchestrator
 
-Status: designed, mostly not built yet (D272–D283). Built: part 1 under
-[Building it](#building-it), and from part 2 `issue show`, `issue create`,
-the `proposal` commands and the tools (`railswitch orchestrator mcp`), which
-no container reaches yet. This page describes the feature as it will work;
-building it makes the code match it, then removes this line and the last
-section.
+Status: designed, partly built (D272–D283, D288). Built: part 1 under
+[Building it](#building-it), and part 2 but for the page: `railswitch
+orchestrator` runs it in a terminal, and `railswitch proposal` approves
+what it proposes. Until part 4, a change made inside it can't be saved for
+all projects, and any change to the config folder puts the whole folder
+in place of what the orchestrator has at its next start: with one skill
+there, every skill made inside is moved to a backup, which the next such
+change overwrites. This page
+describes the feature as it will work; building it makes the code match
+it, then removes this line and the last section.
 
 The **orchestrator** is an agent you type to on a project's page to hand
 out work: "the footer's broken on mobile, fix it in its own worktree",
@@ -151,16 +155,23 @@ no tools for these, so no proposal can ask for them.
 
 ## Its container
 
-One per project, `<prefix>-orchestrator`, from the image and login of the
-agent that runs it, under the rules every agent container has (D34): no
-new privileges, no capabilities, memory and process limits. It differs
-from a worktree agent's in what it lacks:
+One per project, `<prefix>-orchestrator-agent-<name>`, from the image and
+login of the agent that runs it, under the rules every agent container has
+(D34): no new privileges, no capabilities, memory and process limits. The
+image is the base worktree's. It differs from a worktree agent's in what
+it lacks:
 
 - **No checkout, no `.git`, no GitHub token.** Its mounts are its home,
-  its config, `~/notes` and the socket.
-- **A network of its own** that nothing else joins, so it reaches neither
-  Traefik nor any worktree's app: the firewall always lets a container
-  reach its own networks.
+  its config, `~/notes`, the socket, and the scripts of railswitch and its
+  package. A package's volumes that the project's agents share (Claude's
+  plugin cache) aren't among them: a worktree's agent can write there.
+- **None of the project's settings but its own agent's**
+  `[agents.<name>] env`, less any value with a placeholder: those describe
+  a worktree, and `{env.DATABASE_URL}` holds a password. Of the project's
+  secrets it gets only its package's login.
+- **A network of its own**, `<prefix>-orchestrator-dev`, that nothing else
+  joins, so it reaches neither Traefik nor any worktree's app: the firewall
+  always lets a container reach its own networks.
 - **Only the hosts its package lists for it**, its AI provider's, always
   enforced. It can't download a skill from GitHub: paste it, or copy it
   into the config folder.
@@ -170,14 +181,22 @@ terminal, and Claude Code runs what you type after `!` as a shell command
 even with every tool off. On the host that would be a host shell in the
 browser, which D149 rules out.
 
-`railswitch panic` covers it like any other container.
+`railswitch panic` covers it like any other container, and `project rm`
+removes it with its socket. A lint refuses a unit that breaks the rules
+above (`orchestrator-alone`).
+
+It is rendered as the only service of a worktree that doesn't exist, named
+`orchestrator` (D288), so no worktree can take that name. A project with a
+worktree already called that keeps it, and has no orchestrator until it is
+removed.
 
 ### The socket
 
 The container reaches railswitch over one Unix socket and nothing else.
 `railswitch-orchestrator-<prefix>.socket`, a systemd user unit, listens at
 `$XDG_RUNTIME_DIR/railswitch/<prefix>/mcp.sock` (0600, its folder 0700),
-and the folder is mounted read-only in this container alone. Each
+and the folder is mounted read-only in this container alone. It starts and
+stops with the container. Each
 connection starts `railswitch orchestrator mcp`, which speaks MCP, one
 JSON message a line, on its stdin and stdout. In the container,
 `/usr/local/bin/railswitch-mcp` joins stdin and stdout to the socket, so
@@ -185,8 +204,9 @@ any agent that can run an MCP server as a command can use it.
 
 systemd listens rather than the dashboard, so a dashboard that restarts
 (it does whenever the binary changes) doesn't cut the orchestrator off:
-Claude Code doesn't reconnect such a server by itself (by hand it is
-`/mcp`, **Reconnect**).
+Claude Code doesn't reconnect such a server by itself: every call then
+fails with "Connection closed", until `/mcp`, **Reconnect** or a new
+start. A change to its `settings.json` doesn't end the connection.
 
 Tools that read: `overview`, `agent_screen`, `issues`, `issue`,
 `pull_requests`, `pull_request`, `requests`, `proposals`. Each returns
@@ -219,9 +239,9 @@ tool.
 
 `claude@1` is the only built-in package with `[orchestrator]`. Another
 agent works if it can use MCP servers. With several, railswitch takes the
+one `project.toml` marks `[agents.<name>] orchestrator = true`, else the
 project's default agent (D140) when it can do it, else the only one that
-can, else the one `project.toml` marks `[agents.<name>] orchestrator =
-true`. A project with none has no Orchestrator page.
+can. A project with none has no Orchestrator page.
 
 ## Its config
 
@@ -236,6 +256,14 @@ The Machine page shows the folder and the skills found in it. An empty
 folder is fine: railswitch's own instructions (what the tools do, plain
 prompts, hand anything that needs code to a worktree) come with the
 package.
+
+Its home takes the folder when it is new, and again at the next start
+after the folder changed, as the worktree agents' config is applied
+(D135): each entry directly under `.claude` replaces the home's whole, so
+`skills` there replaces all its skills, and the last ones replaced are kept
+in `~/.railswitch-default-backup`. Copy files there,
+don't link them: a link names nothing inside the container, and a start
+warns about each.
 
 You can also change it from inside: pick a theme or a model, or type
 "make a skill that sorts new issues". It asks before it writes each file,
@@ -286,7 +314,8 @@ which requests replace the queue, which follows this one.
   its text, and a new one from stdin (the title, an empty line, the
   description).
 - `railswitch orchestrator [stop]`: joins it in this terminal, starting it
-  when needed; stops it.
+  when needed (the first start builds its image when the base worktree
+  hasn't); stops it, and ends its conversation.
 - `railswitch orchestrator config changes|save|discard`: its unsaved
   config changes.
 - `railswitch proposal ls` and `proposal show <id>`: the proposals, and
@@ -344,9 +373,8 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
   read-only root and the agents' `keep-id` mapping reached a
   systemd-activated 0600 socket through a read-only mount of its folder,
   on two connections in a row.
-- Whether the page should offer to reconnect the tools when `railswitch
-  orchestrator mcp` ends: Claude Code then shows the server as failed only
-  in `/mcp`.
+- How the page offers to reconnect the tools when `railswitch orchestrator
+  mcp` ended (seen to be needed in 2.1.357).
 - Whether a cloud session or a background MCP task wakes Claude when it
   ends, as subagents and workflows do (seen in 2.1.356). Until one is seen
   to, a turn that ends with only those running is `done`.
@@ -357,9 +385,4 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
   how long the adding step takes on a large repo.
 - Several worktrees that start together and need the same new image: each
   may build it.
-- A worktree already named `orchestrator`, which becomes a reserved name.
-- The container's name in `panic`, `project rm` and `gc`, which find
-  containers by worktree.
-- `docs/json.md`, the contract files, `docs/dashboard.md`,
-  `docs/packs.md` (`[orchestrator]`, flagged in reviews like `allow`),
-  `docs/firewall.md` and the guide.
+- `docs/json.md`, the contract files and `docs/dashboard.md` for the page.

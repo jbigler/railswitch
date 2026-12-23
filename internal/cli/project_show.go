@@ -12,7 +12,6 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/jbigler/railswitch/internal/config"
-	"github.com/jbigler/railswitch/internal/lifecycle"
 	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/render"
 	"github.com/jbigler/railswitch/internal/workspace"
@@ -256,7 +255,7 @@ func buildProjectDoc(w *workspace.Workspace, data []byte) projectDoc {
 	}
 	d.Hooks = hooksRow{Deps: append([]string{}, p.Hooks.Deps...), Start: append([]string{}, p.Hooks.Start...), Create: append([]string{}, p.Hooks.Create...)}
 	d.Agents = []agentRow{}
-	def, _ := lifecycle.DefaultAgent(p, st)
+	def, _ := st.DefaultAgent(p)
 	for _, n := range slices.Sorted(maps.Keys(p.Agents)) {
 		d.Agents = append(d.Agents, agentRow{Name: n, Setup: append([]string{}, p.Agents[n].Setup...), Default: n == def})
 	}

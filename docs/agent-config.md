@@ -184,8 +184,9 @@ The commands keep their names:
   agent.
 - That a linked skill finds its own files when the agent runs it. That it
   loads is checked, as are linked subagents and commands.
-- Two projects with a `local:` agent package of the same name and
-  different content: the config for all projects goes by package name.
+- Two projects with a `local:` agent package of the same name for different
+  agents: the config for all projects goes by package name, so they would
+  share one. (Versions of one package may: D293.)
 - `docs/packs.md` (`[config] shared`), `docs/json.md`, `docs/dashboard.md`,
-  the contract files, and the guide's "A default config for every
-  worktree".
+  the contract files, and the guide's "Your config for every worktree's
+  agent": until then a plugin must be installed once in each project.

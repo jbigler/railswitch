@@ -339,7 +339,9 @@ railswitch agent default rm claude                 # back to the config for all 
 ```
 
 A config you saved before railswitch had one for all projects is its
-project's own. To switch, run `promote --shared` in that project, then `rm`.
+project's own. To switch, run `promote --shared` in a worktree of that
+project which has all of it (it saves what that worktree's agent has), then
+`rm`.
 
 Or in the dashboard: **default config…** next to Agent in a worktree. It
 saves for this project only.
@@ -361,8 +363,10 @@ agent starts from it; an existing one takes it the next time it starts after
 and the replaced ones are kept in `~/.railswitch-default-backup` in the
 agent's home; Claude's `.claude.json` is merged instead, keeping each
 worktree's own project entries. Plugins themselves are shared by the
-project's worktrees, not by projects: in another project, Claude has the
-plugin list and the marketplaces but may have to install the plugins again.
+project's worktrees, not by projects. In another project Claude starts
+without a saved plugin, and `claude plugin list` says it failed to load:
+install it there once (`claude plugin install <plugin>@<marketplace>`), and
+all of that project's worktrees have it.
 
 ## Shared notes
 

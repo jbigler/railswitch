@@ -279,15 +279,15 @@ func (l *L) RemoveAgentDefault(ctx context.Context, slug, name string) (agent, k
 	if err := os.Remove(dir + ".toml"); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return a.Name, "", false, err
 	}
-	if _, err := l.render(ctx); err != nil { // the units mount another folder now
-		return a.Name, kept, false, err
-	}
 	// What only the dropped config had must show as unsaved in the homes
 	// that took it, so their records go.
 	for _, wt := range m.Inputs.Worktrees {
 		if err := os.Remove(agentBaseFile(m, wt.Slug, a.Name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return a.Name, kept, false, err
 		}
+	}
+	if _, err := l.render(ctx); err != nil { // the units mount another folder now
+		return a.Name, kept, false, err
 	}
 	return a.Name, kept, ReadAgentDefault(m, a) != nil, l.recordNewHomes(m)
 }

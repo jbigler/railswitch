@@ -63,7 +63,7 @@ func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Contex
 	if len(q.Items) == 0 {
 		return nil, "the queue is empty", nil
 	}
-	a, err := l.defaultAgentRow(ctx, slug)
+	a, err := l.DefaultAgentRow(ctx, slug)
 	if err != nil {
 		return nil, "", err
 	}
@@ -93,9 +93,9 @@ func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Contex
 	return &it, "", err
 }
 
-// defaultAgentRow is worktree slug's default agent, nil when AgentList
+// DefaultAgentRow is worktree slug's default agent, nil when AgentList
 // doesn't have it.
-func (l *L) defaultAgentRow(ctx context.Context, slug string) (*AgentRow, error) {
+func (l *L) DefaultAgentRow(ctx context.Context, slug string) (*AgentRow, error) {
 	name, err := l.CheckAgent(ctx, "")
 	if err != nil {
 		return nil, err
@@ -120,7 +120,7 @@ func (l *L) CheckPromptAgent(ctx context.Context) error {
 // CheckAnswer reports whether worktree slug's agent still waits for the
 // answer to the message its turn ended with at asked (its status's ts).
 func (l *L) CheckAnswer(ctx context.Context, slug string, asked int64) error {
-	a, err := l.defaultAgentRow(ctx, slug)
+	a, err := l.DefaultAgentRow(ctx, slug)
 	switch {
 	case err != nil:
 		return err
@@ -144,7 +144,7 @@ func (l *L) AgentWork(ctx context.Context, slug, text string, asked int64) (queu
 		}
 		return 0, l.AgentSend(ctx, slug, "", text)
 	}
-	a, err := l.defaultAgentRow(ctx, slug)
+	a, err := l.DefaultAgentRow(ctx, slug)
 	if err != nil {
 		return 0, err
 	}

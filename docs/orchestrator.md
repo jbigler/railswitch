@@ -1,9 +1,11 @@
 # The orchestrator
 
 Status: designed, mostly not built yet (D272–D283). Built: part 1 under
-[Building it](#building-it), and from part 2 `issue show`, `issue create`
-and the `proposal` commands (nothing makes a proposal yet). This page describes the feature as it will work; building it makes
-the code match it, then removes this line and the last section.
+[Building it](#building-it), and from part 2 `issue show`, `issue create`,
+the `proposal` commands and the tools (`railswitch orchestrator mcp`), which
+no container reaches yet. This page describes the feature as it will work;
+building it makes the code match it, then removes this line and the last
+section.
 
 The **orchestrator** is an agent you type to on a project's page to hand
 out work: "the footer's broken on mobile, fix it in its own worktree",
@@ -183,7 +185,8 @@ any agent that can run an MCP server as a command can use it.
 
 systemd listens rather than the dashboard, so a dashboard that restarts
 (it does whenever the binary changes) doesn't cut the orchestrator off:
-Claude Code doesn't reconnect such a server by itself.
+Claude Code doesn't reconnect such a server by itself (by hand it is
+`/mcp`, **Reconnect**).
 
 Tools that read: `overview`, `agent_screen`, `issues`, `issue`,
 `pull_requests`, `pull_request`, `requests`, `proposals`. Each returns
@@ -208,9 +211,11 @@ railswitch sets `RAILSWITCH_ORCHESTRATOR=1` in that container, and the
 package's entrypoint does the rest: it registers `railswitch-mcp` as the
 only MCP server, and turns off what the orchestrator shouldn't have.
 `claude@1` starts Claude Code with the `Skill`, `Read`, `Write` and `Edit`
-tools only, without skipping permissions: railswitch's tools run without
-asking, since they only read or propose, and it asks before it writes a
-file. It has no shell tool.
+tools only, in its `default` permission mode, which has to be asked for:
+Claude Code's own default is `auto`, where a check on Anthropic's side
+decides instead of you. railswitch's tools run without asking, since they
+only read or propose, and it asks before it writes a file. It has no shell
+tool.
 
 `claude@1` is the only built-in package with `[orchestrator]`. Another
 agent works if it can use MCP servers. With several, railswitch takes the
@@ -339,12 +344,9 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
   read-only root and the agents' `keep-id` mapping reached a
   systemd-activated 0600 socket through a read-only mount of its folder,
   on two connections in a row.
-- Claude Code with only those four tools: that skills run, that writing
-  under `~/.claude` asks, and that a hook the orchestrator added runs only
-  after you agreed to the file.
-- What Claude Code shows when `railswitch orchestrator mcp` ends, and
-  whether the page should offer to reconnect it (by hand it is `/mcp`,
-  **Reconnect**).
+- Whether the page should offer to reconnect the tools when `railswitch
+  orchestrator mcp` ends: Claude Code then shows the server as failed only
+  in `/mcp`.
 - Whether a cloud session or a background MCP task wakes Claude when it
   ends, as subagents and workflows do (seen in 2.1.356). Until one is seen
   to, a turn that ends with only those running is `done`.

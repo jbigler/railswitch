@@ -933,7 +933,7 @@ a table `ID STATE PROPOSAL ERROR`.
 |---|---|---|
 | `id` | number | Never reused in the project. |
 | `kind` | string | `worktree` (a new one with a first prompt), `work` (text for an existing one's agent) or `issue` (a new GitHub issue). |
-| `state` | string | `waiting` (for the user), `approved` (until its last step has run), `done`, `cancelled`, or `replaced` (by the orchestrator). |
+| `state` | string | `waiting` (for the user), `approved` (until its last step has run), `done`, `cancelled` (by the user), or `replaced` or `withdrawn` (by the orchestrator). |
 | `from_issue`, `from_pr` | number | What a new worktree starts from; both 0 for a branch. |
 | `branch`, `base` | string | A new worktree's branch, and the branch it starts from when it is new (`""`: it exists). |
 | `worktree` | string | The worktree the text is for; a new one's name once it is added, `""` before. |

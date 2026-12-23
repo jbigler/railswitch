@@ -343,8 +343,10 @@ project's own. To switch, run `promote --shared` in a worktree of that
 project which has all of it (it saves what that worktree's agent has), then
 `rm`.
 
-Or in the dashboard: **default config…** next to Agent in a worktree. It
-saves for this project only.
+Or in the dashboard: a worktree's Agent card says how many config changes
+are unsaved, and **Worktree agent config…** lists them. Open one to see its
+difference, untick what you don't want to share, then **Save for all
+projects** or **Save for this project only**.
 
 Only what you changed is saved: the rest of the saved config stays, also
 what another worktree saved since this one's agent started. Read the list

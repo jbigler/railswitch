@@ -773,7 +773,7 @@ func Changes(home, saved *Config, base map[string]string) ([]Change, error) {
 		}
 		a, cutA := clip(a)
 		b, cutB := clip(b)
-		ch.Diff = textdiff.Unified("saved", "this worktree", shown(a), shown(b))
+		ch.Diff = textdiff.Unified("saved", "this worktree", safefile.Spelled(a), safefile.Spelled(b))
 		if len(ch.Diff) > maxDiff {
 			ch.Diff, cutA = strings.ToValidUTF8(ch.Diff[:maxDiff], ""), true
 		}
@@ -796,23 +796,6 @@ func clip(s string) (string, bool) {
 		n += len(line)
 	}
 	return s, false
-}
-
-// shown is s with each character nobody would see spelled out: the list is
-// the user's check of what an agent wrote.
-func shown(s string) string {
-	if strings.IndexFunc(s, safefile.Invisible) < 0 {
-		return s
-	}
-	var b strings.Builder
-	for _, r := range s {
-		if safefile.Invisible(r) {
-			fmt.Fprintf(&b, "<%U>", r)
-		} else {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }
 
 // text is item id as its difference shows it; "" when c lacks it.

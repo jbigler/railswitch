@@ -16,6 +16,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/doctor"
+	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/proposals"
 	"github.com/jbigler/railswitch/internal/prs/prstest"
 	"github.com/jbigler/railswitch/internal/sys"
@@ -154,6 +155,25 @@ func TestDashboardContract(t *testing.T) {
 			f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(`[{"number": 7, "title": "Feat", "url": "https://github.com/o/n/pull/7", "headRefName": "feat", "headRefOid": "` + strings.TrimSpace(string(res.Stdout)) + `", "isDraft": false, "state": "MERGED", "reviewDecision": "", "statusCheckRollup": []}]`))}, nil)
 			f.On([]string{"systemctl", "--user", "show", "--timestamp=us+utc"}, sys.Result{Stdout: []byte("Id=filial-feat-rails.service\nInactiveEnterTimestamp=Tue 2026-01-06 09:00:00.000000 UTC\n")}, nil)
 			return func() { f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(ghFixture))}, nil) }
+		},
+		// agent default changes: feat's claude took the saved config, and
+		// has a skill since.
+		"agent-default-changes": func() func() {
+			home := filepath.Join(ws, ".railswitch", "agent-home", "feat", "claude")
+			request, skill := filepath.Join(home, pack.AgentDefaultRequest), filepath.Join(home, ".claude", "skills", "tidy", "SKILL.md")
+			if err := os.Remove(request); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Dir(skill), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, skill, "Tidy up.\n")
+			return func() {
+				if err := os.RemoveAll(filepath.Dir(skill)); err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, request, "")
+			}
 		},
 		// lock --review: a local package changed since the lock.
 		"lock-review": func() func() {
@@ -297,9 +317,10 @@ var actionNames = map[string]string{"web": "rails", "token": "github_token", "ap
 // actionState are the actions that end as a usage error for the state the
 // fixture lacks, not for their arguments.
 var actionState = map[string]string{
-	`["-C","/ws/ftest","-w","b","agent","default","apply","claude"]`: "the agent has no default",
-	`["-C","/ws/ftest","-w","b","agent","setup","--again","claude"]`: "the agent has no setup commands",
-	`["-C","/ws/ftest","-w","b","restart","web"]`:                    "the service is not running",
+	`["-C","/ws/ftest","-w","b","agent","default","apply","claude"]`:         "nothing is saved yet",
+	`["-C","/ws/ftest","-w","b","agent","default","apply","claude","--all"]`: "nothing is saved yet",
+	`["-C","/ws/ftest","-w","b","agent","setup","--again","claude"]`:         "the agent has no setup commands",
+	`["-C","/ws/ftest","-w","b","restart","web"]`:                            "the service is not running",
 }
 
 // contractHead reads a contract file's first line.

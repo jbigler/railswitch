@@ -176,6 +176,7 @@ function afterSwap(id) {
     if (slug && body.dataset.pane === "detail" && location.pathname + location.search !== pageURL(slug)) history.replaceState(null, "", pageURL(slug));
     showTab();
     termsShown(); // showTab returns early on a detail without tabs
+    showUnsaved();
     // The Database tab's buttons need the worktree running (#255): it reads
     // its content again when the worktree shown starts or stops.
     const state = slug + ("stopped" in $("#detail").dataset ? " stopped" : " running");
@@ -509,7 +510,8 @@ async function post(f, data, url = f.action) {
   if (r.ok) {
     const j = await r.json().catch(() => ({}));
     // A job the Database or Requests tab started rereads it when it ends (#222).
-    if (j.id) followJob(j, f.hasAttribute("data-show-job"), f.closest("#dbpanel, #reqpanel") ? loadPanel : null);
+    // The agent config dialog does too, while it is open.
+    if (j.id) followJob(j, f.hasAttribute("data-show-job"), f.closest("#dbpanel, #reqpanel") ? loadPanel : f.closest("#agentdefault") ? configSaved : null);
     else toast(j.label ? "Started: " + j.label : "Done", false);
     if (f.hasAttribute("data-close")) {
       const d = f.closest("dialog");
@@ -521,6 +523,39 @@ async function post(f, data, url = f.action) {
   }
 }
 
+// configSaved reads the agent config dialog and the card's count again,
+// after a job that saved or took a config.
+function configSaved() {
+  const d = $("#agentdefault");
+  if (d.open) loadDialog("agentdefault", $(".agentdefault", d).dataset.url);
+  unsaved.at = 0;
+  showUnsaved();
+}
+
+// showUnsaved says on the Agent card how many config changes aren't saved.
+// Reading them takes a moment, so a redraw of the same worktree's card shows
+// the last count for a minute.
+const unsaved = { url: "", at: 0, n: "0" };
+async function showUnsaved() {
+  const el = $("[data-unsaved]");
+  if (!el) return;
+  const url = el.dataset.unsaved;
+  const show = (el) => (el.textContent = unsaved.n === "0" ? "" : unsaved.n + " unsaved config change" + (unsaved.n === "1" ? "" : "s"));
+  if (unsaved.url === url) {
+    show(el);
+    if (Date.now() - unsaved.at < 60000) return;
+  } else unsaved.n = "0";
+  unsaved.url = url;
+  unsaved.at = Date.now();
+  const r = await fetch(url, { credentials: "same-origin" }).catch(() => null);
+  if (!r || !r.ok) return;
+  const n = await r.text();
+  if (unsaved.url !== url) return; // another worktree is shown by now
+  unsaved.n = n;
+  const now = $("[data-unsaved]");
+  if (now) show(now);
+}
+
 // followJob says a started job is running until the jobs list shows it
 // ended (a click on the toast hides it sooner), and with show scrolls to
 // the job when it appears and when it ends: its output is what was asked for.
@@ -529,7 +564,10 @@ function followJob(j, show, then) {
   toast("Running: " + j.label + ". You can keep working; its output is under Jobs.", false, true);
   if (show) reveal = j.id;
   watched.set(j.id, (state) => {
-    toast(j.label + ": " + state, state !== "ok");
+    // A dialog can cover the job's output: a failure gives the command's error.
+    const last = document.querySelector("#job-" + CSS.escape(j.id) + " .out")?.textContent.trim().split("\n").at(-1) || "";
+    const why = state !== "ok" && last.startsWith("railswitch: ") ? ". " + last.slice("railswitch: ".length) : "";
+    toast(j.label + ": " + state + why, state !== "ok");
     if (then) then();
     if (show) document.getElementById("job-" + j.id)?.scrollIntoView({ block: "start" });
   });

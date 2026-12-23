@@ -132,6 +132,7 @@ func New(c Config) *Server {
 	m.HandleFunc("GET /p/{prefix}/{slug}/pr", s.prPage)
 	m.HandleFunc("POST /p/{prefix}/{slug}/pr/{action}", s.prAction)
 	m.HandleFunc("GET /p/{prefix}/{slug}/agent-default", s.agentDefaultDialog)
+	m.HandleFunc("GET /p/{prefix}/{slug}/agent-default-unsaved", s.agentDefaultUnsaved)
 	m.HandleFunc("GET /p/{prefix}/{slug}/whiteboard", s.boardEdit)
 	m.HandleFunc("GET /p/{prefix}/{slug}/whiteboard-panel", s.boardPanelPage)
 	m.HandleFunc("GET /p/{prefix}/{slug}/whiteboard-file", s.boardFile)
@@ -525,38 +526,86 @@ func (s *Server) tasksDialog(w http.ResponseWriter, r *http.Request) {
 	s.html(w, http.StatusOK, "tasks", v)
 }
 
-func (s *Server) agentDefaultDialog(w http.ResponseWriter, r *http.Request) {
+// agentConfigs are the worktree's agents that have a config, each with what
+// isn't saved of it; shared names the one to compare with the config for all
+// projects though the project has its own.
+func (s *Server) agentConfigs(w http.ResponseWriter, r *http.Request, shared string) (v agentDefaultView, ok bool) {
 	p, wt, ok := s.lookup(w, r)
 	if !ok {
-		return
+		return v, false
 	}
 	rows, err := readAgents(r.Context(), s.c.CLI, p.Workspace, wt.Slug)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+		return v, false
 	}
-	s.html(w, http.StatusOK, "agentdefault", newAgentDefault(p.Prefix, wt.Slug, rows))
+	v = newAgentDefault(p.Prefix, wt.Slug)
+	for _, a := range rows {
+		if !a.Config {
+			continue
+		}
+		c, err := readConfigChanges(r.Context(), s.c.CLI, p.Workspace, wt.Slug, a.Name, a.Name == shared)
+		v.Agents = append(v.Agents, newAgentDefaultRow(v.URL, a, c, err))
+	}
+	return v, true
 }
 
-// agentDefault runs `agent default promote|apply <name> [--all]` (D135).
-func (s *Server) agentDefault(w http.ResponseWriter, r *http.Request) {
-	verb := r.PathValue("verb")
-	if verb != "promote" && verb != "apply" {
-		http.Error(w, "unknown action", http.StatusNotFound)
+func (s *Server) agentDefaultDialog(w http.ResponseWriter, r *http.Request) {
+	if v, ok := s.agentConfigs(w, r, r.URL.Query().Get("shared")); ok {
+		s.html(w, http.StatusOK, "agentdefault", v)
+	}
+}
+
+// agentDefaultUnsaved is how many config changes the worktree's agents have
+// that aren't saved: the Agent card asks when it is shown, since reading
+// them takes longer than the rest of the page.
+func (s *Server) agentDefaultUnsaved(w http.ResponseWriter, r *http.Request) {
+	v, ok := s.agentConfigs(w, r, "")
+	if !ok {
 		return
 	}
+	n := 0
+	for _, a := range v.Agents {
+		n += len(a.Changes)
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	fmt.Fprint(w, n)
+}
+
+// agentDefault runs `agent default promote|apply|rm <name>` (D284, D286).
+func (s *Server) agentDefault(w http.ResponseWriter, r *http.Request) {
 	p, wt, ok := s.lookup(w, r)
 	if !ok {
 		return
 	}
-	name := r.PostFormValue("name")
+	name, verb := r.PostFormValue("name"), r.PathValue("verb")
 	if badName(name) {
 		http.Error(w, "bad agent name", http.StatusUnprocessableEntity)
 		return
 	}
 	argv := []string{s.c.Exe, "-C", p.Workspace, "-w", wt.Slug, "agent", "default", verb, name}
-	if r.PostFormValue("all") != "" {
-		argv = append(argv, "--all")
+	switch verb {
+	case "promote": // what was ticked, of the list as it was shown
+		items, hash := r.PostForm["item"], r.PostFormValue("hash")
+		if len(items) == 0 || hash == "" {
+			http.Error(w, "Tick what to save.", http.StatusUnprocessableEntity)
+			return
+		}
+		argv = append(argv, "--hash="+hash)
+		if r.PostFormValue("shared") != "" {
+			argv = append(argv, "--shared")
+		}
+		for _, id := range items {
+			argv = append(argv, "--item="+id)
+		}
+	case "apply":
+		if r.PostFormValue("all") != "" {
+			argv = append(argv, "--all")
+		}
+	case "rm":
+	default:
+		http.Error(w, "unknown action", http.StatusNotFound)
+		return
 	}
 	s.start(w, r, jobs.Spec{Project: p.Prefix, Slug: wt.Slug, Label: "agent default " + verb + " " + name, Dir: p.Workspace, Argv: argv}, nil, worktreePath(p, wt.Slug))
 }

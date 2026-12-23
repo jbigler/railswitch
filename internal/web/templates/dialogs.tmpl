@@ -35,20 +35,33 @@
 {{end}}<div class="btns"><button type="button" class="ln" data-cancel>Cancel</button><button class="ln danger">Delete volumes</button></div>
 </form>{{end}}
 
-{{/* An agent's project default config (D135): promote this worktree's,
-or have homes take the default at their agent's next start. */}}
-{{define "agentdefault"}}<div class="agentdefault">
-<h2>Agent config in {{.Slug}}</h2>
-{{range .Agents}}<section class="agent-default">
+{{/* The worktree agent config (D284, D286): what each of the worktree's
+agents has that isn't saved, to tick and save, and taking the saved one. */}}
+{{define "agentdefault"}}<div class="agentdefault" data-url="{{.URL}}">
+<h2>Worktree agent config in {{.Slug}}</h2>
+{{$v := .}}{{range .Agents}}<section class="agent-default">
 <h3>{{.Name}}</h3>
-{{if .Default}}<p>{{with .Default.Project}}Uses the config for all projects, saved from <b>{{.}}</b> / {{else}}Uses this project's own config, saved from {{end}}<b>{{.Default.From}}</b>, {{.Promoted}}.</p>
-{{if .Pending}}<p class="yellow">Pending: {{$.Slug}}'s {{.Name}} takes the default at its next start{{if .Running}} (it runs now: stop it, then start it again){{end}}.</p>{{end}}{{else}}<p class="muted">No default yet: a new worktree's {{.Name}} starts with an empty config.</p>{{end}}
-<form method="post" action="{{$.PromoteURL}}" data-post data-close class="agentdef-row"><input type="hidden" name="name" value="{{.Name}}">
-<span>Save {{$.Slug}}'s changes for this project only{{with .Default}}{{if .Project}}, which then stops using the config for all projects{{end}}{{end}}</span><button class="ln main">Save as default</button></form>
-{{if .Default}}<form method="post" action="{{$.ApplyURL}}" data-post data-close class="agentdef-row"><input type="hidden" name="name" value="{{.Name}}">
-<span>Replace a worktree's config with the default</span><span><button class="ln">This worktree</button><button class="ln" name="all" value="1">Every worktree</button></span></form>{{end}}
-</section>
+<p>{{if .Default}}{{with .Default.Project}}Uses the config for all projects, saved from <b>{{.}}</b> / {{else}}Uses this project's own config, saved from {{end}}<b>{{.Default.From}}</b>, {{.Promoted}}.{{else}}Nothing is saved yet: a new worktree's {{.Name}} starts with an empty config.{{end}}</p>
+{{if .Err}}<p class="red">Its changes can't be read: {{.Err}}</p>
+{{else if .Pending}}<p class="yellow">{{$v.Slug}}'s {{.Name}} takes the saved config at its next start{{if .Running}} (it runs now: stop it, then start it again){{end}}.</p>
+{{else}}{{if and .Own .Shared}}<p>Compared with the config for all projects, which this project doesn't use:</p>
+{{end}}{{if .Changes}}<form method="post" action="{{$v.URL}}/promote" data-post class="cfg-form"><input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="hash" value="{{.Hash}}">
+{{if and .Used .Default (not .Recorded)}}<p class="note">What this {{.Name}} started from isn't known, so every difference is listed.</p>
+{{end}}<ul class="cfg-items">
+{{range .Changes}}<li><input type="checkbox" name="item" value="{{.ID}}"{{if .Pick}} checked{{end}} aria-label="Save {{.Name}}"><details><summary><span class="cfg-what">{{.Change}}</span> <span class="mono">{{.Name}}</span>{{if .Runs}} <span class="red">runs commands</span>{{end}}{{if .Newer}} <span class="yellow">replaces a newer version</span>{{end}}</summary>
+{{if .Empty}}<p class="muted">No text to show.</p>{{else}}<pre class="out mono rv-diff">{{range .Lines}}<span class="dl {{.Class}}">{{.Text}}</span>{{end}}</pre>{{end}}</details></li>
+{{end}}</ul>
+{{with .Skipped}}<p class="note">Left out, not files of their own: <span class="mono">{{range $i, $p := .}}{{if $i}}, {{end}}{{$p}}{{end}}</span></p>
+{{end}}<p class="note">{{$v.Slug}}'s {{.Name}} can write all of this itself. What runs commands runs in every worktree that has it: open it before you save it.</p>
+<div class="btns">{{if and .Own (not .Shared)}}<button class="ln main">Save for this project</button>{{else}}<button class="ln main" name="shared" value="1">Save for all projects</button>{{if not .Own}}<button class="ln" data-confirm="Save for this project only? It then has its own config, and gets nothing you save for all projects.">Save for this project only</button>{{end}}{{end}}</div></form>
+{{else}}<p class="muted">No unsaved changes.</p>
+{{end}}{{end}}{{if .Own}}<p><a class="quiet-link" href="{{.CompareURL}}" data-dialog="agentdefault">{{if .Shared}}Compare with this project's own config{{else}}Compare with the config for all projects{{end}}</a></p>
+{{end}}{{if .Default}}<form method="post" action="{{$v.URL}}/apply" data-post class="agentdef-row"><input type="hidden" name="name" value="{{.Name}}">
+<span>Discard what isn't saved and take the saved config</span><span class="cfg-btns"><button class="ln">This worktree</button><button class="ln" name="all" value="1" data-confirm="Every worktree of this project takes the saved config at its {{.Name}}'s next start. Go on?">Every worktree</button></span></form>
+{{end}}{{if .Own}}<form method="post" action="{{$v.URL}}/rm" data-post data-confirm="Drop this project's own config for {{.Name}}? It then uses the one for all projects. Worktrees keep what they have, and what only the dropped one had shows as unsaved." class="agentdef-row"><input type="hidden" name="name" value="{{.Name}}">
+<span>Stop using this project's own config</span><button class="ln">Use the shared config</button></form>
+{{end}}</section>
 {{else}}<p class="muted">No agent of this project has a config to share: its package lists no <code>[config] paths</code>.</p>
-{{end}}<p class="note">An agent takes the default the next time it starts (stop a running one first); what it replaces is kept in <code>~/.railswitch-default-backup</code>. A new worktree starts from the default.</p>
+{{end}}<p class="note">Saved skills, subagents, commands and plugins are in every worktree at its agent's next start. The rest a new worktree starts with, and another takes with the buttons above, at its agent's next start (stop a running one first): what that replaces is kept in <code>~/.railswitch-default-backup</code>.</p>
 <div class="btns"><button type="button" class="ln" data-cancel>Close</button></div>
 </div>{{end}}

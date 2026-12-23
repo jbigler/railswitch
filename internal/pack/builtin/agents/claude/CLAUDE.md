@@ -5,6 +5,14 @@
      on every start (edits to that copy are lost; ~/.claude/CLAUDE.md, which
      imports it, is yours). -->
 
+# When you need the human
+
+End your message with a direct question, its `?` last, whenever you need
+something from the human: a decision, an answer, an approval. railswitch reads
+that `?` to show that you are waiting for them. Without it your turn counts as
+finished, and the next queued prompt may be typed as if it were their answer.
+Don't end with a question when you need nothing.
+
 # Browser (chrome-devtools MCP)
 
 When the project has a browser, its Chromium is controllable through the

@@ -141,6 +141,37 @@ func TestClaudeBuiltin(t *testing.T) {
 	}
 }
 
+// D283: a turn that ends while subagents or a workflow still run is working,
+// not done; nothing else counts, as it may never end or never wake Claude.
+func TestHookBackground(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq not on PATH")
+	}
+	file := filepath.Join(t.TempDir(), "claude.json")
+	for _, tc := range []struct{ tasks, state string }{
+		{`[]`, "done"},
+		{`null`, "done"}, // an older Claude
+		{`[{"id":"b1","type":"shell","status":"running","command":"bin/dev"}]`, "done"},
+		{`[{"id":"m1","type":"monitor"},{"id":"t1","type":"teammate"},{"id":"n1","type":"something new"}]`, "done"},
+		{`[{"id":"b1","type":"shell","status":"running"},{"id":"a1","type":"subagent","status":"running","agent_type":"general-purpose"}]`, "working"},
+		{`[{"id":"w1","type":"workflow","status":"running"}]`, "working"},
+	} {
+		cmd := exec.Command("bash", claudeHook)
+		cmd.Stdin = strings.NewReader(`{"hook_event_name":"Stop","last_assistant_message":"Two reviewers are at it.","background_tasks":` + tc.tasks + `}`)
+		cmd.Env = append(withoutStatus(os.Environ()), "RAILSWITCH_STATUS_FILE="+file)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v: %s", tc.tasks, err, out)
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := `"state":"` + tc.state + `","message":"Two reviewers are at it."`; !strings.Contains(string(data), want) {
+			t.Errorf("%s: got %s, want %s", tc.tasks, data, want)
+		}
+	}
+}
+
 // TestHookUsage: Stop counts the session's tokens from its transcript, one
 // usage per message id; the next events carry the count over.
 func TestHookUsage(t *testing.T) {

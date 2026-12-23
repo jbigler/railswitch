@@ -66,3 +66,10 @@ func Printable(s string) string {
 		return r
 	}, s)
 }
+
+// Invisible reports whether a reader wouldn't see r, or would see the text
+// around it in another order, while a model reads it as it is. Joiners and
+// U+FE0F, which emoji and some scripts need, are not.
+func Invisible(r rune) bool {
+	return unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector) && !strings.ContainsRune("\u200c\u200d\ufe0f", r)
+}

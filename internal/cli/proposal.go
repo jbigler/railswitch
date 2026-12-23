@@ -11,7 +11,6 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
-	"unicode"
 
 	"github.com/jbigler/railswitch/internal/lifecycle"
 	"github.com/jbigler/railswitch/internal/proposals"
@@ -306,9 +305,7 @@ func (e *env) editProposal(p *proposals.Proposal) error {
 // project: what the commands it stands for would refuse.
 func checkProposalText(p proposals.Proposal) error {
 	for _, r := range p.Branch + p.Title + p.Text {
-		// Joiners and U+FE0F belong to emoji and some scripts. The rest hide
-		// or reorder text: a card couldn't show what its approval sends.
-		if unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector) && !strings.ContainsRune("\u200c\u200d\ufe0f", r) {
+		if safefile.Invisible(r) { // a card couldn't show what its approval sends
 			return fmt.Errorf("the text holds the invisible character %U: write it without", r)
 		}
 	}

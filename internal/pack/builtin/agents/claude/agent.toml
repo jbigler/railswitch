@@ -81,7 +81,58 @@ paths = [
   ".claude/output-styles",
   ".claude/plugins/known_marketplaces.json",
   ".claude/plugins/installed_plugins.json",
-  ".claude.json",               # onboarding and preferences; the entrypoint keeps each home's projects
+  ".claude.json",               # the keys below only: the rest is state, the account included
+]
+runs = [                      # marked in the list you save from (D286)
+  ".claude/settings.json#hooks",
+  ".claude/settings.json#statusLine",
+  ".claude/settings.json#fileSuggestion",
+  ".claude/settings.json#apiKeyHelper",
+  ".claude/settings.json#awsAuthRefresh",
+  ".claude/settings.json#awsCredentialExport",
+  ".claude/settings.json#gcpAuthRefresh",
+  ".claude/settings.json#otelHeadersHelper",
+  ".claude/settings.json#customHeadersHelper",
+  ".claude/settings.json#processWrapper",
+  ".claude/settings.json#sshHostCommands",
+  ".claude/settings.json#env",                  # where requests go, and what commands see
+  ".claude/settings.json#enabledPlugins",
+  ".claude/settings.json#extraKnownMarketplaces",
+  ".claude/settings.json#enableAllProjectMcpServers",
+  ".claude/settings.json#enabledMcpjsonServers",
+  ".claude/settings.json#permissions",          # these loosen what stops a command
+  ".claude/settings.json#autoMode",
+  ".claude/settings.json#sandbox",
+  ".claude/statusline-command.sh",
+  ".claude/hooks",
+  ".claude/plugins/known_marketplaces.json",
+  ".claude/plugins/installed_plugins.json",
+  ".claude.json#mcpServers",
+]
+own = [                       # what the entrypoint writes there at every start
+  "/usr/local/bin/claude-status-hook.sh",
+  "/usr/local/bin/railswitch-notes",
+  "@railswitch.md",
+  ".claude.json#mcpServers/chrome-devtools",
+]
+
+[config.keys]
+".claude/settings.json" = ["*", "enabledPlugins.*", "extraKnownMarketplaces.*", "env.*", "hooks.*", "permissions.*"]
+".claude/plugins/installed_plugins.json" = ["version", "plugins.*"]
+".claude.json" = [
+  "hasCompletedOnboarding",
+  "mcpServers.*",
+  "autoConnectIde",
+  "autoInstallIdeExtension",
+  "claudeInChromeDefaultEnabled",
+  "copyFullResponse",
+  "copyOnSelect",
+  "defaultToAgentsView",
+  "diffTool",
+  "externalEditorContext",
+  "leftArrowOpensAgents",
+  "prStatusFooterEnabled",
+  "showNotificationPreviews",
 ]
 
 [env]

@@ -670,7 +670,7 @@ the terminal leaves the same way.
 An agent's `[config] paths` (D135) are the files and directories of its
 home, relative to it, that make up its configuration: `railswitch agent
 default promote` copies them (directories and regular files only, no
-symlink) into the project's default for the agent,
+symlink), item by item, into the project's default for the agent,
 `<workspace>/.railswitch/agent-default/<agent>/`, which railswitch then
 mounts read-only at `/opt/railswitch/agent-default` in the agent's
 containers. Applying it is the package's job: its entrypoint (required
@@ -678,6 +678,16 @@ with `[config]`) finds `~/.railswitch-apply-default` in a home that should
 take the default (a new home, or one `agent default apply` named), puts
 the default in place and removes the file. The built-in `claude@1` does
 it with its `apply-default.sh`.
+
+An item is an entry of a listed directory, a listed file, or a key of a
+listed `.json` file. Three more `[config]` fields say what to make of them
+(D286), each optional:
+
+| Field | What it holds |
+|---|---|
+| `[config.keys]` | For a `.json` file of `paths`, the keys that are config: `"<key>"`, `"<key>.*"` for each key inside it on its own, `"*"` for every other one. The rest is never listed or saved. A file without an entry counts whole, key by key |
+| `runs` | What runs commands: paths, or `"<path>#<key>[/<key>]"`. Marked in `agent default changes`, as is a directory with an executable file |
+| `own` | What the entrypoint writes there itself, so that it never shows as the user's change: a line of a text file, a string in a `.json` file (its object is left out), or an item's ID |
 
 Every agent container has the project's shared notes (D141) at `~/notes`,
 read-only, its worktree's notes inbox (D199) at `~/notes-inbox`, writable,

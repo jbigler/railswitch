@@ -1,9 +1,11 @@
 # The worktree agent config
 
-Status: designed, not built yet (D284–D286). This page describes the
-feature as it will work; building it makes the code match it, then
-removes this line and the last section. Until then the dashboard and the
-guide say "default config", and D135 describes what it does.
+Status: the first part is built: listing the unsaved changes and saving
+only those you pick, for one project, from the command line (`agent default
+changes` and `promote`, D286). The rest is designed, not built yet (D284,
+D285, D291). D292 has how items are told apart. Building it makes the code match this page, then removes this
+line and the last section. Until then the dashboard and the guide say
+"default config", and D135 describes how a worktree takes one.
 
 The **worktree agent config** is your saved setup for the agents in your
 worktrees: skills, plugins, instructions, theme and settings. You set one
@@ -77,14 +79,18 @@ container stops. Saved versions no container uses any more are removed at
 the next save.
 
 **A worktree's own version wins.** To improve a shared skill, change it in
-one worktree. That version is used there, and only there, until you save
-it; then the worktree goes back to reading the shared one. A skill of
+one worktree. The shared one is read-only there, so the agent first puts a
+copy in its place, as its instructions say. That version is used there, and
+only there, until you save it; then the worktree goes back to reading the
+shared one. A skill of
 yours still wins over a repo skill of the same name, as Claude Code has
 it.
 
-**Plugins don't update themselves** in the saved config: it is read-only,
-and Claude Code turns updates off there. Update one in a worktree, then
-save.
+**Plugins don't update themselves**: the saved config is read-only, and
+railswitch turns Claude Code's own updates off. Update one in a worktree
+(`claude plugin marketplace update <marketplace>`, then `claude plugin
+update <plugin>`), then save. Installing a new one there starts with the
+same marketplace update.
 
 ## Plugins you already have
 
@@ -102,15 +108,32 @@ that worktree's home.
 - For one project: `<workspace>/.railswitch/agent-default/<agent>/`, where
   it is today.
 
+What each worktree's agent started from is recorded on the host, in
+`<workspace>/.railswitch/agent-base/<worktree>/<agent>.json`, since the
+agent can write its own home. An agent from before this has no record:
+every difference is listed then.
+
 Both hold the files the package's `[config] paths` lists, laid out as in
 the agent's home, and are mounted read-only at
-`/opt/railswitch/agent-default`. The package says which of them are read
+`/opt/railswitch/agent-default`. JSON files are compared and saved key by
+key, and only the keys that are config: nearly all of a real `.claude.json`
+is state (counters, caches, the account, the machine's ID). What the
+package's entrypoint writes there itself is never listed or saved. The package says which of them are read
 from there (`[config] shared`); its entrypoint puts them in place at each
-start. For `claude@1` that is a link in `~/.claude` for each skill,
-subagent and command the worktree has no version of its own for, and
-`CLAUDE_CODE_PLUGIN_SEED_DIR` for the plugins. The folder Claude Code
-reads an administrator's skills from (`/etc/claude-code`) won't do: skills
-there win over the worktree's own.
+start. For `claude@1` (D291):
+
+| In `~/.claude` | What the entrypoint puts there |
+|---|---|
+| `skills/<name>`, `agents/<file>`, `commands/<file>` | A link to the saved one, unless the worktree has its own |
+| `plugins/cache/<marketplace>/<plugin>/<version>` | The same |
+| `plugins/marketplaces/<marketplace>/.claude-plugin/` | A copy: the marketplace's catalog only, unless the worktree updated that marketplace |
+| `plugins/known_marketplaces.json`, `plugins/installed_plugins.json` | The saved records, with the worktree's own added, before Claude Code starts |
+
+A link whose saved item is gone is removed. Two folders Claude Code has for
+this won't do. Skills in an administrator's (`/etc/claude-code`) win over
+the worktree's own. Plugins in a seed (`CLAUDE_CODE_PLUGIN_SEED_DIR`) can't
+be updated or added to from a worktree, and a new home's first session
+lacks their skills.
 
 ## Commands
 
@@ -133,27 +156,23 @@ The commands keep their names:
 - That list is the check. An agent can edit its own setup, so read the
   marked items before you save for all projects: they run in each one.
 - What is read from an agent's home is hostile: regular files only, no
-  symlinks followed, sizes and counts capped, as D135 has it.
+  symlinks followed, sizes and counts capped, as D135 has it. The list
+  spells out characters you wouldn't see (`<U+E0072>`).
 
 ## To check while building
 
-- That a plugin in the seed folder loads in a worktree's container, that
-  `enabledPlugins` in the user's own settings turns it on, and that an
-  `installed_plugins.json` from before, which names the old paths, does no
-  harm.
 - Copying the plugins out of the old volumes at the first save: the files
   aren't in the agent's home on the host.
-- Which keys of `.claude.json` count as config. Claude Code writes
-  counters and per-project state there all the time, which must never show
-  as unsaved changes. JSON files are compared and saved key by key.
-- Knowing what the agent started from, which "only what you changed"
-  needs. Record it on the host, not in the home the agent can write.
-  Agents started before the update have no record: show every difference.
+- That a first session with network, and one with plugins, leaves no
+  unsaved change. Without either it doesn't, and a new worktree whose
+  config came from `promote` starts at the prompt, with no question. The
+  records of plugins and marketplaces hold dates and paths, which are no
+  change of yours.
 - Keeping an old version while a container mounts it. Today's save deletes
   the folder it replaces, which would empty the mount under a running
   agent.
-- That a skill linked from outside `~/.claude/skills` loads and finds its
-  own files, and that a link whose skill was removed is cleaned up.
+- That a linked skill finds its own files when the agent runs it. That it
+  loads is checked, as are linked subagents and commands.
 - Two projects with a `local:` agent package of the same name and
   different content: the config for all projects goes by package name.
 - `docs/packs.md` (`[config] shared`), `docs/json.md`, `docs/dashboard.md`,

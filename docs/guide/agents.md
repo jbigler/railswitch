@@ -317,10 +317,12 @@ allow the host rather than retry.
 ## A default config for every worktree
 
 Set an agent up the way you like in one worktree (theme, plugins and
-marketplaces, skills, settings), then make that the project's default:
+marketplaces, skills, settings), then save it as the project's default:
 
 ```bash
-railswitch agent default promote claude         # this worktree's config is the default
+railswitch agent default changes claude         # what this worktree has that the default hasn't
+railswitch agent default promote claude         # save all of it
+railswitch agent default promote claude --item .claude/skills/pr-review   # or one item of the list
 railswitch agent default promote claude --all   # …and every other worktree takes it too
 railswitch agent default apply claude           # this worktree takes the default
 railswitch agent default apply claude --all     # every worktree does
@@ -328,11 +330,16 @@ railswitch agent default apply claude --all     # every worktree does
 
 Or in the dashboard: **default config…** next to Agent in a worktree.
 
+Only what you changed is saved: the rest of the default stays, also what
+another worktree saved since this one's agent started. Read the list first.
+The agent can write its own setup, and what is marked **runs commands**
+runs in every worktree that takes it.
+
 The default holds only the files the agent's package lists as its config
 (for Claude: `settings.json`, `keybindings.json`, the status line,
 `CLAUDE.md`, `CLAUDE.local.md`, `agents/`, `commands/`, `hooks/`, `skills/`,
-`output-styles/`, the plugin and marketplace records and `.claude.json`),
-never its login, sessions or history. It lives in
+`output-styles/`, the plugin and marketplace records and the preferences
+in `.claude.json`), never its login, sessions or history. It lives in
 `.railswitch/agent-default/<agent>/`. A new worktree's agent starts from
 it; an existing one takes it the next time it starts (stop a running one
 first). Each item the default has replaces the home's, and the replaced

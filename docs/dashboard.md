@@ -1338,7 +1338,8 @@ Every action is a job (below).
   that reads `agent ls` for the worktree: per agent with `[config]
   paths`, where its default came from, then two rows: "Save <worktree>'s
   config as the default" with **Save as default** (`agent default promote
-  <agent>`), and, with a default, "Replace a worktree's config with the
+  <agent>`: every change `agent default changes` lists), and, with a
+  default, "Replace a worktree's config with the
   default" with **This worktree** / **Every worktree** (`agent default
   apply <agent> [--all]`). To save and apply everywhere, save, then
   **Every worktree**. Applying takes effect at the agent's next start, so

@@ -674,7 +674,8 @@ symlink), item by item, into the project's own saved config for the agent,
 `<workspace>/.railswitch/agent-default/<agent>/`, or with `--shared` into
 the one for all projects, `~/.config/railswitch/agent-config/<package>/`
 (D284). railswitch mounts the one the project uses read-only at
-`/opt/railswitch/agent-default` in the agent's containers. Applying it is the package's job: its entrypoint (required
+`/opt/railswitch/agent-default` in the agent's containers. A running
+container keeps the version it started with (D294). Applying it is the package's job: its entrypoint (required
 with `[config]`) finds `~/.railswitch-apply-default` in a home that should
 take the default (a new home, or one `agent default apply` named), puts
 the default in place and removes the file. The built-in `claude@1` does

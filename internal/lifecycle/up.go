@@ -236,10 +236,14 @@ func (l *L) up(ctx context.Context, slug string, route, agent bool) error {
 	key := unithash.Key(m.Prefix)
 	app := unitOf(m, slug, m.Services[0].ID)
 	var appActive bool
-	var agentCtrs []string // service agents' containers
+	agentCtrs := map[string]string{} // service agents' containers, with the saved config each mounts ("" for none)
 	for _, a := range m.Inputs.Stack.Agents {
 		if sv, err := service(m, "agent-"+a.Name); err == nil && !sv.OnDemand {
-			agentCtrs = append(agentCtrs, containerOf(m, slug, sv.ID))
+			dir := ""
+			if len(a.Agent.Config.Paths) > 0 {
+				dir, _ = configDir(m, a)
+			}
+			agentCtrs[containerOf(m, slug, sv.ID)] = dir
 		}
 	}
 	for _, u := range append(names.Units, traefikService, dozzleService, machine.DashboardService) {
@@ -288,16 +292,23 @@ func (l *L) up(ctx context.Context, slug string, route, agent bool) error {
 			if err != nil {
 				return err
 			}
-			if stale && slices.Contains(agentCtrs, ctr) {
+			dir, isAgent := agentCtrs[ctr]
+			replaced := false
+			if !stale && dir != "" { // its first session would take the replaced config
+				if replaced, err = l.configReplaced(ctx, ctr, dir); err != nil {
+					return err
+				}
+			}
+			if (stale || replaced) && isAgent {
 				// A joining terminal's up must not end the agent it joins (D142).
 				live, err := l.agentSession(ctx, ctr)
 				if err != nil {
 					return err
 				}
-				if live {
+				if live && stale {
 					fmt.Fprintf(l.Err, "warning: %s runs an older unit and keeps it while its agent has a session: railswitch agent stop, then start it again, takes the change\n", ctr)
-					stale = false
 				}
+				stale = !live
 			}
 			if stale {
 				restart = append(restart, u)

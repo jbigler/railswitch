@@ -85,8 +85,10 @@ in the saved config is on in every worktree. For the second column, apply
 the config to **This worktree** or **Every worktree**, as today.
 
 A running agent keeps the version it started with, whole, until its
-container stops. Saved versions no container uses any more are removed at
-the next save.
+container stops (D294). Saved versions no container uses any more are
+removed at the next save. A container that `up` started and in which no
+agent has run yet restarts at the next `up` or agent start, so it takes the
+newest.
 
 **A worktree's own version wins.** To improve a shared skill, change it in
 one worktree. The shared one is read-only there, so the agent first puts a
@@ -173,15 +175,13 @@ The commands keep their names:
 ## To check while building
 
 - Copying the plugins out of the old volumes at the first save: the files
-  aren't in the agent's home on the host.
+  aren't in the agent's home on the host. The host can read them where
+  `podman volume inspect` says the volume is, private ones too: checked.
 - That a first session with network, and one with plugins, leaves no
   unsaved change. Without either it doesn't, and a new worktree whose
   config came from `promote` starts at the prompt, with no question. The
   records of plugins and marketplaces hold dates and paths, which are no
   change of yours.
-- Keeping an old version while a container mounts it. Today's save deletes
-  the folder it replaces, which would empty the mount under a running
-  agent.
 - That a linked skill finds its own files when the agent runs it. That it
   loads is checked, as are linked subagents and commands.
 - Two projects with a `local:` agent package of the same name for different

@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -270,7 +272,8 @@ func (l *L) RemoveAgentDefault(ctx context.Context, slug, name string) (agent, k
 		return a.Name, "", false, fmt.Errorf("this project has no config of its own for %s: it uses the one for all projects", a.Name)
 	}
 	kept = filepath.Join(filepath.Dir(dir), "."+a.Name+".removed")
-	if err := os.RemoveAll(kept); err != nil {
+	pruneConfigs(dir)
+	if err := os.Rename(kept, oldConfig(dir)); err != nil && !errors.Is(err, fs.ErrNotExist) { // a container may mount it yet
 		return a.Name, "", false, err
 	}
 	if err := os.Rename(dir, kept); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -293,25 +296,80 @@ func (l *L) RemoveAgentDefault(ctx context.Context, slug, name string) (agent, k
 }
 
 // replaceDefault makes the folder from the saved config dest, with record d.
+// The one it replaces stays, renamed: a running container mounts it, and
+// would see an empty folder. The next save removes it once none does.
 func replaceDefault(from, dest string, d AgentDefault) error {
-	root, name := filepath.Dir(dest), filepath.Base(dest)
-	old := filepath.Join(root, "."+name+".old")
-	if err := os.RemoveAll(old); err != nil {
-		return err
-	}
+	pruneConfigs(dest)
+	old := oldConfig(dest)
 	if err := os.Rename(dest, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	if err := os.Rename(from, dest); err != nil {
 		return errors.Join(err, os.Rename(old, dest))
 	}
-	os.RemoveAll(old)
 	d.Promoted = time.Now().UTC().Truncate(time.Second)
 	var meta bytes.Buffer
 	if err := toml.NewEncoder(&meta).Encode(d); err != nil {
 		return err
 	}
 	return os.WriteFile(dest+".toml", meta.Bytes(), 0o600)
+}
+
+// oldConfig is a new name for a replaced version of the saved config dest.
+func oldConfig(dest string) string {
+	return filepath.Join(filepath.Dir(dest), fmt.Sprintf(".%s.old-%d", filepath.Base(dest), time.Now().UnixNano()))
+}
+
+// pruneConfigs removes the replaced versions of the saved config dest that
+// no process mounts. One that can't be removed is tried again at the next
+// save.
+func pruneConfigs(dest string) {
+	olds, _ := filepath.Glob(filepath.Join(filepath.Dir(dest), "."+filepath.Base(dest)+".old-*"))
+	pids, err := os.ReadDir(procDir)
+	if len(olds) == 0 || err != nil {
+		return
+	}
+	used := map[string]bool{}
+	for _, p := range pids {
+		used[filepath.Base(configMount(p.Name()))] = true
+	}
+	for _, old := range olds {
+		if !used[filepath.Base(old)] {
+			os.RemoveAll(old)
+		}
+	}
+}
+
+// procDir is /proc; tests point it elsewhere.
+var procDir = "/proc"
+
+// configMount is the folder that process pid has at AgentDefaultMount, as
+// its file system names it now, so a rename since shows; "" for none.
+func configMount(pid string) string {
+	data, err := os.ReadFile(filepath.Join(procDir, pid, "mountinfo"))
+	if err != nil {
+		return ""
+	}
+	for line := range strings.Lines(string(data)) {
+		if f := strings.Fields(line); len(f) > 4 && f[4] == pack.AgentDefaultMount {
+			return strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(f[3])
+		}
+	}
+	return ""
+}
+
+// configReplaced reports whether container ctr mounts a version of the
+// saved config dir that a save has replaced since it started.
+func (l *L) configReplaced(ctx context.Context, ctr, dir string) (bool, error) {
+	pid, _, err := l.podman().PID(ctx, ctr)
+	if err != nil {
+		return false, err
+	}
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	have := configMount(strconv.Itoa(pid))
+	return have != "" && filepath.Base(have) != filepath.Base(dir), nil
 }
 
 // agentBase is the file with what a worktree's agent started from (D286):

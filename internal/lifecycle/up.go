@@ -335,6 +335,13 @@ func (l *L) up(ctx context.Context, slug string, route, agent bool) error {
 			l.dashboardWarning(err)
 		}
 	}
+	if running, err := l.RunningAgents(ctx, m, slug); err != nil {
+		return err
+	} else if err := l.recordStarts(m, in, slug, slices.DeleteFunc(running, func(name string) bool {
+		return slices.Contains(restart, unitOf(m, slug, "agent-"+name))
+	})); err != nil {
+		fmt.Fprintf(l.Err, "warning: what the agents start from isn't recorded, so their unsaved changes list too much: %v\n", err)
+	}
 	if len(restart) > 0 {
 		done := l.busy("restarting "+strings.Join(restart, ", "), "restarted "+strings.Join(restart, ", "))
 		err := sd.Restart(ctx, restart...)

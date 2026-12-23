@@ -7,7 +7,7 @@ Requires=railswitch-orchestrator-filial.socket
 After=railswitch-orchestrator-filial.socket
 
 [Container]
-Label=filial.unit-hash=b475ae3a0559
+Label=filial.unit-hash=c937a6506def
 Image=localhost/filial/agent-claude:ruby3.3.6-node22.11.0-0bf27923
 ContainerName=filial-orchestrator-agent-claude
 Network=filial-orchestrator-dev.network:alias=agent-claude
@@ -25,6 +25,7 @@ Volume=/WORKSPACES/filial/.railswitch/assets/claude/CLAUDE.md:/opt/railswitch/ag
 Volume=/WORKSPACES/filial/.railswitch/assets/claude/ORCHESTRATOR.md:/opt/railswitch/agent/ORCHESTRATOR.md:ro,z
 Volume=/WORKSPACES/filial/.railswitch/assets/claude/memory.sh:/usr/local/bin/railswitch-memory:ro,z
 Volume=/WORKSPACES/filial/.railswitch/assets/claude/apply-default.sh:/usr/local/bin/railswitch-apply-default:ro,z
+Volume=/WORKSPACES/filial/.railswitch/assets/claude/link-shared.sh:/usr/local/bin/railswitch-link-shared:ro,z
 Volume=/WORKSPACES/filial/.railswitch/assets/claude/claude-status-hook.sh:/usr/local/bin/claude-status-hook.sh:ro,z
 Volume=/WORKSPACES/filial/.railswitch/assets/claude/entrypoints/entrypoint-claude.sh:/usr/local/bin/entrypoint-claude.sh:ro,z
 Volume=/WORKSPACES/filial/.railswitch/hooks/agent-tmux.conf:/usr/local/share/railswitch/agent-tmux.conf:ro,z

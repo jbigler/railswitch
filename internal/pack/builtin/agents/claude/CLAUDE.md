@@ -13,6 +13,17 @@ that `?` to show that you are waiting for them. Without it your turn counts as
 finished, and the next queued prompt may be typed as if it were their answer.
 Don't end with a question when you need nothing.
 
+# Shared skills, subagents and commands
+
+Entries of `~/.claude/skills`, `~/.claude/agents` and `~/.claude/commands`
+that are links come from the setup the human shares with every worktree, and
+are read-only. To change one, put a copy in its place first:
+
+    cd ~/.claude/skills && cp -RL <name> .<name>.new && rm <name> && mv .<name>.new <name>
+
+Only this worktree uses your copy, until the human saves it for the others.
+A new one you make there is this worktree's too.
+
 # Browser (chrome-devtools MCP)
 
 When the project has a browser, its Chromium is controllable through the

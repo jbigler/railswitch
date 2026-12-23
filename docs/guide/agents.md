@@ -357,9 +357,20 @@ It holds only the files the agent's package lists as its config
 `output-styles/`, the plugin and marketplace records and the preferences
 in `.claude.json`), never its login, sessions or history. The one for all
 projects lives in `~/.config/railswitch/agent-config/<agent package>/`, a
-project's own in `.railswitch/agent-default/<agent>/`. A new worktree's
-agent starts from it; an existing one takes it the next time it starts after
-`apply` (stop a running one first). Each item it has replaces the home's,
+project's own in `.railswitch/agent-default/<agent>/`.
+
+**Skills, subagents and commands are shared as soon as you save them:**
+every worktree's agent reads the saved ones, read-only, from the next time
+its container starts (`railswitch agent stop`, then start it again). To
+change one, ask the agent in any worktree: it works on a copy of its own,
+which only that worktree uses until you save it. To take one out for every
+worktree, delete it in one and name it: `promote --item
+.claude/skills/<name>`. An agent from before this keeps the copies that
+differ from the saved ones until you `apply`.
+
+Everything else is a copy. A new worktree's agent starts from it; an
+existing one takes it the next time it starts after `apply` (stop a running
+one first). Each item it has replaces the home's,
 and the replaced ones are kept in `~/.railswitch-default-backup` in the
 agent's home; Claude's `.claude.json` is merged instead, keeping each
 worktree's own project entries. Plugins themselves are shared by the

@@ -88,7 +88,7 @@ func cmdAgentDefault(ctx context.Context, e *env, args []string) int {
 				fmt.Fprintf(e.stdout, "saved %s\n", safefile.Printable(id))
 			}
 			for _, id := range r.Kept {
-				fmt.Fprintf(e.stdout, "kept %s, which %s lacks (--item removes it)\n", safefile.Printable(id), slug)
+				fmt.Fprintf(e.stdout, "kept %s, which %s lacks (--item takes it out)\n", safefile.Printable(id), slug)
 			}
 		}
 		switch {
@@ -168,6 +168,9 @@ func (e *env) agentDefaultChanges(c *lifecycle.ConfigChanges) int {
 		}
 		if ch.Newer {
 			note += "  (replaces a newer one)"
+		}
+		if !ch.Pick {
+			note += "  (stays saved, unless named with --item)"
 		}
 		fmt.Fprintf(e.stdout, "%s %s%s\n%s\n", ch.Change, safefile.Printable(ch.ID), note, printableText([]byte(ch.Diff)))
 	}

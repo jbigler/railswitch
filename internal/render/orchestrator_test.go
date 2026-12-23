@@ -47,6 +47,7 @@ func TestOrchestratorUnit(t *testing.T) {
 		"WS/.railswitch/assets/claude/ORCHESTRATOR.md:/opt/railswitch/agent/ORCHESTRATOR.md:ro,z",
 		"WS/.railswitch/assets/claude/memory.sh:/usr/local/bin/railswitch-memory:ro,z",
 		"WS/.railswitch/assets/claude/apply-default.sh:/usr/local/bin/railswitch-apply-default:ro,z",
+		"WS/.railswitch/assets/claude/link-shared.sh:/usr/local/bin/railswitch-link-shared:ro,z",
 		"WS/.railswitch/assets/claude/claude-status-hook.sh:/usr/local/bin/claude-status-hook.sh:ro,z",
 		"WS/.railswitch/assets/claude/entrypoints/entrypoint-claude.sh:/usr/local/bin/entrypoint-claude.sh:ro,z",
 		"WS/.railswitch/hooks/agent-tmux.conf:/usr/local/share/railswitch/agent-tmux.conf:ro,z",

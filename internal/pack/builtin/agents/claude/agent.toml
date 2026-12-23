@@ -58,6 +58,11 @@ source = "apply-default.sh"
 target = "/usr/local/bin/railswitch-apply-default"
 options = "ro,z"
 
+[[mounts]]                    # run by the entrypoint: links what is read from the saved config (D285)
+source = "link-shared.sh"
+target = "/usr/local/bin/railswitch-link-shared"
+options = "ro,z"
+
 [[mounts]]                    # registered as a hook by the entrypoint (D58)
 source = "claude-status-hook.sh"
 target = "/usr/local/bin/claude-status-hook.sh"
@@ -83,6 +88,7 @@ paths = [
   ".claude/plugins/installed_plugins.json",
   ".claude.json",               # the keys below only: the rest is state, the account included
 ]
+shared = [".claude/skills", ".claude/agents", ".claude/commands"]   # linked to the saved ones by link-shared.sh
 runs = [                      # marked in the list you save from (D286)
   ".claude/settings.json#hooks",
   ".claude/settings.json#statusLine",

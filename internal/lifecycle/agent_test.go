@@ -1293,3 +1293,66 @@ func TestReplaceDefaultKeepsMounted(t *testing.T) {
 		t.Errorf("once it isn't: %q", got)
 	}
 }
+
+// D295: up records which shared entries an agent about to start will read,
+// so one it deletes later shows as removed; a running agent's record stays.
+func TestUpRecordsShared(t *testing.T) {
+	e := setup(t)
+	e.render(t)
+	m, _, err := e.l.load(ctx, "feat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.l.recordNewHomes(m); err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Join(e.ws, ".railswitch", "agent-home", "feat", "claude")
+	if err := os.Remove(filepath.Join(home, pack.AgentDefaultRequest)); err != nil {
+		t.Fatal(err)
+	}
+	save := func(name string) {
+		t.Helper()
+		p := filepath.Join(machine.AgentConfigDir(m.Inputs.ConfigDir, "claude"), ".claude", "skills", name, "SKILL.md")
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := func() (out []string) {
+		t.Helper()
+		c, err := e.l.AgentConfigChanges(ctx, "feat", "", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ch := range c.Changes {
+			out = append(out, ch.Change+" "+ch.ID)
+		}
+		return out
+	}
+	save("x") // since this agent last started: nothing of the user's
+	if got := list(); got != nil {
+		t.Errorf("before a start: %q", got)
+	}
+	if err := e.l.Up(ctx, "feat"); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); !slices.Equal(got, []string{"removed .claude/skills/x"}) { // it had the link, and it is gone
+		t.Errorf("after a start: %q", got)
+	}
+	if r, err := e.l.PromoteAgentDefault(ctx, "feat", "", PromoteOptions{Shared: true}); err != nil || r.Saved != nil || !slices.Equal(r.Kept, []string{".claude/skills/x"}) {
+		t.Errorf("saving everything: %+v %v", r, err)
+	}
+	e.agentRunning("filial-feat-agent-claude")
+	save("y")
+	if err := e.l.Up(ctx, "feat"); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); !slices.Equal(got, []string{"removed .claude/skills/x"}) {
+		t.Errorf("saved while it runs: %q", got)
+	}
+	if r, err := e.l.PromoteAgentDefault(ctx, "feat", "", PromoteOptions{Shared: true, Items: []string{".claude/skills/x"}}); err != nil || !slices.Equal(r.Saved, []string{".claude/skills/x"}) {
+		t.Errorf("taking it out by name: %+v %v", r, err)
+	}
+}

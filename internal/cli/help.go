@@ -161,7 +161,7 @@ var synopses = map[string]string{
 	"term":                   "term",
 	"unshare":                "unshare [<worktree>]",
 	"up":                     "up",
-	"wt add":                 "wt add [--name <name>] [--up] <branch|PR number|new branch>",
+	"wt add":                 "wt add [--name <name>] [--up | --agent --prompt] <branch|PR number|new branch>  (or --issue <n> for the target)",
 	"wt ls":                  "wt ls",
 	"wt rm":                  "wt rm [--force] <path|branch|name>",
 }

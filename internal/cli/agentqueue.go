@@ -169,16 +169,22 @@ func (e *env) queueText(ctx context.Context, repoURL string, n int, words []stri
 	case len(words) > 0:
 		text = strings.Join(words, " ")
 	default:
-		data, err := e.readStdin()
-		if err != nil {
+		var err error
+		if text, err = e.readText(); err != nil {
 			return "", err
 		}
-		text = strings.TrimSuffix(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
 	}
 	if strings.TrimSpace(text) == "" {
 		return "", fmt.Errorf("agent queue add: no text")
 	}
 	return text, lifecycle.CheckSendText(text)
+}
+
+// readText is stdin as text for an agent: a CRLF is a line break (a browser
+// form's), and one trailing line break is dropped.
+func (e *env) readText() (string, error) {
+	data, err := e.readStdin()
+	return strings.TrimSuffix(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n"), err
 }
 
 // prLeadTimeout is how long a queue delivery waits for gh.

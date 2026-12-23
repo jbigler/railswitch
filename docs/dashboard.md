@@ -1987,7 +1987,8 @@ docs/json.md.
   freedesktop default terminal through `xdg-terminal-exec`, then the first
   known terminal installed.
 - `railswitch wt add [--name <n>] [--up] <branch>`: `--up` runs `up` in the
-  new worktree.
+  new worktree. `--agent --prompt` also starts its default agent on the
+  prompt on stdin (D277); the dashboard doesn't use it yet.
 - `railswitch [--json] db snapshot ls` (worktree), `db snapshot
   [<name>]`, `db snapshot restore --yes <name>` and `db snapshot rm
   <name>`: the Database tab's snapshots (D157); `[--json] db dump ls`

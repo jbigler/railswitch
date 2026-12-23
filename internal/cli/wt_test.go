@@ -190,7 +190,8 @@ func TestWtAddUp(t *testing.T) {
 }
 
 // wt add --issue: the branch is named after the issue, whose title gh gives;
-// --agent needs --issue, and --issue takes no target.
+// --agent needs --issue or --prompt, --prompt needs --agent, and --issue
+// takes no target.
 func TestWtAddIssue(t *testing.T) {
 	ws, _ := gitWS(t)
 	f := fakeHost()
@@ -215,9 +216,61 @@ func TestWtAddIssue(t *testing.T) {
 	if code, out, errs := runWith(t, f, "-C", ws, "wt", "add", "--issue", "9"); code != 0 || !strings.Contains(out, "branch issue-9-old-title)") {
 		t.Errorf("old branch: exit %d\n%s%s", code, out, errs)
 	}
-	for _, args := range [][]string{{"--issue", "7", "feat-y"}, {"--agent", "feat-y"}, {"--issue", "-3"}} {
+	for _, args := range [][]string{{"--issue", "7", "feat-y"}, {"--agent", "feat-y"}, {"--issue", "-3"}, {"--prompt", "feat-y"}, {"--up", "--prompt", "feat-y"}} {
 		if code, _, _ := runWith(t, f, append([]string{"-C", ws, "wt", "add"}, args...)...); code != 2 {
 			t.Errorf("wt add %q: exit %d; want 2", args, code)
+		}
+	}
+}
+
+// D277: wt add --agent --prompt types stdin, exactly, into the new
+// worktree's default agent; with --issue it replaces the issue's prompt.
+func TestWtAddPrompt(t *testing.T) {
+	ws, _ := gitWS(t)
+	editProject(t, ws, "use = \"local:probe@1\"", "use = \"local:probe@1\"\ndefault = true")
+	add := func(slug, stdin string, args ...string) (typed []string, code int, out, errs string) {
+		t.Helper()
+		ctr := "filial-" + slug + "-agent-probe"
+		// A working agent is typed into at once: no wait for its screen to settle.
+		status := filepath.Join(ws, ".railswitch", "status", slug)
+		if err := os.MkdirAll(status, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(status, "probe.json"), []byte(`{"v":1,"state":"working","message":"","ts":1}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f := fakeHost()
+		f.Passthrough = []string{"git"}
+		f.On([]string{"podman", "image", "inspect", "--format", "{{.Digest}}"}, sys.Result{Stdout: []byte("sha256:aa\n")}, nil)
+		f.On([]string{"podman", "container", "inspect", "--format", "{{.State.Running}}", ctr}, sys.Result{Stdout: []byte("true\n")}, nil)
+		f.On([]string{"podman", "exec", ctr, "tmux", "-L", "agent", "capture-pane"}, sys.Result{Stdout: []byte("> ready\n")}, nil)
+		f.On([]string{"gh", "issue", "view", "118"}, sys.Result{Stdout: []byte("Billing page 500s\n")}, nil)
+		code, out, errs = runStdin(t, f, stdin, append([]string{"-C", ws, "wt", "add", "--agent", "--prompt"}, args...)...)
+		for _, c := range f.Calls {
+			if strings.HasPrefix(strings.Join(c, " "), "podman exec "+ctr+" tmux -L agent set-buffer") {
+				typed = append(typed, c[len(c)-1])
+			}
+		}
+		return typed, code, out, errs
+	}
+	typed, code, out, errs := add("feat-x", "/pr-review 322\r\nand say what you'd change\n", "feat-x")
+	if code != 0 || !slices.Equal(typed, []string{"/pr-review 322\nand say what you'd change"}) {
+		t.Fatalf("exit %d, typed %q\n%s%s", code, typed, out, errs)
+	}
+	if !strings.Contains(out, "added worktree feat-x") || !strings.Contains(out, "the agent works on your prompt in feat-x: railswitch -w feat-x agent joins it") {
+		t.Errorf("stdout %q", out)
+	}
+	typed, code, out, errs = add("issue-118-billing-page-500s", "Only write a failing test", "--issue", "118")
+	if code != 0 || !slices.Equal(typed, []string{"Only write a failing test"}) {
+		t.Errorf("--issue: exit %d, typed %q\n%s%s", code, typed, out, errs)
+	}
+	// A prompt that can't be typed makes no worktree.
+	for _, bad := range []string{"", " \n", "x\x1b[2J", strings.Repeat("x", 4097)} {
+		if _, code, _, _ := add("feat-bad", bad, "feat-bad"); code != 1 {
+			t.Errorf("prompt %.10q: exit %d; want 1", bad, code)
+		}
+		if _, err := os.Stat(filepath.Join(ws, "worktrees", "feat-bad")); err == nil {
+			t.Fatalf("prompt %.10q added a worktree", bad)
 		}
 	}
 }

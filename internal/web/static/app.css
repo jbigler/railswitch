@@ -741,8 +741,9 @@ body.board-edit{margin:0;height:100vh;display:flex;flex-direction:column;backgro
 .orch-hd{display:flex;align-items:center;margin-bottom:8px}
 .orch-hd h1{margin:0}
 #orch-term{flex:1;border:1px solid var(--border)}
-#orch-cards .note{margin:0 0 12px;padding:0}
-.orch-open{display:flex;flex-direction:column;gap:12px}
+.orch-state p{margin:8px 0 0}
+.orch-open,.orch-run{display:flex;flex-direction:column;gap:12px}
+.orch-run h2{margin:20px 0 0}
 .orch-done ul{list-style:none;margin:0 0 16px;padding:0}
 .orch-done li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
 .orch-done li>.muted{white-space:nowrap}

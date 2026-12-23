@@ -1,6 +1,6 @@
 {{/* The Orchestrator page (D280). A card's form sends the hash of what it
-shows; app.js reads "orch-cards" again when a proposal changes, and never
-rewrites a card that waits for the user. */}}
+shows; app.js reads "orch-fresh" again when a proposal changes, and never
+rewrites or moves a card that waits for the user (D290). */}}
 {{define "orchestrator"}}<!doctype html>
 <html lang="en">
 {{template "head" .}}
@@ -11,6 +11,7 @@ rewrites a card that waits for the user. */}}
 <div class="orch-hd"><h1>Orchestrator</h1><span class="sp"></span>
 <form method="post" action="{{.StopURL}}" data-post data-confirm="Stop the orchestrator? Its conversation ends; the proposals stay."><button class="ln danger">Stop</button></form></div>
 <div id="orch-term" data-term="{{.TTY}}"></div>
+{{template "orch-state" .Cards}}
 </section>
 <section class="pane">
 {{template "orch-cards" .Cards}}
@@ -22,18 +23,25 @@ rewrites a card that waits for the user. */}}
 </html>
 {{end}}
 
+{{define "orch-fresh"}}{{template "orch-state" .}}{{template "orch-cards" .}}{{end}}
+
+{{define "orch-state"}}<div class="orch-state">{{if and .Orchestrator.Running (not .Orchestrator.Tools)}}<p class="yellow">{{.Orchestrator.Agent}} isn't connected to railswitch's tools. That is normal while it starts. If it stays so, reconnect them in the terminal (<code>/mcp</code>), or press Stop, then Reopen.</p>{{end}}</div>{{end}}
+
+{{/* The cards that wait come first, so that what happens to the others
+doesn't move them. */}}
 {{define "orch-cards"}}<section id="orch-cards" data-url="{{.URL}}/cards" aria-label="Proposals">
-<div class="orch-state">{{if .Error}}<p class="red">{{.Error}}</p>{{end}}{{if and .Orchestrator.Running (not .Orchestrator.Tools)}}<p class="note yellow">{{.Orchestrator.Agent}} isn't connected to railswitch's tools. That is normal while it starts. If it stays so, reconnect them in its terminal (<code>/mcp</code>), or press Stop, then Reopen.</p>{{end}}</div>
 <h2 class="lbl">Waiting for you</h2>
-<div class="orch-open">{{range .Waiting}}{{template "orch-card" .}}{{end}}</div>
-<p class="muted orch-none"{{if .Waiting}} hidden{{end}}>Nothing. Tell the orchestrator what you want done: "the footer's broken on mobile, fix it in its own worktree".</p>
+{{with .Error}}<p class="red">{{.}}</p>
+{{end}}<div class="orch-open">{{range .Open}}{{template "orch-card" .}}{{end}}</div>
+<p class="muted orch-none"{{if .Open}} hidden{{end}}>Nothing. Tell the orchestrator what you want done: "the footer's broken on mobile, fix it in its own worktree".</p>
+<div class="orch-run">{{if .Run}}<h2 class="lbl">Under way</h2>{{end}}{{range .Run}}{{template "orch-card" .}}{{end}}</div>
 <div class="orch-done">{{if .Done}}<h2 class="lbl">Done</h2>
 <ul>
 {{range .Done}}<li><span>{{if eq .State "done"}}✓ {{end}}{{if and (eq .Kind "issue") .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{.What}}</a>{{else if and .Worktree (eq .State "done")}}<a href="/p/{{$.Prefix}}/{{.Worktree}}">{{.What}}</a>{{else}}{{.What}}{{end}}</span><span class="muted">{{.Did}}</span></li>
 {{end}}</ul>{{end}}</div>
 </section>{{end}}
 
-{{define "orch-card"}}{{$c := .P}}<form method="post" action="{{.URL}}/approve" class="pcard" autocomplete="off" data-id="{{$c.ID}}" data-sig="{{$c.Sig}}"{{if $c.Open}} data-open{{end}}>
+{{define "orch-card"}}{{$c := .P}}<form method="post" action="{{.URL}}/approve" class="pcard" autocomplete="off" data-id="{{$c.ID}}" data-sig="{{$c.Sig}}">
 <h3>{{$c.Heading}}</h3>
 <input type="hidden" name="id" value="{{$c.ID}}"><input type="hidden" name="hash" value="{{$c.Hash}}">
 {{if eq $c.Kind "worktree"}}<div class="pbranch">{{if and $c.Open $c.NewBranch}}<label>branch <input name="branch" class="mono" value="{{$c.Branch}}" required spellcheck="false"></label>{{else}}branch <span class="mono">{{$c.Branch}}</span>{{end}}{{with $c.Base}} <span class="muted">from {{.}}</span>{{end}}{{with $c.Worktree}} · <a href="/p/{{$.Prefix}}/{{.}}">{{.}}</a>{{end}}</div>
@@ -45,7 +53,7 @@ rewrites a card that waits for the user. */}}
 {{$c.Text}}</textarea></label>
 {{else}}{{with $c.Title}}<b>{{.}}</b>
 {{end}}<div class="ptext">{{$c.Text}}</div>
-<p class="muted">{{$c.Now}}…</p>
+<p class="muted">{{$c.Now}}…{{if and $c.Started $c.OnWorktree}} Its output, and Cancel, are under Jobs on <a href="/p/{{.Prefix}}/{{$c.Worktree}}">its page</a>.{{end}}</p>
 {{end}}<p class="red perr" role="status"{{if not $c.Error}} hidden{{end}}>{{$c.Error}}</p>
 <div class="btns start">{{if $c.Open}}<button class="ln main" formaction="{{.URL}}/approve">{{$c.Go}}</button>{{end}}{{if not $c.Started}}<button class="ln dim" formaction="{{.URL}}/cancel" formnovalidate>Cancel</button>{{end}}</div>
 </form>{{end}}

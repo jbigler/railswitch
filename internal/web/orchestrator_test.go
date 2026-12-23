@@ -49,7 +49,7 @@ func TestOrchestratorPage(t *testing.T) {
 		`·2</span></a>`,
 		`value="sha256:h1"`, `name="branch" class="mono" value="fix-&lt;b&gt;"`, "\n\nFix the footer</textarea>", "From a fork",
 		"A or B?", "the agent has moved on", ">Try again</button>",
-		"Starting c and its agent…",
+		"Starting c and its agent…", `under Jobs on <a href="/p/ftest/c">its page</a>`,
 		`<a href="https://github.com/o/r/issues/12" target="_blank" rel="noopener">#12 Slow login</a>`,
 		"bot isn't connected",
 	} {
@@ -64,6 +64,16 @@ func TestOrchestratorPage(t *testing.T) {
 	}
 	if w := f.do(req("GET", "/p/ftest/orchestrator/cards", nil)); w.Code != 200 || strings.Contains(w.Body.String(), "<html") || !strings.Contains(w.Body.String(), `data-id="1"`) {
 		t.Errorf("cards: %d %s", w.Code, w.Body)
+	}
+	// What waits comes first, so nothing that happens to the rest moves it (D290).
+	if run, failed := strings.Index(page, `data-id="3"`), strings.Index(page, `data-id="2"`); failed > strings.Index(page, `class="orch-run"`) || run < strings.Index(page, `class="orch-run"`) {
+		t.Error("a card is in the wrong list")
+	}
+	// Proposals that can't be read aren't an empty list: the page would take
+	// every card for withdrawn.
+	f.cli.set("--json -C /ws/ftest proposal ls", "broken")
+	if w := f.do(req("GET", "/p/ftest/orchestrator/cards", nil)); w.Code != 500 {
+		t.Errorf("unreadable proposals: %d, want 500", w.Code)
 	}
 }
 

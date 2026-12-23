@@ -77,9 +77,10 @@ tell the orchestrator, which replaces it with a new one.
 **You approve what you saw.** The card shows the whole text, never a
 shortened one, and approving sends the hash of what the card showed, so a
 proposal replaced meanwhile is refused rather than run unseen (as notes
-are accepted, D199). A card on the page keeps its text while you read or edit
-it, whatever happens to the proposal meanwhile, and text with invisible
-characters is never proposed at all (D290).
+are accepted, D199). A card that waits for you keeps its text and its
+place until you click it, whatever happens to its proposal or the others
+meanwhile, and text with invisible characters is never proposed at all
+(D290).
 
 **railswitch checks again when you approve**, however old the card is. If
 the branch has a worktree by now, the PR is closed, the worktree is gone,

@@ -1659,8 +1659,10 @@ ones included.
   terminals: it keeps running when you leave the page and counts among the
   eight (D205). **Stop** runs `orchestrator stop` as a side job.
 - **The cards** are `proposal ls`, read again (`…/orchestrator/cards`) when
-  the overview says a proposal changed. A card that waits for you is left
-  as it is (D290); the others are replaced.
+  the overview says a proposal changed. A card that waits for you stays as
+  and where it is until you click it (D290): new ones come below it, and
+  one whose proposal was replaced or withdrawn says so, with **Dismiss**.
+  Approved ones are listed under **Under way**, below those that wait.
 - **Start**, **Send**, **Open the issue** and **Try again** post the card's
   hash and fields to `…/orchestrator/approve`, which runs `proposal approve
   <id> --hash <h> --edit` with the fields on stdin; **Cancel** posts to
@@ -1670,7 +1672,9 @@ ones included.
   each `proposal run <id>`, started from the overview read with or without
   a page open: adding a worktree beside the worktrees' jobs, one at a time
   in the order approved; starting it or giving it work as that worktree's
-  job; opening an issue as a side job (D289).
+  job, listed with its output and Cancel on that worktree's page (the card
+  links it); opening an issue as a side job (D289). A proposal approved
+  with `railswitch proposal approve` runs the same way.
 
 A project with a worktree named `orchestrator` has no orchestrator, and
 that address is the worktree's page (D288).

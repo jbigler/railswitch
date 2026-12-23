@@ -161,6 +161,10 @@ func (p proposal) Open() bool { return p.State == "waiting" || p.Error != "" }
 // NewBranch reports whether the branch's name can still be changed.
 func (p proposal) NewBranch() bool { return p.Kind == "worktree" && p.Base != "" && p.Worktree == "" }
 
+// OnWorktree reports whether p's step runs as a job of its worktree, whose
+// page lists it; the other steps' jobs are on the Orchestrator page.
+func (p proposal) OnWorktree() bool { return p.Step == "start" || p.Step == "send" }
+
 // Sig changes whenever p's card does.
 func (p proposal) Sig() string { return fmt.Sprint(p.State, p.key(), p.Error, p.Hash) }
 
@@ -179,8 +183,8 @@ type cardsView struct {
 	URL, Prefix  string
 	Error        string
 	Orchestrator orchestrator
-	Waiting      []proposalCard
-	Done         []proposal // newest first
+	Open, Run    []proposalCard // those that wait for the user, and those approved
+	Done         []proposal     // newest first
 }
 
 type proposalCard struct {
@@ -230,7 +234,12 @@ func (s *Server) orchestratorCards(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this project has no orchestrator", http.StatusNotFound)
 		return
 	}
-	s.html(w, http.StatusOK, "orch-cards", s.cards(r.Context(), p, *o))
+	v := s.cards(r.Context(), p, *o)
+	if v.Error != "" { // not an empty list: the page would take every card for withdrawn
+		http.Error(w, v.Error, http.StatusInternalServerError)
+		return
+	}
+	s.html(w, http.StatusOK, "orch-fresh", v)
 }
 
 func (s *Server) cards(ctx context.Context, p projectRow, o orchestrator) cardsView {
@@ -242,10 +251,13 @@ func (s *Server) cards(ctx context.Context, p projectRow, o orchestrator) cardsV
 		v.Error = err.Error()
 	}
 	for _, x := range ls.Proposals {
-		if x.Ended == 0 {
-			v.Waiting = append(v.Waiting, proposalCard{x, v.URL, p.Prefix})
-		} else {
+		switch card := (proposalCard{x, v.URL, p.Prefix}); {
+		case x.Ended != 0:
 			v.Done = append(v.Done, x)
+		case x.Open():
+			v.Open = append(v.Open, card)
+		default:
+			v.Run = append(v.Run, card)
 		}
 	}
 	slices.SortStableFunc(v.Done, func(a, b proposal) int { return cmp.Compare(b.Ended, a.Ended) })

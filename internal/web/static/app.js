@@ -2139,11 +2139,11 @@ function startNotes() {
 }
 
 // The Orchestrator page: its agent's terminal, which starts it, and the
-// proposals' cards, read again when the header says one changed. The
-// orchestrator can replace a proposal at any time, so a card being read or
-// edited is never rewritten: approving a stale one is refused.
+// proposals' cards, read again when the header says one changed. Cards that
+// wait for the user stay as and where they are (cardPlan); new ones go below.
 let orchKey = $("#orch-link")?.dataset.key || "";
 let cardsRead = 0;
+let cardsMoved = 0; // when a click of the user's last moved cards up
 
 async function startOrchestrator() {
   const host = $("#orch-term");
@@ -2155,11 +2155,9 @@ async function startOrchestrator() {
   }
 }
 
-const cardFields = (c) => $$("[name=branch], [name=title], [name=text]", c);
-const cardOf = (c) => ({ // a card whose button did its work ("sent") holds nothing of the user's any more
-  id: c.dataset.id, sig: c.dataset.sig, open: "open" in c.dataset && !("sent" in c.dataset),
-  text: cardFields(c).map((f) => f.value.replace(/\n$/, "")).join("\0"), // as the CLI keeps an edit
-  edited: !("sent" in c.dataset) && cardFields(c).some((f) => f.value !== f.defaultValue),
+const cardOf = (c) => ({
+  id: c.dataset.id, sig: c.dataset.sig, clicked: c.dataset.clicked || "",
+  text: $$("[name=branch], [name=title], [name=text]", c).map((f) => f.value.replace(/\n$/, "")).join("\0"), // as the CLI keeps an edit
 });
 
 async function loadCards() {
@@ -2176,38 +2174,60 @@ async function loadCards() {
   if (read !== cardsRead) return; // a later read is on its way
   const t = document.createElement("template");
   t.innerHTML = html;
-  const now = $("#orch-cards");
-  const next = t.content.firstElementChild;
-  for (const part of [".orch-state", ".orch-done"]) $(part, now).replaceWith($(part, next));
-  const list = $(".orch-open", now);
+  for (const part of [".orch-state", ".orch-run", ".orch-done"]) $(part).replaceWith($(part, t.content));
+  const list = $(".orch-open");
   const shown = new Map($$(".pcard", list).map((c) => [c.dataset.id, c]));
-  const fresh = $$(".pcard", next);
+  const fresh = $$(".orch-open .pcard", t.content);
   const plan = cardPlan([...shown.values()].map(cardOf), fresh.map(cardOf));
   for (const [id, c] of shown) {
-    if (plan[id] === "drop") c.remove();
-    if (plan[id] === "gone") cardSays(c, "This proposal was replaced, withdrawn or cancelled. Copy what you need of your text; it goes when you reload the page.", true);
+    if (plan[id] === "drop") cardLeaves(c);
+    if (plan[id] === "gone") cardGone(c);
   }
   for (const c of fresh) {
-    const old = shown.get(c.dataset.id);
-    if (!old) list.append(c); // new ones have the highest ids
-    else if (plan[c.dataset.id] === "swap") old.replaceWith(c);
+    if (!shown.has(c.dataset.id)) list.append(c);
+    else if (plan[c.dataset.id] === "swap") shown.get(c.dataset.id).replaceWith(c);
   }
-  $(".orch-none", now).hidden = $$(".pcard", list).length > 0;
+  $(".orch-none").hidden = $$(".pcard", list).length > 0;
 }
 
-// cardSays shows why a card's button did nothing; gone also takes its
-// buttons away.
-function cardSays(c, text, gone) {
+function cardLeaves(c) {
+  c.remove();
+  cardsMoved = performance.now();
+}
+
+// cardGone marks a card whose proposal waits no more. It stays, with what
+// the user typed, until they dismiss it.
+function cardGone(c) {
+  if ("gone" in c.dataset) return;
+  c.dataset.gone = "";
+  const why = document.createElement("span"); // in the buttons' row: the card keeps its height
+  why.className = "red";
+  why.setAttribute("role", "status");
+  why.textContent = "Replaced, withdrawn or handled elsewhere";
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "ln dim";
+  b.textContent = "Dismiss";
+  b.addEventListener("click", () => {
+    cardLeaves(c);
+    loadCards();
+  });
+  $(".btns", c).replaceChildren(b, why);
+}
+
+// cardSays shows why a card's button did nothing.
+function cardSays(c, text) {
   const p = $(".perr", c);
   p.textContent = text;
   p.hidden = false;
-  if (gone) $$("button", c).forEach((b) => (b.disabled = true));
 }
 
 async function postCard(f, by) {
+  if (performance.now() - cardsMoved < 700) return; // a double click meant for the card above
   const data = new URLSearchParams(new FormData(f, by));
   const parts = $$("button, input, textarea", f);
   parts.forEach((b) => (b.disabled = true));
+  f.dataset.clicked = "busy";
   let refused = "";
   try {
     const r = await fetch(by.formAction, { method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" } });
@@ -2217,7 +2237,7 @@ async function postCard(f, by) {
   }
   parts.forEach((b) => (b.disabled = false));
   if (refused) cardSays(f, refused);
-  else f.dataset.sent = "";
+  f.dataset.clicked = refused ? "refused" : "sent";
   await loadCards();
 }
 

@@ -1,8 +1,7 @@
 # The orchestrator
 
-Status: designed, mostly not built yet (D272–D283). Built: `wt add
---agent --prompt`, the first half of part 1 under [Building
-it](#building-it). This page describes the feature as it will work;
+Status: designed, mostly not built yet (D272–D283). Built: part 1 under
+[Building it](#building-it). This page describes the feature as it will work;
 building it makes the code match it, then removes this line and the last
 section.
 
@@ -260,10 +259,10 @@ and for today's queue (D283):
 - railswitch's instructions tell each agent to end its message with a
   direct question when it needs something from you. An agent is taken to
   be waiting when its last message ends in `?` (D58).
-- Claude's status hook no longer reports `done` while subagents or other
-  background agents still run. It reports `working` until they finish. A
-  background shell doesn't count: a dev server never ends, and would hold
-  the queue for good.
+- Claude's status hook doesn't report `done` while subagents or a
+  workflow still run. It reports `working` until they finish, when Claude
+  goes on by itself. Nothing else counts. A background shell doesn't: a
+  dev server never ends, and would hold the queue for good.
 
 An agent can still stop to ask without a `?`, and the queue's next item is
 then typed as if it were your answer. Agents reporting `done` or `needs
@@ -343,8 +342,9 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
 - What Claude Code shows when `railswitch orchestrator mcp` ends, and
   whether the page should offer to reconnect it (by hand it is `/mcp`,
   **Reconnect**).
-- `background_tasks` in the Stop hook's input in the Claude Code version
-  the image has, and which of its types count as work.
+- Whether a cloud session or a background MCP task wakes Claude when it
+  ends, as subagents and workflows do (seen in 2.1.356). Until one is seen
+  to, a turn that ends with only those running is `done`.
 - Adding a worktree while others start: each start renders the project
   too. Renders take turns on the registry's lock, which each holds from
   reading the worktrees to writing the units, so none should remove a

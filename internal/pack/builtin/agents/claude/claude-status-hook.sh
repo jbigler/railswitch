@@ -112,7 +112,12 @@ jq -c --arg prev "$prev" --argjson ts "$(date +%s)" --argjson usage "$usage" '
         out("idle"; "")
       else empty
       end
-    elif $e == "Stop" then out("done"; (.last_assistant_message // "") | flat | tail(600))
+    elif $e == "Stop" then
+      # D283: a turn that ends with subagents or a workflow still running is not
+      # over: Claude goes on by itself when they finish. Only the types known to
+      # do that count; a shell may never end and would hold the queue for good.
+      out(if any(.background_tasks[]?.type?; IN("subagent", "workflow")) then "working" else "done" end;
+        (.last_assistant_message // "") | flat | tail(600))
     elif $e == "SessionEnd" then out("off"; "")
     else empty
     end

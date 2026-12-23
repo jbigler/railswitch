@@ -108,7 +108,9 @@ that can't be typed is refused before anything is made.
 
 To line up work for later, queue it: the dashboard types each item into
 the worktree's agent once it has been idle a few seconds, one at a time,
-never while it works or waits on you (D159).
+never while it works or waits on you (D159). Claude counts as working
+while its subagents run, and as waiting on you when its last message ends
+in `?` (D283).
 
 ```bash
 railswitch agent queue add "then update the changelog"

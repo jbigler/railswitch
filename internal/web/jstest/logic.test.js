@@ -3,7 +3,7 @@
 // Outside static/ so the binary doesn't carry them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termID, settingsTab, noteFileName, webLink, linkOpens, ctrlMouse } from "../static/logic.js";
+import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termID, settingsTab, noteFileName, webLink, linkOpens, ctrlMouse, cardPlan } from "../static/logic.js";
 
 test("settingsTab: the hash wins, then the kept tab, then the first", () => {
   const tabs = ["pack", "firewall", "commands", "tasks"];
@@ -132,4 +132,18 @@ test("ctrlMouse: a mouse report with Ctrl held", () => {
   assert.equal(ctrlMouse("\x1b[M" + String.fromCharCode(32, 38, 33)), false, "X10 plain");
   assert.equal(ctrlMouse("\x1b[<16;6;1Mx"), false, "more than a report");
   assert.equal(ctrlMouse("a"), false);
+});
+
+test("cardPlan never puts new text under a card that waits for the user", () => {
+  const was = { id: "1", sig: "a", open: true, text: "do it", edited: false };
+  const plan = (shown, ...fresh) => cardPlan([shown], fresh)["1"];
+  assert.equal(plan(was, { ...was }), "keep", "nothing changed");
+  assert.equal(plan(was, { ...was, sig: "b", text: "do something else" }), "keep", "changed elsewhere");
+  assert.equal(plan({ ...was, text: "do it now", edited: true }, { ...was, sig: "b" }), "keep", "being edited");
+  assert.equal(plan({ ...was, text: "do it now", edited: true }, { ...was, sig: "b", text: "do it now" }), "swap", "my edit, refused with a reason");
+  assert.equal(plan(was, { ...was, sig: "b", open: false, text: "" }), "swap", "approved");
+  assert.equal(plan({ ...was, text: "do it now", edited: true }, { ...was, sig: "b", open: false, text: "" }), "swap", "approved elsewhere");
+  assert.equal(plan({ ...was, open: false, text: "" }, { ...was, sig: "b" }), "swap", "its step failed");
+  assert.equal(plan(was), "drop", "withdrawn");
+  assert.equal(plan({ ...was, edited: true }), "gone", "withdrawn while being edited");
 });

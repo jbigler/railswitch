@@ -585,3 +585,29 @@ func TestNewCapsOrphanLog(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 }
+
+// D76, D270, D289: which running job keeps which from starting.
+func TestBlocks(t *testing.T) {
+	proj, wtA, wtB := Spec{Project: "p"}, Spec{Project: "p", Slug: "a"}, Spec{Project: "p", Slug: "b"}
+	beside, side := Spec{Project: "p", Beside: true}, Spec{Project: "p", Slug: "a", Side: true}
+	for _, c := range []struct {
+		name string
+		a, b Spec
+		want bool
+	}{
+		{"one worktree's", wtA, wtA, true},
+		{"two worktrees'", wtA, wtB, false},
+		{"project and worktree", proj, wtA, true},
+		{"two of the project", proj, proj, true},
+		{"side and project", side, proj, false},
+		{"side and its worktree", side, wtA, false},
+		{"beside and worktree", beside, wtA, false},
+		{"beside and project", beside, proj, true},
+		{"two beside", beside, beside, true},
+		{"another project's", proj, Spec{Project: "q"}, false},
+	} {
+		if c.a.blocks(c.b) != c.want || c.b.blocks(c.a) != c.want {
+			t.Errorf("%s: want %v both ways", c.name, c.want)
+		}
+	}
+}

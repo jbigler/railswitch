@@ -11,6 +11,7 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+	"unicode"
 
 	"github.com/jbigler/railswitch/internal/lifecycle"
 	"github.com/jbigler/railswitch/internal/proposals"
@@ -304,6 +305,13 @@ func (e *env) editProposal(p *proposals.Proposal) error {
 // checkProposalText checks p's own words, which need no look at the
 // project: what the commands it stands for would refuse.
 func checkProposalText(p proposals.Proposal) error {
+	for _, r := range p.Branch + p.Title + p.Text {
+		// Joiners belong to emoji and some scripts. The rest hide or reorder
+		// text: a card couldn't show what its approval sends.
+		if unicode.Is(unicode.Cf, r) && r != '\u200c' && r != '\u200d' {
+			return fmt.Errorf("the text holds the invisible character %U: write it without", r)
+		}
+	}
 	if p.Kind == proposals.Issue {
 		return prs.CheckIssue(p.Title, p.Text)
 	}

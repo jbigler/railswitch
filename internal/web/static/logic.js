@@ -154,3 +154,22 @@ export function ctrlMouse(d) {
   if (d.length === 6 && d.startsWith("\x1b[M")) return ((d.charCodeAt(3) - 32) & 16) !== 0;
   return false;
 }
+
+// cardPlan says what becomes of each proposal's card shown when the list
+// is read again (D275), by id: "keep" it as it is, "swap" it for the fresh
+// one, "drop" it, or say it is "gone" and leave the user's own text to copy.
+// A card that waits for the user keeps its text and its hash, whatever the
+// list says now, unless the fresh one holds what its fields hold already:
+// new text must never slip under the button.
+export function cardPlan(shown, fresh) {
+  const now = new Map(fresh.map((c) => [c.id, c]));
+  const plan = {};
+  for (const c of shown) {
+    const f = now.get(c.id);
+    if (!f) plan[c.id] = c.edited ? "gone" : "drop";
+    else if (f.sig === c.sig) plan[c.id] = "keep";
+    else if (c.open && f.open && f.text !== c.text) plan[c.id] = "keep";
+    else plan[c.id] = "swap";
+  }
+  return plan;
+}

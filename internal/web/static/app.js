@@ -2,11 +2,11 @@
 // only swaps them in from the event stream, and drives keys, dialogs,
 // notifications, the palette filter and the colour preview. A module
 // (strict); its page-free logic is logic.js, tested by `node --test`.
-import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termFontKey, termID, settingsTab, noteFileName } from "./logic.js";
+import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termFontKey, termID, settingsTab, noteFileName, cardPlan } from "./logic.js";
 
 const body = document.body;
 const prefix = body.dataset.prefix;
-const view = body.dataset.view || ""; // "", settings, settingsfile, images, library, editor, review, import, machine, notes or new
+const view = body.dataset.view || ""; // "", settings, settingsfile, images, library, editor, review, import, machine, notes, orchestrator or new
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const sortStore = "railswitch.sort." + prefix;
@@ -148,6 +148,9 @@ function afterSwap(id) {
   if (id === "header") {
     headerHeight();
     markCurrent();
+    const key = $("#orch-link")?.dataset.key || "";
+    if (view === "orchestrator" && key !== orchKey) loadCards();
+    orchKey = key;
     // Worktrees returns to the worktree last shown (after markCurrent,
     // which matches the plain link).
     const last = prefix && recall(wtStore);
@@ -481,6 +484,11 @@ document.addEventListener("submit", (e) => {
     postColors(f, new URLSearchParams(new FormData(f)));
     return;
   }
+  if (f.matches("form.pcard")) {
+    e.preventDefault();
+    postCard(f, e.submitter);
+    return;
+  }
   if (!f.matches("form[data-post]")) return;
   e.preventDefault();
   const by = e.submitter;
@@ -720,6 +728,7 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (e.key === "Escape") hideToast();
+  if (e.key === "Enter" && e.target.closest(".pcard input")) e.preventDefault(); // approving takes the button
   if (d || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select")) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
@@ -2129,6 +2138,89 @@ function startNotes() {
   });
 }
 
+// The Orchestrator page: its agent's terminal, which starts it, and the
+// proposals' cards, read again when the header says one changed. The
+// orchestrator can replace a proposal at any time, so a card being read or
+// edited is never rewritten: approving a stale one is refused.
+let orchKey = $("#orch-link")?.dataset.key || "";
+let cardsRead = 0;
+
+async function startOrchestrator() {
+  const host = $("#orch-term");
+  try {
+    const { openTerminal } = await import("/static/term/term.js");
+    openTerminal(host, host.dataset.term); // leaving the page keeps it running (D205)
+  } catch (err) {
+    host.textContent = String(err.message || err);
+  }
+}
+
+const cardFields = (c) => $$("[name=branch], [name=title], [name=text]", c);
+const cardOf = (c) => ({ // a card whose button did its work ("sent") holds nothing of the user's any more
+  id: c.dataset.id, sig: c.dataset.sig, open: "open" in c.dataset && !("sent" in c.dataset),
+  text: cardFields(c).map((f) => f.value.replace(/\n$/, "")).join("\0"), // as the CLI keeps an edit
+  edited: !("sent" in c.dataset) && cardFields(c).some((f) => f.value !== f.defaultValue),
+});
+
+async function loadCards() {
+  const read = ++cardsRead;
+  let html;
+  try {
+    const r = await fetch($("#orch-cards").dataset.url, { credentials: "same-origin" });
+    html = await r.text();
+    if (!r.ok) throw new Error(html.trim() || r.statusText);
+  } catch (e) {
+    toast("The proposals did not load: " + e.message, true);
+    return;
+  }
+  if (read !== cardsRead) return; // a later read is on its way
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  const now = $("#orch-cards");
+  const next = t.content.firstElementChild;
+  for (const part of [".orch-state", ".orch-done"]) $(part, now).replaceWith($(part, next));
+  const list = $(".orch-open", now);
+  const shown = new Map($$(".pcard", list).map((c) => [c.dataset.id, c]));
+  const fresh = $$(".pcard", next);
+  const plan = cardPlan([...shown.values()].map(cardOf), fresh.map(cardOf));
+  for (const [id, c] of shown) {
+    if (plan[id] === "drop") c.remove();
+    if (plan[id] === "gone") cardSays(c, "This proposal was replaced, withdrawn or cancelled. Copy what you need of your text; it goes when you reload the page.", true);
+  }
+  for (const c of fresh) {
+    const old = shown.get(c.dataset.id);
+    if (!old) list.append(c); // new ones have the highest ids
+    else if (plan[c.dataset.id] === "swap") old.replaceWith(c);
+  }
+  $(".orch-none", now).hidden = $$(".pcard", list).length > 0;
+}
+
+// cardSays shows why a card's button did nothing; gone also takes its
+// buttons away.
+function cardSays(c, text, gone) {
+  const p = $(".perr", c);
+  p.textContent = text;
+  p.hidden = false;
+  if (gone) $$("button", c).forEach((b) => (b.disabled = true));
+}
+
+async function postCard(f, by) {
+  const data = new URLSearchParams(new FormData(f, by));
+  const parts = $$("button, input, textarea", f);
+  parts.forEach((b) => (b.disabled = true));
+  let refused = "";
+  try {
+    const r = await fetch(by.formAction, { method: "POST", body: data, credentials: "same-origin" });
+    if (!r.ok) refused = (await r.text()).trim() || r.statusText;
+  } catch (e) {
+    refused = e.message;
+  }
+  parts.forEach((b) => (b.disabled = false));
+  if (refused) cardSays(f, refused);
+  else f.dataset.sent = "";
+  await loadCards();
+}
+
 // Start: the remembered project and sort, then the stream.
 
 (function start() {
@@ -2153,6 +2245,7 @@ function startNotes() {
     if (view === "library") startStabs();
     if (view === "editor") startEditor();
     if (view === "notes") startNotes();
+    if (view === "orchestrator") startOrchestrator();
     if (view === "welcome" || view === "machine") startChecks();
     connect();
     return;

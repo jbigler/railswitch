@@ -120,6 +120,11 @@ func New(c Config) *Server {
 	m.HandleFunc("GET /p/{prefix}/{slug}/down", s.downDialog)
 	m.HandleFunc("GET /p/{prefix}/{slug}/tasks", s.tasksDialog)
 	m.HandleFunc("GET /p/{prefix}/palette", s.tasksDialog) // no worktree: pages and worktrees only
+	m.HandleFunc("GET /p/{prefix}/orchestrator", s.orchestratorPage)
+	m.HandleFunc("GET /p/{prefix}/orchestrator/cards", s.orchestratorCards)
+	m.HandleFunc("POST /p/{prefix}/orchestrator/approve", s.proposalApprove)
+	m.HandleFunc("POST /p/{prefix}/orchestrator/cancel", s.proposalCancel)
+	m.HandleFunc("POST /p/{prefix}/orchestrator/stop", s.orchestratorStop)
 	m.HandleFunc("GET /p/{prefix}/notes", s.notesPage)
 	m.HandleFunc("POST /p/{prefix}/notes/write/{name}", s.cyberNoteWrite)
 	m.HandleFunc("POST /p/{prefix}/notes/inbox/{slug}/{name}", s.notesInboxPost)
@@ -512,6 +517,9 @@ func (s *Server) tasksDialog(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, x := range ov.Worktrees {
 		v.Worktrees = append(v.Worktrees, actionView{Label: x.Slug, URL: base + "/" + x.Slug})
+	}
+	if ov.Orchestrator != nil {
+		v.Pages = slices.Insert(v.Pages, 1, actionView{"orchestrator", orchestratorURL(p.Prefix)})
 	}
 	v.SettingsURL = settingsURL(p.Prefix)
 	s.html(w, http.StatusOK, "tasks", v)

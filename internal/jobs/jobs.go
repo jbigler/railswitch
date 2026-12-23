@@ -74,6 +74,19 @@ type Spec struct {
 	// jobs nor holds them up; it guards itself (processing a recording
 	// takes the machine's own lock, D266). Shown with the others.
 	Side bool
+	// Beside: a project-level job that waits for the project's other
+	// project-level jobs, and holds them up, but not its worktrees' jobs
+	// (adding a worktree while others start, D289).
+	Beside bool
+}
+
+// blocks reports whether running job o keeps s from starting: they are of
+// one worktree, or one is the whole project's.
+func (o Spec) blocks(s Spec) bool {
+	if o.Side || s.Side || o.Project != s.Project {
+		return false
+	}
+	return o.Slug == s.Slug || o.Slug == "" && !o.Beside || s.Slug == "" && !s.Beside
 }
 
 // State is a job's state.
@@ -213,7 +226,7 @@ func (h *Hub) StartInput(ctx context.Context, s Spec, stdin []byte) (Snapshot, e
 	defer h.mu.Unlock()
 	for _, j := range h.jobs {
 		o := j.snap.Spec
-		if j.snap.State == StateRunning && !o.Side && !s.Side && o.Project == s.Project && (o.Slug == "" || s.Slug == "" || o.Slug == s.Slug) {
+		if j.snap.State == StateRunning && o.blocks(s) {
 			return Snapshot{}, fmt.Errorf("%w: %s", ErrBusy, o.Label)
 		}
 	}

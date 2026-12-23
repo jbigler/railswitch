@@ -278,3 +278,20 @@ func TestProposalLsCancelUsage(t *testing.T) {
 		}
 	}
 }
+
+// A card shows its whole text (D275): what a browser wouldn't draw, or
+// would draw in another order, is refused.
+func TestProposalInvisibleText(t *testing.T) {
+	for text, ok := range map[string]bool{
+		"Fix it 👩\u200d💻\n\tthen lint": true,
+		"Fix it\U000e0072\U000e006d":   false, // tag characters: a model reads them, nobody sees them
+		"Fix \u202egnihton":            false,
+		"Fix\u200b it":                 false,
+	} {
+		for _, p := range []proposals.Proposal{{Kind: proposals.Work, Text: text}, {Kind: proposals.Issue, Title: "x", Text: text}} {
+			if err := checkProposalText(p); (err == nil) != ok {
+				t.Errorf("%s %q: %v", p.Kind, text, err)
+			}
+		}
+	}
+}

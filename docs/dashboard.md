@@ -1494,7 +1494,8 @@ Every action is a job (below).
   list, secret value or project.toml text is written to the child's stdin
   and kept nowhere else (not the job's label, log, page or events).
 - One job at a time per worktree; a project-level job (`wt add`) blocks the
-  whole project. A second request answers "busy: <running job>". A
+  whole project. A second request answers "busy: <running job>". Adding a
+  proposal's worktree waits only for other project-level jobs (D289). A
   recording's processing is a **side job** (D270): it neither waits for
   the worktree's other jobs nor holds them up, since it waits its turn
   on the machine itself and touches only the request's own files.
@@ -1643,6 +1644,36 @@ replace. **Accept** posts `op=accept`, the hash it was shown at and a
 **Save as** name to `/p/<prefix>/notes/inbox/<slug>/<name>`, which runs
 `notes inbox accept`: an agent's edit since is refused. **Reject** runs
 `notes inbox reject`.
+
+## Orchestrator
+
+`/p/<prefix>/orchestrator` (`Orchestrator` in the header, beside
+Worktrees; only in a project that has one) is the project's
+[orchestrator](orchestrator.md) (D280): its agent's terminal on the left,
+and on the right a card per proposal that waits, then the last ones that
+ended. The header's **·N** counts the proposals that wait for you, failed
+ones included.
+
+- **The terminal** runs `railswitch orchestrator`, which starts it, at
+  `GET /p/{prefix}/tty/orchestrator/agent`. It is one of the dashboard's
+  terminals: it keeps running when you leave the page and counts among the
+  eight (D205). **Stop** runs `orchestrator stop` as a side job.
+- **The cards** are `proposal ls`, read again (`…/orchestrator/cards`) when
+  the overview says a proposal changed. A card that waits for you is left
+  as it is (D290); the others are replaced.
+- **Start**, **Send**, **Open the issue** and **Try again** post the card's
+  hash and fields to `…/orchestrator/approve`, which runs `proposal approve
+  <id> --hash <h> --edit` with the fields on stdin; **Cancel** posts to
+  `…/orchestrator/cancel`. Both run at once, not as jobs. A refusal shows
+  on the card.
+- **An approved proposal's steps** run as jobs named `proposal <id>: …`,
+  each `proposal run <id>`, started from the overview read with or without
+  a page open: adding a worktree beside the worktrees' jobs, one at a time
+  in the order approved; starting it or giving it work as that worktree's
+  job; opening an issue as a side job (D289).
+
+A project with a worktree named `orchestrator` has no orchestrator, and
+that address is the worktree's page (D288).
 
 ## Virtual Office
 

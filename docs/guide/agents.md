@@ -455,6 +455,10 @@ railswitch proposal approve 3 --hash <hash>
 railswitch proposal run 3                        # what the dashboard does by itself; twice for a new worktree
 ```
 
+You can also send it a page from your browser: in the extension, pick
+**the orchestrator** under **Send to**. What it proposes from that takes
+your screenshots or recording along to the worktree's agent.
+
 It has its own skills, instructions and settings, one set for all your
 projects. Ask it for a skill, or pick a theme in it, then save that from
 its page under **Orchestrator config…** (or `railswitch orchestrator config

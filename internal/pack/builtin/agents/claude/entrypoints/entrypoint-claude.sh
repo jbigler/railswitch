@@ -104,12 +104,13 @@ mkdir -p "$HOME/.local/bin"
 ln -sf /usr/bin/claude "$HOME/.local/bin/claude"
 
 # The orchestrator (D278) gets no shell, no web and no subagents, railswitch's
-# tools as its only MCP server, and asks before it writes a file. On the
+# tools as its only MCP server, and asks before it writes a file, or reads
+# one outside its folder but the notes and the requests sent to it. On the
 # command line, not in settings.json: it can write that. The mode is named
 # because Claude Code's own default is auto.
 if [ -n "${RAILSWITCH_ORCHESTRATOR:-}" ]; then
   exec claude --permission-mode default --tools Skill,Read,Write,Edit \
-    --allowedTools mcp__railswitch --strict-mcp-config \
+    --allowedTools mcp__railswitch 'Read(~/notes/**)' 'Read(~/attachments/**)' --strict-mcp-config \
     --mcp-config '{"mcpServers":{"railswitch":{"command":"/usr/local/bin/railswitch-mcp"}}}'
 fi
 

@@ -166,7 +166,7 @@ func TestClaudeOrchestrator(t *testing.T) {
 		}
 		return strings.Split(strings.TrimSpace(string(out)), "\n")
 	}
-	want := []string{"--permission-mode", "default", "--tools", "Skill,Read,Write,Edit", "--allowedTools", "mcp__railswitch",
+	want := []string{"--permission-mode", "default", "--tools", "Skill,Read,Write,Edit", "--allowedTools", "mcp__railswitch", "Read(~/notes/**)", "Read(~/attachments/**)",
 		"--strict-mcp-config", "--mcp-config", `{"mcpServers":{"railswitch":{"command":"/usr/local/bin/railswitch-mcp"}}}`}
 	if got := run("1"); !slices.Equal(got, want) {
 		t.Errorf("orchestrator: claude %q", got)

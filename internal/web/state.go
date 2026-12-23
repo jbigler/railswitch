@@ -453,7 +453,7 @@ const queueLabel = "agent queue next"
 // so, with a status not tried since. It marks them tried. s.mu is held.
 func (s *Server) queueDue(p *projectState, ov overview) []jobs.Spec {
 	var out []jobs.Spec
-	for _, wt := range ov.Worktrees {
+	for _, wt := range ov.queued() {
 		a := wt.Agent
 		if len(wt.Queue) == 0 || a == nil || !a.Running {
 			continue
@@ -580,7 +580,7 @@ func (s *Server) processSpec(row projectRow, slug, id string) jobs.Spec {
 // it. It marks them tried. s.mu is held (the jobs hub never takes it).
 func (s *Server) processDue(p *projectState, ov overview) []jobs.Spec {
 	var out []jobs.Spec
-	for _, wt := range ov.Worktrees {
+	for _, wt := range ov.queued() {
 		for _, id := range wt.Processing {
 			if !attachments.ValidID(id) || p.processTried[id] || s.processing(p.row.Prefix, wt.Slug, id) {
 				continue

@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -25,7 +26,7 @@ func orchFixture(t *testing.T, steps, ls string) *fixture {
 func (f *fixture) orch(steps string) {
 	ov := ftestOverview("jb/b", "up", agentJSON("idle", "", false))
 	f.cli.set("--json -C /ws/ftest overview", strings.TrimSuffix(ov, "}")+
-		`,"orchestrator":{"agent":"bot","running":true,"tools":false},"proposals":[`+steps+`]}`)
+		`,"orchestrator":{"agent":"bot","running":true,"tools":false,"state":"idle"},"proposals":[`+steps+`]}`)
 }
 
 const (
@@ -326,5 +327,48 @@ func TestOrchestratorConfig(t *testing.T) {
 				t.Errorf("%d %s runs %q", i, c.verb, got)
 			}
 		}
+	}
+}
+
+// D282: a request from a worktree's app can go to the orchestrator, whose
+// page lists it; its queue and recordings are worked off as a worktree's.
+func TestRequestToOrchestrator(t *testing.T) {
+	f := orchFixture(t, "", "")
+	f.s.c.Data = t.TempDir()
+	const moz, id = "moz-extension://4b1c0e2a-1111-2222-3333-444455556666", "20261220-150000-abcd"
+	tok := strings.TrimSpace(f.do(req("GET", "/machine/extension-token", nil)).Body.String())
+	if w := f.do(extReq("GET", "/ext/hello?host=b.ftest.localhost", tok, moz, "")); !strings.Contains(w.Body.String(), `"orchestrator":{"name":"bot","state":"idle"}`) {
+		t.Errorf("hello: %s", w.Body)
+	}
+	f.cli.set("--json -C /ws/ftest -w b agent request --orchestrator", `{"id":"`+id+`","status":"queued"}`)
+	if w := f.do(extReq("POST", "/ext/requests?host=b.ftest.localhost&to=orchestrator", tok, moz, `{"v":1}`)); w.Code != 200 || !strings.Contains(w.Body.String(), `/p/ftest/orchestrator#requests"`) {
+		t.Errorf("request: %d %s", w.Code, w.Body)
+	}
+	if w := f.do(extReq("POST", "/ext/requests?host=b.ftest.localhost&to=other", tok, moz, `{"v":1}`)); w.Code != http.StatusBadRequest {
+		t.Errorf("to another: %d", w.Code)
+	}
+
+	f.cli.set("--json -C /ws/ftest -w orchestrator agent request ls", `{"slug":"orchestrator","requests":[]}`)
+	if w := f.do(req("GET", "/p/ftest/orchestrator/requests-panel", nil)); w.Code != 200 || strings.Contains(w.Body.String(), "Requests") {
+		t.Errorf("no requests: %d %s", w.Code, w.Body)
+	}
+	f.cli.set("--json -C /ws/ftest -w orchestrator agent request ls", `{"slug":"orchestrator","requests":[{"id":"`+id+`","created_ms":1,"status":"queued","text":"Make it blue","annotations":1}]}`)
+	if w := f.do(req("GET", "/p/ftest/orchestrator/requests-panel", nil)); w.Code != 200 || !strings.Contains(w.Body.String(), "/p/ftest/orchestrator/request-file?id="+id+"&amp;file=1.png") {
+		t.Errorf("its requests: %d %s", w.Code, w.Body)
+	}
+
+	var ov overview
+	js := fmt.Sprintf(`{"prefix":"ftest","workspace":"/ws/ftest","worktrees":[],"orchestrator":{"agent":"bot","running":true,"state":"idle","ts":%d,"queue":[{"id":1,"text":"x"}],"processing":["%s"]}}`, f.clock.Now().Unix()-60, id)
+	if err := json.Unmarshal([]byte(js), &ov); err != nil {
+		t.Fatal(err)
+	}
+	f.s.applyOverview("ftest", ov, nil)
+	var got []string
+	for _, a := range f.run.wait(t, 2) {
+		got = append(got, strings.Join(a, " "))
+	}
+	slices.Sort(got)
+	if want := []string{testExe + " -C /ws/ftest -w orchestrator agent queue next", testExe + " -C /ws/ftest -w orchestrator agent request process " + id}; !slices.Equal(got, want) {
+		t.Errorf("ran %q, want %q", got, want)
 	}
 }

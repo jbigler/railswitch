@@ -15,6 +15,7 @@ import (
 	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/lifecycle"
+	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/safefile"
 )
 
@@ -45,11 +46,12 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 		sub, args = args[0], args[1:]
 	}
 	var fs *flag.FlagSet
-	var recording *bool
+	var recording, orchestrator *bool
 	switch sub {
 	case "":
 		fs = e.flags("agent request")
 		recording = fs.Bool("recording", false, "a recorded request: a JSON line, then the video")
+		orchestrator = fs.Bool("orchestrator", false, "for the project's orchestrator, not the agent of the worktree the page is from")
 	default:
 		fs = e.flags("agent request " + sub)
 	}
@@ -81,8 +83,12 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 	ws := l.WS.Root
 	switch sub {
 	case "":
+		page := slug
+		if *orchestrator {
+			slug = naming.OrchestratorSlug
+		}
 		if *recording {
-			rec, err := l.AgentRecording(ctx, slug, e.stdin)
+			rec, err := l.AgentRecording(ctx, page, slug, e.stdin)
 			if err != nil {
 				return e.fail(err)
 			}
@@ -99,7 +105,7 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 		if err != nil {
 			return e.fail(err)
 		}
-		rec, err := l.AgentRequest(ctx, slug, data)
+		rec, err := l.AgentRequest(ctx, page, slug, data)
 		if err != nil {
 			return e.fail(err)
 		}

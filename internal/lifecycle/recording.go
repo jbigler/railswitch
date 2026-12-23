@@ -22,11 +22,11 @@ import (
 )
 
 // AgentRecording reads a recorded request from stdin (one JSON line, then
-// the WebM, D265), checks it and writes it to worktree slug's attachments
-// with status Processing. It queues nothing: ProcessRequest does, once
+// the WebM, D265) of worktree page's app, checks it and writes it to
+// worktree slug's attachments (as AgentRequest) with status Processing. It queues nothing: ProcessRequest does, once
 // the timeline is written.
-func (l *L) AgentRecording(ctx context.Context, slug string, stdin io.Reader) (attachments.Record, error) {
-	m, in, err := l.load(ctx, slug)
+func (l *L) AgentRecording(ctx context.Context, page, slug string, stdin io.Reader) (attachments.Record, error) {
+	_, in, err := l.load(ctx, page)
 	if err != nil {
 		return attachments.Record{}, err
 	}
@@ -34,7 +34,7 @@ func (l *L) AgentRecording(ctx context.Context, slug string, stdin io.Reader) (a
 	if err != nil {
 		return attachments.Record{}, err
 	}
-	if err := l.checkAttachmentsMount(ctx, m, slug); err != nil {
+	if err := l.checkAttachmentsMount(ctx, slug); err != nil {
 		return attachments.Record{}, err
 	}
 	now := time.Now()

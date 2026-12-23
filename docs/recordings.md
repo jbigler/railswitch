@@ -34,7 +34,8 @@ to replay.
    nothing of the extension's shows in the frames. The recorder window
    may sit behind the browser, but it must stay open.
 4. **Stop** (or the 5 minute limit; a countdown shows in the last 30
-   seconds) ends it. Type a note if you like, then **Send**. The window
+   seconds) ends it. Type a note if you like, pick who gets it under
+   **Send to** when the project has an orchestrator (D282), then **Send**. The window
    says the request was received and is being processed, with a link to
    the worktree's Requests tab.
 

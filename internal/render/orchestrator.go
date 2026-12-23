@@ -64,6 +64,7 @@ func (b *builder) orchestrator() (*Model, error) {
 		{Source: agentHomeSource + "/" + a.Name, Target: appHome, Options: "z"},
 		{Source: literal(b.ws(NotesDir)), Target: NotesMount, Options: "ro,z"},
 		{Source: literal(b.ws(notesScriptRel)), Target: NotesIndex, Options: "ro,z"},
+		{Source: "{attachments.dir}", Target: AttachmentsMount, Options: "ro,z"}, // D282: the requests sent to it
 		{Source: literal(machine.OrchestratorSocketDir(b.in.Host.RuntimeDir, b.m.Prefix)), Target: mcpMount, Options: "ro,z"},
 		{Source: literal(b.ws(mcpBridgeRel)), Target: mcpBridge, Options: "ro,z"},
 	}

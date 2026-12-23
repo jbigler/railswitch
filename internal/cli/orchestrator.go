@@ -276,10 +276,10 @@ func (e *env) orchestratorTools(ws string) []mcp.Tool {
 			}},
 		read("proposals", "What you proposed: what waits for the user, and what became of the rest (error says why one failed).", cmdProposal, "ls"),
 		{Name: "propose_worktree", Description: "Propose a new worktree whose agent starts on a prompt. Give exactly one of issue, pull_request and branch; a branch that doesn't exist is made.",
-			Schema: `{"type":"object","properties":{"issue":{"type":"integer","minimum":1},"pull_request":{"type":"integer","minimum":1},"branch":{"type":"string","description":"an existing branch, or a short name for a new one, such as fix-footer-mobile"},"prompt":{"type":"string","description":"the agent's first prompt, in plain sentences, at most 4096 bytes"},"replaces":{"type":"integer","minimum":1,"description":"the waiting proposal this one takes the place of"}},"required":["prompt"],"additionalProperties":false}`,
+			Schema: `{"type":"object","properties":{"issue":{"type":"integer","minimum":1},"pull_request":{"type":"integer","minimum":1},"branch":{"type":"string","description":"an existing branch, or a short name for a new one, such as fix-footer-mobile"},"prompt":{"type":"string","description":"the agent's first prompt, in plain sentences, at most 4096 bytes"},"request":{"type":"string","description":"the id of the request from the human's browser this comes from: its files go to that agent too"},"replaces":{"type":"integer","minimum":1,"description":"the waiting proposal this one takes the place of"}},"required":["prompt"],"additionalProperties":false}`,
 			Call:   func(ctx context.Context, raw json.RawMessage) (string, error) { return e.proposeWorktree(ctx, ws, raw) }},
 		{Name: "propose_work", Description: "Propose a text for the agent of a worktree that exists: work, or the answer to what its last message asks.",
-			Schema: `{"type":"object","properties":{"worktree":{"type":"string","description":"its slug, as overview gives it"},"text":{"type":"string","description":"what the agent gets, in plain sentences, at most 4096 bytes"},"answer":{"type":"boolean","description":"the text answers the question the agent's last message asks: it is typed at once, ahead of the queue"},"replaces":{"type":"integer","minimum":1,"description":"the waiting proposal this one takes the place of"}},"required":["worktree","text"],"additionalProperties":false}`,
+			Schema: `{"type":"object","properties":{"worktree":{"type":"string","description":"its slug, as overview gives it"},"text":{"type":"string","description":"what the agent gets, in plain sentences, at most 4096 bytes"},"answer":{"type":"boolean","description":"the text answers the question the agent's last message asks: it is typed at once, ahead of the queue"},"request":{"type":"string","description":"the id of the request from the human's browser this comes from: its files go to that agent too"},"replaces":{"type":"integer","minimum":1,"description":"the waiting proposal this one takes the place of"}},"required":["worktree","text"],"additionalProperties":false}`,
 			Call:   func(ctx context.Context, raw json.RawMessage) (string, error) { return e.proposeWork(ctx, ws, raw) }},
 		{Name: "propose_issue", Description: "Propose a new GitHub issue.",
 			Schema: `{"type":"object","properties":{"title":{"type":"string"},"description":{"type":"string","description":"Markdown"},"replaces":{"type":"integer","minimum":1,"description":"the waiting proposal this one takes the place of"}},"required":["title","description"],"additionalProperties":false}`,
@@ -340,6 +340,7 @@ func (e *env) proposeWorktree(ctx context.Context, ws string, raw json.RawMessag
 		PullRequest int    `json:"pull_request"`
 		Branch      string `json:"branch"`
 		Prompt      string `json:"prompt"`
+		Request     string `json:"request"`
 		Replaces    int    `json:"replaces"`
 	}
 	if err := mcp.Args(raw, &a); err != nil {
@@ -362,7 +363,7 @@ func (e *env) proposeWorktree(ctx context.Context, ws string, raw json.RawMessag
 	if err != nil {
 		return "", err
 	}
-	p := proposals.Proposal{Kind: proposals.Worktree, FromIssue: a.Issue, FromPR: a.PullRequest, Branch: a.Branch, Text: a.Prompt}
+	p := proposals.Proposal{Kind: proposals.Worktree, FromIssue: a.Issue, FromPR: a.PullRequest, Branch: a.Branch, Text: a.Prompt, Request: a.Request}
 	var head prs.Head
 	if a.Branch == "" {
 		repo, err := prs.Repo(l.WS.Project.Project.Repo)
@@ -413,6 +414,7 @@ func (e *env) proposeWork(ctx context.Context, ws string, raw json.RawMessage) (
 		Worktree string `json:"worktree"`
 		Text     string `json:"text"`
 		Answer   bool   `json:"answer"`
+		Request  string `json:"request"`
 		Replaces int    `json:"replaces"`
 	}
 	if err := mcp.Args(raw, &a); err != nil {
@@ -425,7 +427,7 @@ func (e *env) proposeWork(ctx context.Context, ws string, raw json.RawMessage) (
 	if err != nil {
 		return "", err
 	}
-	p := proposals.Proposal{Kind: proposals.Work, Worktree: a.Worktree, Text: a.Text}
+	p := proposals.Proposal{Kind: proposals.Work, Worktree: a.Worktree, Text: a.Text, Request: a.Request}
 	row, err := l.DefaultAgentRow(ctx, a.Worktree)
 	if err != nil {
 		return "", err

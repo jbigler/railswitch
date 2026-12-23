@@ -10,6 +10,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/attachments"
+	"github.com/jbigler/railswitch/internal/naming"
 )
 
 // QueueSettle is how long an agent's status must have said idle (or a
@@ -78,7 +79,11 @@ func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Contex
 			text = line + "\n\n" + text
 		}
 	}
-	if err := l.AgentPrompt(ctx, slug, a.Name, text); err != nil {
+	give := l.AgentPrompt
+	if slug == naming.OrchestratorSlug { // it runs: only its page starts it
+		give = l.orchestratorPrompt
+	}
+	if err := give(ctx, slug, a.Name, text); err != nil {
 		return nil, "", err
 	}
 	err = agentqueue.Update(ws, slug, func(q *agentqueue.Queue) error {
@@ -94,8 +99,19 @@ func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Contex
 }
 
 // DefaultAgentRow is worktree slug's default agent, nil when AgentList
-// doesn't have it.
+// doesn't have it; the orchestrator's is the one that runs it.
 func (l *L) DefaultAgentRow(ctx context.Context, slug string) (*AgentRow, error) {
+	if slug == naming.OrchestratorSlug {
+		m, in, _, err := l.orchestrator(ctx)
+		if err != nil {
+			return nil, err
+		}
+		running, err := l.RunningAgents(ctx, m, slug)
+		if err != nil {
+			return nil, err
+		}
+		return &agentRows(m, in, running)[0], nil
+	}
 	name, err := l.CheckAgent(ctx, "")
 	if err != nil {
 		return nil, err
@@ -133,10 +149,16 @@ func (l *L) CheckAnswer(ctx context.Context, slug string, asked int64) error {
 // AgentWork gives text to worktree slug's default agent (D277): typed at
 // once when asked says which question it answers (CheckAnswer), queued
 // while the agent has a session, else the agent is started on it. queued is
-// the queue's item, 0 when the text was typed.
-func (l *L) AgentWork(ctx context.Context, slug, text string, asked int64) (queued int, err error) {
+// the queue's item, 0 when the text was typed. request ("": none) is the
+// request the text delivers, which the worktree has by now (D282).
+func (l *L) AgentWork(ctx context.Context, slug, text, request string, asked int64) (queued int, err error) {
 	if err := l.CheckPromptAgent(ctx); err != nil {
 		return 0, err
+	}
+	if request != "" {
+		if err := l.checkAttachmentsMount(ctx, slug); err != nil {
+			return 0, err
+		}
 	}
 	if asked != 0 {
 		if err := l.CheckAnswer(ctx, slug, asked); err != nil {
@@ -149,7 +171,10 @@ func (l *L) AgentWork(ctx context.Context, slug, text string, asked int64) (queu
 		return 0, err
 	}
 	if a != nil && a.Running && a.State != "off" {
-		it, err := agentqueue.Add(l.WS.Root, slug, text, time.Now())
+		it, err := agentqueue.AddRequest(l.WS.Root, slug, text, request, time.Now())
+		if err == nil && request != "" {
+			err = attachments.Update(l.WS.Root, slug, request, func(r *attachments.Record) { r.Status, r.Queue = attachments.Queued, it.ID })
+		}
 		return it.ID, err
 	}
 	return 0, l.AgentPrompt(ctx, slug, "", text)

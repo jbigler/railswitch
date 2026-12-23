@@ -1703,6 +1703,13 @@ ones included.
   side jobs. The count beside the link is
   `GET …/orchestrator/config-unsaved`, asked for at most once a minute.
 
+- **Requests** lists, under the cards, what the browser extension sent to
+  the orchestrator (D282), when there is any: the panel of a worktree's
+  Requests tab, at `GET …/orchestrator/requests-panel`, with the same
+  routes for its files, **Delete selected** and **Process again**. The
+  dashboard types a queued one when the orchestrator is idle and processes
+  a recorded one, both as for a worktree, with `-w orchestrator`.
+
 A project with a worktree named `orchestrator` has no orchestrator, and
 that address is the worktree's page (D288).
 

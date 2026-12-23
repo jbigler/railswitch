@@ -73,11 +73,11 @@ One element or area of a page that the user marked in their own browser for an a
 _Avoid_: pick, selection, highlight
 
 **Annotated request**:
-What the user asks an agent to do, written in their own words, together with the annotations it refers to by number (`[Annotation 1]`), delivered to the worktree's agent as one message.
+What the user asks an agent to do, written in their own words, together with the annotations it refers to by number (`[Annotation 1]`), delivered to the worktree's agent, or to the orchestrator, as one message.
 _Avoid_: annotation message, pick message, feedback
 
 **Recorded request**:
-What the user asks an agent to do, shown in a recording of the page with their narration, delivered to the worktree's agent as one message.
+What the user asks an agent to do, shown in a recording of the page with their narration, delivered to the worktree's agent, or to the orchestrator, as one message.
 _Avoid_: recording message, video feedback
 
 **Narration**:

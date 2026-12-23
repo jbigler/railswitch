@@ -82,7 +82,7 @@ var completionFlags = map[string][]string{
 	"agent":                    {"--new-term", "--no-token", "--watch"},
 	"agent add":                {"--run=", "--use="},
 	"agent queue add":          {"--issue="},
-	"agent request":            {"--recording"},
+	"agent request":            {"--orchestrator", "--recording"},
 	"agent default apply":      {"--all"},
 	"agent default changes":    {"--shared"},
 	"agent default promote":    {"--all", "--hash=", "--item=", "--shared"},

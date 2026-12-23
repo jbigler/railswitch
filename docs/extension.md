@@ -81,7 +81,9 @@ AMO_JWT_SECRET`, which prompt for the value.
 3. The panel in the corner (light or dark as the system is) shows the
    worktree, its agent and the agent's state (idle, working or not
    running), the dashboard's railswitch version, the annotations (each
-   removable), and the request text. **Send** sends the request;
+   removable), and the request text. In a project with an orchestrator,
+   **Send to** picks who gets it: this worktree's agent, or the
+   orchestrator (D282, `docs/orchestrator.md`). **Send** sends the request;
    **Clear** drops it. Esc leaves annotate mode and keeps the
    annotations; leaving the page drops them.
 
@@ -144,7 +146,8 @@ the Remove dialog says how many requests go with it.
 - `railswitch agent request` (stdin: the request as JSON, below;
   `--json` prints `{"id", "status"}`): checks the request, writes its
   attachments, adds its message to the worktree's queue for the default
-  agent, then runs the queue once (`agent queue next`), so it is typed
+  agent (with `--orchestrator`, for the project's orchestrator; `-w` is
+  then only the page's worktree), then runs the queue once (`agent queue next`), so it is typed
   at once when the queue's rules allow: the default agent runs and has
   been idle for 5 seconds. A non-default agent that runs never gets it.
   It refuses a request that fails a check, a full queue (D159's 20
@@ -210,16 +213,18 @@ anywhere else. Every refusal is JSON `{"error", "message"}`, and the
 extension shows the message.
 
 - `GET /ext/hello?host=<page host>`: `{"protocol", "min_extension_protocol",
-  "version", "worktree"}` (`version` is the dashboard's railswitch, which
+  "version", "worktree", "orchestrator"}` (`version` is the dashboard's railswitch, which
   the panel and the settings' test show), where `worktree` is `{"project", "prefix", "slug",
   "url", "agent": {"name", "state"}}` for the worktree whose app link
-  has that host, else `null`. The project is the host's last label
+  has that host, else `null`. `orchestrator` is `{"name", "state"}`, or
+  `null` when that project has none. The project is the host's last label
   before `.localhost`, or the whole name (`<prefix>.localhost`).
 - `POST /ext/requests?host=<page host>`: the request JSON. The dashboard
   finds the worktree again (404 for another page), runs `railswitch
   --json -C <ws> -w <slug> agent request` with the body on stdin (it
   writes and queues, typing nothing, so it takes a moment), and answers `{"id", "status", "requests"}` (the Requests tab's URL), or
-  400 with its error. Before sending, the extension refuses a request
+  400 with its error. `&to=orchestrator` adds `--orchestrator`, and
+  `requests` is then the Orchestrator page. Before sending, the extension refuses a request
   whose JSON is over 32 MiB.
 - `POST /ext/recordings?host=<page host>` (protocol 2): a recorded
   request (`docs/recordings.md`), `multipart/form-data` with two parts in
@@ -227,7 +232,7 @@ extension shows the message.
   150 MB in all (413 above it, checked against `Content-Length` before
   anything is read). The dashboard writes the request as one line, then
   streams the video, to `railswitch --json -C <ws> -w <slug> agent
-  request --recording`, never holding the video in memory, and answers
+  request --recording` (`&to=orchestrator` as above), never holding the video in memory, and answers
   `{"id", "status": "processing", "requests"}`. The next overview starts
   its processing. An extension below protocol 2 gets 409.
 
@@ -259,7 +264,9 @@ or `<n>-context.jpg`, only names `agent request` writes, with
 - Everything from the page is hostile: checked, size-capped, passed
   through `safefile.Printable` before a terminal shows it, and fenced as
   untrusted page content in `request.md`.
-- Screenshots and the page go only to the worktree's own agents.
+- Screenshots and the page go only to the worktree's own agents, or to the
+  project's orchestrator when you pick it, and from there to a worktree
+  only with a proposal you approve.
 - The extension asks for `activeTab`, `scripting` and `storage`, and
   host access to the dashboard only: it reads a page only after you
   click its button there. Recording alone asks for all-sites access,
@@ -272,8 +279,6 @@ or `<n>-context.jpg`, only names `agent request` writes, with
 
 - **Send the whiteboard**: the Whiteboard tab's picture as an
   attachment of a new request.
-- **Send to** the project's orchestrator instead of the page's worktree
-  (D282, `docs/orchestrator.md`).
 - An ACP chat with Claude Code (through `claude-agent-acp`) in the
   dashboard, first for the orchestrator (D280).
 

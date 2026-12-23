@@ -53,7 +53,7 @@ func TestAgentRequest(t *testing.T) {
 	ws := e.l.WS.Root
 
 	// not running: queued, nothing typed
-	rec, err := e.l.AgentRequest(ctx, "feat", requestJSON(t, host))
+	rec, err := e.l.AgentRequest(ctx, "feat", "feat", requestJSON(t, host))
 	if err != nil || rec.Status != attachments.Queued || rec.Queue != 1 {
 		t.Fatalf("stopped agent: %+v %v", rec, err)
 	}
@@ -73,7 +73,7 @@ func TestAgentRequest(t *testing.T) {
 	e.agentRunning(probeCtr)
 	mounts := []string{"podman", "container", "inspect", "--format", "{{range .Mounts}}{{.Destination}}\n{{end}}", probeCtr}
 	e.f.On(mounts, sys.Result{Stdout: []byte("/app\n/home/appuser/notes\n")}, nil)
-	if _, err := e.l.AgentRequest(ctx, "feat", requestJSON(t, host)); err == nil || !strings.Contains(err.Error(), "stop it") {
+	if _, err := e.l.AgentRequest(ctx, "feat", "feat", requestJSON(t, host)); err == nil || !strings.Contains(err.Error(), "stop it") {
 		t.Fatalf("no mount: %v", err)
 	}
 	if recs, _ := attachments.List(ws, "feat"); len(recs) != 1 {
@@ -91,7 +91,7 @@ func TestAgentRequest(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "probe.json"), fmt.Appendf(nil, `{"v":1,"state":"idle","message":"","ts":%d}`, time.Now().Add(-time.Minute).Unix()), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	rec, err = e.l.AgentRequest(ctx, "feat", requestJSON(t, host))
+	rec, err = e.l.AgentRequest(ctx, "feat", "feat", requestJSON(t, host))
 	if err != nil || rec.Status != attachments.Queued {
 		t.Fatalf("idle agent: %+v %v", rec, err)
 	}
@@ -110,7 +110,7 @@ func TestAgentRequest(t *testing.T) {
 	}
 
 	// a page on another host is refused
-	if _, err := e.l.AgentRequest(ctx, "feat", requestJSON(t, "evil.localhost")); err == nil {
+	if _, err := e.l.AgentRequest(ctx, "feat", "feat", requestJSON(t, "evil.localhost")); err == nil {
 		t.Error("a page of another host was accepted")
 	}
 }

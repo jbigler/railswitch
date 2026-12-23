@@ -104,6 +104,7 @@ var contractAbsent = map[string]string{
 	"agent-ls [].default.":                     "no agent has a default",
 	"agent-request-ls .requests[].error":       "omitempty: the fixture's recording didn't fail",
 	"overview .worktrees[].queue[].request":    "omitempty: no queued item delivers an annotated request",
+	"overview .orchestrator.queue[].request":   "omitempty: as a worktree's",
 	"agent-usage .rows[].removed":              "omitempty: no removed worktree",
 	"containerfile-check .used":                "containerfile write prints no used key; pack file write does",
 	"library-ls .libraries[].pending.":         "no fetch waits for trust",

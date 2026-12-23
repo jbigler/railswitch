@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/jbigler/railswitch/internal/attachments"
+	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/safefile"
 	"github.com/jbigler/railswitch/internal/tomlfile"
 )
@@ -163,14 +164,37 @@ type extAgent struct {
 	State string `json:"state"` // idle, working, …, or "stopped"
 }
 
+func newExtAgent(a *agent) *extAgent {
+	if a == nil {
+		return nil
+	}
+	if !a.Running {
+		return &extAgent{Name: a.Name, State: "stopped"}
+	}
+	return &extAgent{Name: a.Name, State: a.State}
+}
+
+// extTo is where a request sent from worktree slug's app goes, by ?to=: the
+// worktree, or the project's orchestrator (D282). It is the slug its
+// requests are kept under, and agent request's flags for it.
+func extTo(r *http.Request, slug string) (string, []string, error) {
+	switch to := r.URL.Query().Get("to"); to {
+	case "":
+		return slug, nil, nil
+	case naming.OrchestratorSlug:
+		return to, []string{"--orchestrator"}, nil
+	}
+	return "", nil, errors.New("to is orchestrator, or left out for the page's worktree")
+}
+
 // worktreeAt finds the worktree whose app is served at host
-// (<slug>.<prefix>.localhost): the project, its workspace and the
-// worktree; ok false for any other host.
-func (s *Server) worktreeAt(ctx context.Context, host string) (projectRow, worktree, bool, error) {
+// (<slug>.<prefix>.localhost), and its project with its overview; ok false
+// for any other host.
+func (s *Server) worktreeAt(ctx context.Context, host string) (projectRow, overview, worktree, bool, error) {
 	host = strings.ToLower(host)
 	rest, ok := strings.CutSuffix(host, ".localhost")
 	if !ok || rest == "" {
-		return projectRow{}, worktree{}, false, nil
+		return projectRow{}, overview{}, worktree{}, false, nil
 	}
 	// The project's prefix is the last label (<slug>.<prefix>.localhost),
 	// or the whole name for an app served at <prefix>.localhost. The
@@ -181,20 +205,20 @@ func (s *Server) worktreeAt(ctx context.Context, host string) (projectRow, workt
 	}
 	p, ok, err := s.project(ctx, prefix)
 	if err != nil || !ok {
-		return projectRow{}, worktree{}, false, err
+		return projectRow{}, overview{}, worktree{}, false, err
 	}
 	ov, err := s.overviewOf(ctx, p.Prefix, p.Workspace)
 	if err != nil {
-		return projectRow{}, worktree{}, false, err
+		return projectRow{}, overview{}, worktree{}, false, err
 	}
 	for _, wt := range ov.Worktrees {
 		for _, l := range wt.Links {
 			if u, err := url.Parse(l.URL); err == nil && l.Group == "app" && strings.EqualFold(u.Hostname(), host) {
-				return p, wt, true, nil
+				return p, ov, wt, true, nil
 			}
 		}
 	}
-	return projectRow{}, worktree{}, false, nil
+	return projectRow{}, overview{}, worktree{}, false, nil
 }
 
 // extHello: the protocol, and the worktree whose app is at ?host=.
@@ -204,22 +228,22 @@ func (s *Server) extHello(w http.ResponseWriter, r *http.Request) {
 		MinProtocol int          `json:"min_extension_protocol"`
 		Version     string       `json:"version"` // the dashboard's railswitch, for the panel
 		Worktree    *extWorktree `json:"worktree"`
+		// Orchestrator is the project's, which a request can go to instead
+		// (D282); null: it has none.
+		Orchestrator *extAgent `json:"orchestrator"`
 	}{Protocol: extProtocol, MinProtocol: minExtProtocol, Version: s.c.Version}
-	p, wt, ok, err := s.worktreeAt(r.Context(), r.URL.Query().Get("host"))
+	p, ov, wt, ok, err := s.worktreeAt(r.Context(), r.URL.Query().Get("host"))
 	if err != nil {
 		extError(w, http.StatusBadGateway, "overview", err.Error())
 		return
 	}
 	if ok {
 		e := &extWorktree{Project: p.Prefix, Prefix: p.Prefix, Slug: wt.Slug, URL: "http://" + r.Host + worktreePath(p, wt.Slug)}
-		if wt.Agent != nil {
-			st := wt.Agent.State
-			if !wt.Agent.Running {
-				st = "stopped"
-			}
-			e.Agent = &extAgent{Name: wt.Agent.Name, State: st}
-		}
+		e.Agent = newExtAgent(wt.Agent)
 		doc.Worktree = e
+		if ov.Orchestrator != nil {
+			doc.Orchestrator = newExtAgent(ov.Orchestrator.worktree().Agent)
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(doc)
@@ -228,13 +252,18 @@ func (s *Server) extHello(w http.ResponseWriter, r *http.Request) {
 // extRequest runs agent request with the body on stdin for the worktree
 // whose app is at ?host=, and answers its {"id", "status"}.
 func (s *Server) extRequest(w http.ResponseWriter, r *http.Request) {
-	p, wt, ok, err := s.worktreeAt(r.Context(), r.URL.Query().Get("host"))
+	p, _, wt, ok, err := s.worktreeAt(r.Context(), r.URL.Query().Get("host"))
 	if err != nil {
 		extError(w, http.StatusBadGateway, "overview", err.Error())
 		return
 	}
 	if !ok {
 		extError(w, http.StatusNotFound, "worktree", "This page is not a railswitch worktree's app.")
+		return
+	}
+	to, flags, err := extTo(r, wt.Slug)
+	if err != nil {
+		extError(w, http.StatusBadRequest, "to", err.Error())
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, attachments.MaxStdin+1))
@@ -248,7 +277,7 @@ func (s *Server) extRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), extRequestTimeout)
 	defer cancel()
-	out, err := s.c.CLI.RunInput(ctx, body, "--json", "-C", p.Workspace, "-w", wt.Slug, "agent", "request")
+	out, err := s.c.CLI.RunInput(ctx, body, append([]string{"--json", "-C", p.Workspace, "-w", wt.Slug, "agent", "request"}, flags...)...)
 	if err != nil {
 		extError(w, http.StatusBadRequest, "request", strings.TrimSpace(err.Error()))
 		return
@@ -268,7 +297,7 @@ func (s *Server) extRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	wake(s.wakeOV) // the queue changed
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"id": res.ID, "status": res.Status, "requests": "http://" + r.Host + worktreePath(p, wt.Slug) + "#requests"})
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": res.ID, "status": res.Status, "requests": "http://" + r.Host + worktreePath(p, to) + "#requests"})
 }
 
 // extRecording streams a recorded request (D265: multipart, the request
@@ -291,13 +320,18 @@ func (s *Server) extRecording(w http.ResponseWriter, r *http.Request) {
 		refuse(http.StatusConflict, "extension_too_old", "Update the railswitch extension to record.")
 		return
 	}
-	p, wt, ok, err := s.worktreeAt(r.Context(), r.URL.Query().Get("host"))
+	p, _, wt, ok, err := s.worktreeAt(r.Context(), r.URL.Query().Get("host"))
 	if err != nil {
 		refuse(http.StatusBadGateway, "overview", err.Error())
 		return
 	}
 	if !ok {
 		refuse(http.StatusNotFound, "worktree", "This page is not a railswitch worktree's app.")
+		return
+	}
+	to, flags, err := extTo(r, wt.Slug)
+	if err != nil {
+		refuse(http.StatusBadRequest, "to", err.Error())
 		return
 	}
 	mr, err := r.MultipartReader()
@@ -329,7 +363,7 @@ func (s *Server) extRecording(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), extRecordingTimeout)
 	defer cancel()
-	out, err := s.c.CLI.RunStream(ctx, io.MultiReader(&line, video), "--json", "-C", p.Workspace, "-w", wt.Slug, "agent", "request", "--recording")
+	out, err := s.c.CLI.RunStream(ctx, io.MultiReader(&line, video), append([]string{"--json", "-C", p.Workspace, "-w", wt.Slug, "agent", "request", "--recording"}, flags...)...)
 	if err != nil {
 		code := http.StatusBadRequest
 		var tooBig *http.MaxBytesError
@@ -350,7 +384,7 @@ func (s *Server) extRecording(w http.ResponseWriter, r *http.Request) {
 	}
 	wake(s.wakeOV) // the next overview starts processing it
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"id": res.ID, "status": res.Status, "requests": "http://" + r.Host + worktreePath(p, wt.Slug) + "#requests"})
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": res.ID, "status": res.Status, "requests": "http://" + r.Host + worktreePath(p, to) + "#requests"})
 }
 
 // machineExtToken shows the extension token (made when there is none):

@@ -79,6 +79,9 @@ type Proposal struct {
 	// Title is a new issue's; Text its description, else the prompt.
 	Title string `json:"title"`
 	Text  string `json:"text"`
+	// Request is the request, sent to the orchestrator from the browser,
+	// that it was made from ("": none): its files go with the text (D282).
+	Request string `json:"request"`
 	// Warnings show on the card; they don't stop an approval.
 	Warnings []string `json:"warnings"`
 
@@ -102,7 +105,7 @@ type Proposal struct {
 func (p Proposal) Hash() string {
 	shown := Proposal{
 		ID: p.ID, Kind: p.Kind, FromIssue: p.FromIssue, FromPR: p.FromPR, Branch: p.Branch, Base: p.Base,
-		Worktree: p.Worktree, Answers: p.Answers, Asked: p.Asked, Title: p.Title, Text: p.Text, Warnings: p.Warnings,
+		Worktree: p.Worktree, Answers: p.Answers, Asked: p.Asked, Title: p.Title, Text: p.Text, Request: p.Request, Warnings: p.Warnings,
 	}
 	if p.Kind == Worktree {
 		shown.Worktree = "" // what came of it, not what was proposed

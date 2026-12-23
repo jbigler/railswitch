@@ -176,3 +176,43 @@ func TestCap(t *testing.T) {
 		t.Errorf("after eviction: %+v", recs)
 	}
 }
+
+// D282: a request goes to another worktree with its files; the first keeps
+// it until it is moved, and giving it again changes nothing.
+func TestHand(t *testing.T) {
+	ws, now := t.TempDir(), time.Now()
+	c, err := Parse(encode(t, request(t)), "feat.shop.localhost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = "20261220-150000-0001"
+	if _, err := Write(ws, "from", id, c, "~/attachments", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := Update(ws, "from", id, func(r *Record) { r.Status = Sent }); err != nil {
+		t.Fatal(err)
+	}
+	has := func(slug string) bool {
+		_, err := os.Stat(filepath.Join(Dir(ws, slug), id, "1.png"))
+		return err == nil
+	}
+	if r, err := Hand(ws, "from", "a", id, false); err != nil || r.ID != id || r.Status != Sent || !has("a") || !has("from") {
+		t.Fatalf("copy: %+v %v", r, err)
+	}
+	// one worktree's status is not the other's
+	if err := Update(ws, "a", id, func(r *Record) { r.Status = Queued }); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := Get(ws, "from", id); r.Status != Sent {
+		t.Errorf("the first's record changed: %+v", r)
+	}
+	if _, err := Hand(ws, "from", "b", id, true); err != nil || !has("b") || has("from") {
+		t.Fatalf("move: %v", err)
+	}
+	if r, err := Hand(ws, "from", "b", id, true); err != nil || r.ID != id {
+		t.Errorf("again: %+v %v", r, err)
+	}
+	if _, err := Hand(ws, "from", "c", id, true); err == nil || !strings.Contains(err.Error(), "is gone") {
+		t.Errorf("gone: %v", err)
+	}
+}

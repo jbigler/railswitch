@@ -7,12 +7,16 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
 
+	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/lifecycle"
+	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/proposals"
 	"github.com/jbigler/railswitch/internal/prs"
 	"github.com/jbigler/railswitch/internal/safefile"
@@ -161,6 +165,9 @@ func proposalShow(e *env, ws string, id int) int {
 	}
 	if p.Answers != "" {
 		fmt.Fprintf(e.stdout, "it answers: %s\n", safefile.Printable(p.Answers))
+	}
+	if p.Request != "" {
+		fmt.Fprintf(e.stdout, "with request %s and its files\n", safefile.Printable(p.Request))
 	}
 	fmt.Fprintf(e.stdout, "\n%s\n\nhash %s\n", strings.TrimRight(printableText([]byte(p.Text)), "\n"), p.Hash())
 	return 0
@@ -332,6 +339,9 @@ func (e *env) checkProposal(ctx context.Context, l *lifecycle.L, p proposals.Pro
 	if err := l.CheckPromptAgent(ctx); err != nil {
 		return err
 	}
+	if err := checkProposalRequest(l.WS.Root, p); err != nil {
+		return err
+	}
 	m, err := e.manager(ctx)
 	if err != nil {
 		return err
@@ -372,6 +382,52 @@ func (e *env) checkProposal(ctx context.Context, l *lifecycle.L, p proposals.Pro
 		return fmt.Errorf("branch %s is gone", p.Branch)
 	}
 	return nil
+}
+
+// checkProposalRequest reports why the request p was made from can't go with
+// it: the orchestrator doesn't have it (nor p's worktree, from a try cut
+// short), or its line and the text are too long together.
+func checkProposalRequest(ws string, p proposals.Proposal) error {
+	if p.Request == "" {
+		return nil
+	}
+	r, err := attachments.Get(ws, naming.OrchestratorSlug, p.Request)
+	if errors.Is(err, fs.ErrNotExist) && p.Worktree != "" {
+		r, err = attachments.Get(ws, p.Worktree, p.Request)
+	}
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("request %s is gone: it was removed, or went to another worktree", p.Request)
+	case err != nil:
+		return err
+	case r.Status != attachments.Sent && r.Status != attachments.Queued:
+		return fmt.Errorf("request %s is %s", p.Request, r.Status)
+	}
+	if err := lifecycle.CheckSendText(r.Message(p.Text, attachmentsHome)); err != nil {
+		return fmt.Errorf("the text and the line that names its request: %w", err)
+	}
+	return nil
+}
+
+// attachmentsHome is an agent's attachments as it is told of them.
+const attachmentsHome = "~/attachments"
+
+// handRequest gives the request p was made from to p's worktree, and
+// returns the text to type for it: p's, then the line that names its files.
+// The orchestrator keeps it while another proposal needs it.
+func handRequest(ws string, p proposals.Proposal) (string, error) {
+	if p.Request == "" {
+		return p.Text, nil
+	}
+	f, err := proposals.Read(ws)
+	if err != nil {
+		return "", err
+	}
+	needed := slices.ContainsFunc(f.Proposals, func(q proposals.Proposal) bool {
+		return q.ID != p.ID && q.Ended == 0 && q.Request == p.Request
+	})
+	r, err := attachments.Hand(ws, naming.OrchestratorSlug, p.Worktree, p.Request, !needed)
+	return r.Message(p.Text, attachmentsHome), err
 }
 
 // proposalRun does approved proposal id's next step. The step is marked
@@ -458,12 +514,20 @@ func (e *env) proposalStep(ctx context.Context, p *proposals.Proposal) (string, 
 		p.Worktree = w.Slug
 		return fmt.Sprintf("added worktree %s (branch %s)", w.Slug, safefile.Printable(w.Branch)), nil
 	case proposals.Start:
-		if err := l.AgentPrompt(ctx, p.Worktree, "", p.Text); err != nil {
+		text, err := handRequest(l.WS.Root, *p)
+		if err != nil {
+			return "", err
+		}
+		if err := l.AgentPrompt(ctx, p.Worktree, "", text); err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("the agent works in %[1]s: railswitch -w %[1]s agent joins it", p.Worktree), nil
 	case proposals.Send:
-		n, err := l.AgentWork(ctx, p.Worktree, p.Text, p.Asked)
+		text, err := handRequest(l.WS.Root, *p)
+		if err != nil {
+			return "", err
+		}
+		n, err := l.AgentWork(ctx, p.Worktree, text, p.Request, p.Asked)
 		if err != nil {
 			return "", err
 		}

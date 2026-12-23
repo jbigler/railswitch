@@ -40,6 +40,7 @@ func TestOrchestratorUnit(t *testing.T) {
 		"WS/.railswitch/agent-home/orchestrator/claude:/home/appuser:z",
 		"WS/notes:/home/appuser/notes:ro,z",
 		"WS/.railswitch/hooks/railswitch-notes.sh:/usr/local/bin/railswitch-notes:ro,z",
+		"WS/.railswitch/attachments/orchestrator:/home/appuser/attachments:ro,z",
 		"/run/user/1000/railswitch/filial:/run/railswitch/mcp:ro,z",
 		"WS/.railswitch/hooks/railswitch-mcp.sh:/usr/local/bin/railswitch-mcp:ro,z",
 		"WS/.railswitch/assets/claude/CLAUDE.md:/opt/railswitch/agent/CLAUDE.md:ro,z",

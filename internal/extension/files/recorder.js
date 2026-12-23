@@ -11,6 +11,7 @@ const params = new URLSearchParams(location.search);
 const tabId = Number(params.get("tab"));
 const host = params.get("host") || "";
 $("where").textContent = "Recording " + (params.get("worktree") || host);
+$("to-row").hidden = !params.has("orchestrator"); // D282
 
 // The button's menu finds this window (extension.getViews) to bring it
 // forward rather than open a second recorder on the tab: two would share
@@ -320,22 +321,25 @@ async function send() {
   state = "sending";
   $("send").disabled = true;
   $("note").disabled = true;
+  $("to").disabled = true;
+  const to = $("to").value;
   const req = L.recording({ text: $("note").value, url: startURL, durationMS, videoBytes: video.size, viewport, actions });
   say("Sending… 0%");
-  const res = await upload(host, req, video, (p) => say("Sending… " + Math.round(p * 100) + "%"));
+  const res = await upload(host, to, req, video, (p) => say("Sending… " + Math.round(p * 100) + "%"));
   if (!res.ok) {
     state = "stopped";
     $("send").disabled = false;
     $("note").disabled = false;
+    $("to").disabled = false;
     return say("Not sent: " + (res.body.message || "status " + res.status) + ". Send again to retry.", "warn");
   }
   state = "sent";
   video = null;
   const s = $("status");
   s.className = "ok";
-  s.replaceChildren(document.createTextNode("Received (request " + res.body.id + "): it is being processed, then goes to the agent. "));
+  s.replaceChildren(document.createTextNode("Received (request " + res.body.id + "): it is being processed, then goes to " + (to ? "the orchestrator" : "the agent") + (to && params.get("orchestrator") === "stopped" ? " once you open its page, which starts it" : "") + ". "));
   const a = document.createElement("a");
-  a.textContent = "Requests";
+  a.textContent = to ? "Orchestrator" : "Requests";
   a.addEventListener("click", () => api.tabs.create({ url: res.body.requests }));
   s.append(a);
 }

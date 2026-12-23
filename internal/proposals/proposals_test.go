@@ -16,7 +16,7 @@ func at(s int64) time.Time { return time.Unix(s, 0) }
 // changes while a proposal waits or runs.
 func TestHash(t *testing.T) {
 	shown := map[string]bool{"ID": true, "Kind": true, "FromIssue": true, "FromPR": true, "Branch": true, "Base": true,
-		"Worktree": true, "Answers": true, "Asked": true, "Title": true, "Text": true, "Warnings": true}
+		"Worktree": true, "Answers": true, "Asked": true, "Title": true, "Text": true, "Request": true, "Warnings": true}
 	base := Proposal{ID: 1, Kind: Work}
 	typ := reflect.TypeFor[Proposal]()
 	for i := range typ.NumField() {

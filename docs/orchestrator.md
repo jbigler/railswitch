@@ -1,11 +1,5 @@
 # The orchestrator
 
-Status: designed, partly built (D272–D283, D288–D290, D297). Built: parts
-1 to 4 under [Building it](#building-it). Not built yet: **Send to
-orchestrator** in the browser extension. This page describes the feature as
-it will work; building it makes the code match it, then removes this line
-and the last section.
-
 The **orchestrator** is an agent you type to on a project's page to hand
 out work: "the footer's broken on mobile, fix it in its own worktree",
 "make a worktree for PR 322 and run our PR review skill", "tell
@@ -162,7 +156,7 @@ image is the base worktree's. It differs from a worktree agent's in what
 it lacks:
 
 - **No checkout, no `.git`, no GitHub token.** Its mounts are its home,
-  `~/notes`, the socket, and the scripts of railswitch and its package. A package's volumes that the project's agents share (Claude's
+  `~/notes`, `~/attachments` (read-only), the socket, and the scripts of railswitch and its package. A package's volumes that the project's agents share (Claude's
   plugin cache) aren't among them: a worktree's agent can write there.
 - **None of the project's settings but its own agent's**
   `[agents.<name>] env`, less any value with a placeholder: those describe
@@ -212,7 +206,8 @@ Tools that read: `overview`, `agent_screen`, `issues`, `issue`,
 `pull_requests`, `pull_request`, `requests`, `proposals`. Each returns
 what the matching `railswitch --json` command prints. Tools that write
 only proposals: `propose_worktree`, `propose_work`, `propose_issue` (each
-can name the waiting proposal it replaces) and `withdraw_proposal`.
+can name the waiting proposal it replaces, and the first two the request
+they come from) and `withdraw_proposal`.
 
 Only the orchestrator can use these. A Claude you run on the host can't,
 for now.
@@ -234,8 +229,8 @@ only MCP server, and turns off what the orchestrator shouldn't have.
 tools only, in its `default` permission mode, which has to be asked for:
 Claude Code's own default is `auto`, where a check on Anthropic's side
 decides instead of you. railswitch's tools run without asking, since they
-only read or propose, and it asks before it writes a file. It has no shell
-tool.
+only read or propose, and so does reading `~/notes` and `~/attachments`.
+It asks before it writes a file. It has no shell tool.
 
 `claude@1` is the only built-in package with `[orchestrator]`. Another
 agent works if it can use MCP servers. With several, railswitch takes the
@@ -283,13 +278,28 @@ Plugins aren't part of it for now. Copy the skill you want out of one.
 
 ## Send to orchestrator
 
-The browser extension's panel (`docs/extension.md`) gets a **Send to**
-choice: the page's worktree, still the default, or the orchestrator. A
-request sent there keeps its attachments in the orchestrator's own folder,
-which it reads at `~/attachments`, and is typed when the orchestrator is
-idle. When you approve a proposal made from it, the attachments move to
-that worktree, and its agent gets the request as if you had sent it
-there. This covers recorded requests too.
+The browser extension (`docs/extension.md`) has a **Send to** choice when
+the project has an orchestrator: the page's worktree, which it always
+starts on, or the orchestrator. It is for what has nothing to do with the
+branch on screen. Annotated and recorded requests both go there.
+
+- **It gets the request** as a worktree's agent does: the files are in its
+  own folder, which it reads at `~/attachments`, and your text and the line
+  that names them are typed when it is idle (D159). Sending one doesn't
+  start it: a request waits until you open its page. One started before
+  railswitch had this must be stopped once first; the extension says so.
+- **It names the request** in the proposals it makes from it, one or
+  several. The card says that the request goes along.
+- **When you approve one**, that worktree gets the request's files, and its
+  agent the approved text with the line that names them; from then on it is
+  one of that worktree's requests. The orchestrator keeps the files while
+  another open proposal names them, then they are gone from its folder
+  (D298). A request removed meanwhile fails the approval, with the reason.
+- **Its page lists** the requests sent to it, under the cards, as a
+  worktree's Requests tab does. An issue can't take one along.
+
+In a terminal, `-w orchestrator` names it for the commands about requests
+and the queue: `railswitch -w orchestrator agent request ls`.
 
 ## Worktree agents
 
@@ -344,7 +354,7 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
 ## Security
 
 - **The orchestrator reads what strangers write**: issues, PRs, agents'
-  screens. It must be expected to be tricked by one. What that can do is
+  screens, and the pages in requests you send it. It must be expected to be tricked by one. What that can do is
   bounded by the container and by your click, not by how its agent is
   configured: it can put a misleading card in front of you, and change
   its own setup in this project.
@@ -358,16 +368,6 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
 - **Nothing it writes reaches another project** until you save it from a
   list that shows it.
 
-## Building it
-
-1. `wt add --agent --prompt`, and the two changes to worktree agents.
-   Useful from a terminal by itself.
-2. The orchestrator: container, socket, tools, proposals, page, `issue
-   show` and `issue create`. Its config folder is edited by hand.
-3. The worktree agent config (`docs/agent-config.md`).
-4. Saving the orchestrator's config from its page.
-5. **Send to orchestrator** in the extension.
-
 ## Later
 
 - A chat over ACP in place of the terminal.
@@ -375,7 +375,7 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
 - The tools for an agent you run on the host.
 - Its own config in one project.
 
-## To check while building
+## Not checked yet
 
 - The socket on a host with SELinux, which may refuse a container's
   connection to a host socket. Shown to work without it on 2026-12-23

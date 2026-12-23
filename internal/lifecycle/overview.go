@@ -118,6 +118,13 @@ type OverviewOrchestrator struct {
 	Running bool   `json:"running"`
 	// Tools: something in its container holds a connection to its tools.
 	Tools bool `json:"tools"`
+	// State, Reply and TS are its status, Queue and Processing the requests
+	// sent to it (D282), all as a worktree's.
+	State      string            `json:"state"`
+	Reply      bool              `json:"reply"`
+	TS         int64             `json:"ts"`
+	Queue      []agentqueue.Item `json:"queue"`
+	Processing []string          `json:"processing"`
 }
 
 // OverviewProposal is a proposal in an Overview, as in `proposal ls`.
@@ -233,7 +240,13 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 		s := &o.Services[0]
 		_, run := hashes[containerOf(o, naming.OrchestratorSlug, s.ID)]
 		n := props[socket]["NConnections"]
-		ov.Orchestrator = &OverviewOrchestrator{Agent: strings.TrimPrefix(s.ID, "agent-"), Running: run, Tools: n != "" && n != "0"}
+		in, err := o.Instance(o.Inputs.Worktrees[0])
+		if err != nil {
+			return Overview{}, err
+		}
+		a := agentRows(o, in, nil)[0]
+		ov.Orchestrator = &OverviewOrchestrator{Agent: a.Name, Running: run, Tools: n != "" && n != "0", State: a.State, Reply: a.Reply, TS: a.TS}
+		ov.Orchestrator.Queue, ov.Orchestrator.Processing = l.agentWaiting(naming.OrchestratorSlug)
 	}
 	ov.Proposals = []OverviewProposal{}
 	if f, err := proposals.Read(l.WS.Root); err == nil { // a broken file: proposal ls says why
@@ -314,24 +327,30 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 		rows := agentRows(m, in, agents)
 		samples = usageSamples(samples, w.Slug, rows)
 		ow.Agent = chooseAgent(rows)
-		ow.Queue = []agentqueue.Item{}
-		if q, err := agentqueue.Read(l.WS.Root, w.Slug); err == nil { // a broken one: agent queue ls says why
-			ow.Queue = q.Items
-		}
-		ow.Processing = []string{}
-		if recs, err := attachments.List(l.WS.Root, w.Slug); err == nil { // a broken one: agent request ls says why
-			for i := len(recs) - 1; i >= 0; i-- { // List is newest first
-				if recs[i].Status == attachments.Processing {
-					ow.Processing = append(ow.Processing, recs[i].ID)
-				}
-			}
-		}
+		ow.Queue, ow.Processing = l.agentWaiting(w.Slug)
 		ov.Worktrees = append(ov.Worktrees, ow)
 	}
 	// The dashboard's poll is the usage history's sampler (D162); a sample
 	// that can't be recorded is lost, never the overview's error.
 	_ = agentusage.Record(l.usagePath(m.Prefix), samples, time.Now())
 	return ov, nil
+}
+
+// agentWaiting is worktree slug's agent queue, and its recorded requests
+// waiting to be processed, oldest first; never nil.
+func (l *L) agentWaiting(slug string) ([]agentqueue.Item, []string) {
+	queue, processing := []agentqueue.Item{}, []string{}
+	if q, err := agentqueue.Read(l.WS.Root, slug); err == nil { // a broken one: agent queue ls says why
+		queue = q.Items
+	}
+	if recs, err := attachments.List(l.WS.Root, slug); err == nil { // a broken one: agent request ls says why
+		for i := len(recs) - 1; i >= 0; i-- { // List is newest first
+			if recs[i].Status == attachments.Processing {
+				processing = append(processing, recs[i].ID)
+			}
+		}
+	}
+	return queue, processing
 }
 
 // chooseAgent is a worktree's agent for the overview: the running one,

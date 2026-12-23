@@ -51,6 +51,7 @@ $("settings").addEventListener("click", (e) => {
     }
     if (open) open.close();
     const q = new URLSearchParams({ tab: tab.id, host, worktree: wt.project + " · " + wt.slug });
+    if (h.body.orchestrator) q.set("orchestrator", h.body.orchestrator.state);
     await api.windows.create({ url: api.runtime.getURL("recorder.html?" + q), type: "popup", width: 380, height: 420 });
     close();
   });

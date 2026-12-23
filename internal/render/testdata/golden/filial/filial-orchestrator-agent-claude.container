@@ -7,7 +7,7 @@ Requires=railswitch-orchestrator-filial.socket
 After=railswitch-orchestrator-filial.socket
 
 [Container]
-Label=filial.unit-hash=a462d13187af
+Label=filial.unit-hash=f7ee40439fdc
 Image=localhost/filial/agent-claude:ruby3.3.6-node22.11.0-0bf27923
 ContainerName=filial-orchestrator-agent-claude
 Network=filial-orchestrator-dev.network:alias=agent-claude
@@ -18,6 +18,7 @@ Volume=/WORKSPACES/filial/.railswitch/status/orchestrator:/run/railswitch/status
 Volume=/WORKSPACES/filial/.railswitch/agent-home/orchestrator/claude:/home/appuser:z
 Volume=/WORKSPACES/filial/notes:/home/appuser/notes:ro,z
 Volume=/WORKSPACES/filial/.railswitch/hooks/railswitch-notes.sh:/usr/local/bin/railswitch-notes:ro,z
+Volume=/WORKSPACES/filial/.railswitch/attachments/orchestrator:/home/appuser/attachments:ro,z
 Volume=/run/user/1000/railswitch/filial:/run/railswitch/mcp:ro,z
 Volume=/WORKSPACES/filial/.railswitch/hooks/railswitch-mcp.sh:/usr/local/bin/railswitch-mcp:ro,z
 Volume=/WORKSPACES/filial/.railswitch/assets/claude/CLAUDE.md:/opt/railswitch/agent/CLAUDE.md:ro,z

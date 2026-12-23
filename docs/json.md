@@ -884,6 +884,35 @@ TITLE` (control characters as spaces).
 | `author` | string | The author's login. |
 | `updated` | string | `updatedAt`, RFC 3339. |
 
+## `issue show <number>`
+
+One issue of the project (`-C`), open or closed (D281), by its number (`42`
+or `#42`), from `gh issue view <n> --repo <owner/name> --json …`, run as
+[`issue ls`](#issue-ls) runs gh. A pull request's number exits 1. Every
+text is GitHub's, written by anyone: the text form prints it with control
+characters as spaces.
+
+```json
+{"number": 42, "title": "Login times out", "url": "https://github.com/o/n/issues/42", "labels": ["bug"], "assignees": ["ann"], "author": "bob", "updated": "2026-10-31T19:00:32Z",
+ "state": "open", "body": "After a minute…", "created": "2026-10-30T09:00:00Z",
+ "comments": [{"author": "cy", "body": "Same here", "created": "2026-10-31T11:00:00Z", "url": "https://github.com/o/n/issues/42#issuecomment-1"}]}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `number` to `updated` | | As in `issue ls`. |
+| `state` | string | `open` or `closed`. |
+| `body` | string | The description, Markdown. |
+| `created` | string | RFC 3339. |
+| `comments[]` | array | `author`, `body`, `created`, `url` (`""` when it is not an absolute http or https URL). Never null. |
+
+`issue create` opens an issue from stdin: the title on the first line, an
+empty line, then the description, which may be missing. It posts them with
+`gh api --method POST repos/<owner/name>/issues --input -`, so neither is
+ever in gh's arguments. The title is at most 256 characters and the
+description at most 65536 bytes, both UTF-8. It prints `opened #43: <url>`
+and has no `--json`: it is a write.
+
 ## `whiteboard show`
 
 A worktree's office whiteboard (D151), in

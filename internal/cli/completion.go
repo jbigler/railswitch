@@ -45,7 +45,7 @@ var completionSubs = map[string][]string{
 	"extension":          {"path"},
 	"fw":                 {"allow", "show"},
 	"hooks":              {"backup", "check", "restore"},
-	"issue":              {"ls"},
+	"issue":              {"create", "ls", "show"},
 	"library":            {"add", "fetch", "index", "ls", "rm", "rotate", "sign", "trust", "verify"},
 	"machine":            {"transcribe"},
 	"nvim":               {"reset-config", "update"},

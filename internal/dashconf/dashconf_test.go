@@ -11,7 +11,7 @@ import (
 	"github.com/jbigler/railswitch/internal/machine"
 )
 
-// specTable is the spec's "Colours" table: token → flexoki L, flexoki D,
+// specTable is the spec's "Colours" table, the presets after wall: token → flexoki L, flexoki D,
 // paper L, paper D, solar L, solar D, contrast L, contrast D.
 var specTable = map[string][8]string{
 	"bg":     {"#FFFCF0", "#100F0F", "#FFFFFF", "#18181B", "#FDF6E3", "#002B36", "#FFFFFF", "#000000"},
@@ -37,7 +37,7 @@ func TestPresetsComplete(t *testing.T) {
 	if len(Tokens)+len(Fixed) != 12 || len(specTable) != 12 {
 		t.Fatalf("token count: %d+%d", len(Tokens), len(Fixed))
 	}
-	for i, name := range PresetNames {
+	for i, name := range PresetNames[1:] {
 		for m, dark := range []bool{false, true} {
 			f := &File{Light: Mode{Base: name}, Dark: Mode{Base: name}}
 			c := f.Colors(dark)
@@ -59,10 +59,10 @@ func TestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Light.Base != "flexoki" || f.Dark.Base != "flexoki" || len(f.Light.Overrides)+len(f.Dark.Overrides) != 0 {
+	if f.Light.Base != "wall" || f.Dark.Base != "wall" || len(f.Light.Overrides)+len(f.Dark.Overrides) != 0 {
 		t.Fatalf("default: %+v", f)
 	}
-	if err := f.Set(true, "", map[string]string{"accent": "#da702d", "bg": "#100F0F"}); err != nil {
+	if err := f.Set(true, "", map[string]string{"accent": "#da702d", "bg": "#17161C"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.Save(d); err != nil {
@@ -89,7 +89,7 @@ func TestRoundTrip(t *testing.T) {
 		t.Errorf("reloaded %+v, want %+v", g, f)
 	}
 	g.Reset(true)
-	if len(g.Dark.Overrides) != 0 || g.Dark.Base != "flexoki" {
+	if len(g.Dark.Overrides) != 0 || g.Dark.Base != "wall" {
 		t.Errorf("reset: %+v", g.Dark)
 	}
 }
@@ -137,7 +137,7 @@ func TestResetKeepsBase(t *testing.T) {
 func TestPresetEqualOverrideDropped(t *testing.T) {
 	d := dirs(t)
 	f, _ := Load(d)
-	if err := f.Set(true, "", map[string]string{"bg": "#100F0F"}); err != nil {
+	if err := f.Set(true, "", map[string]string{"bg": "#17161C"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.Set(true, "paper", nil); err != nil {
@@ -251,6 +251,24 @@ func TestJellyfin(t *testing.T) {
 	for _, j := range []Jellyfin{{URL: "https://a.lan"}, {Playlist: "x"}, {URL: "https://a.lan", Playlist: "x\ny"}} {
 		if j.Check() == nil {
 			t.Errorf("%+v passed", j)
+		}
+	}
+}
+
+// TestWallPreset (D312): the default has every token, and each text colour
+// reads on both the ground and the sheet.
+func TestWallPreset(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		c := (&File{Light: Mode{Base: "wall"}, Dark: Mode{Base: "wall"}}).Colors(dark)
+		if len(c) != len(Tokens)+len(Fixed) {
+			t.Errorf("dark=%v: %d tokens", dark, len(c))
+		}
+		for _, tok := range []string{"text", "muted", "accent", "blue", "green", "yellow", "purple", "red"} {
+			for _, on := range []string{"bg", "bg2"} {
+				if r := Contrast(c[tok], c[on]); r < 4.5 {
+					t.Errorf("dark=%v: %s on %s is %.1f:1", dark, tok, on, r)
+				}
+			}
 		}
 	}
 }

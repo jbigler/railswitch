@@ -155,7 +155,7 @@ func TestRequestNeedsYou(t *testing.T) {
 		t.Errorf("notified again: %q", got)
 	}
 	html := f.do(req("GET", "/p/ftest/b", nil)).Body.String()
-	for _, want := range []string{"Requests · needs you", "◆ needs you", "Needs you", "request: Which one?"} {
+	for _, want := range []string{"Requests · needs you", "Agent · needs you", "</svg>Needs you</div>", "Needs you", "request: Which one?"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("page lacks %q", want)
 		}

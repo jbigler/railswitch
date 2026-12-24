@@ -22,7 +22,7 @@ import (
 //go:embed templates/*.tmpl
 var templateFiles embed.FS
 
-var tmpl = template.Must(template.New("").Funcs(template.FuncMap{"cap": capFirst, "noteTitle": noteTitle, "when": shortTime}).ParseFS(templateFiles, "templates/*.tmpl"))
+var tmpl = template.Must(template.New("").Funcs(template.FuncMap{"cap": capFirst, "noteTitle": noteTitle, "when": shortTime, "icon": icon}).ParseFS(templateFiles, "templates/*.tmpl"))
 
 // capFirst is s with its first letter upper case: a button's label from a
 // word that is also a command or job label ("start", "shell").
@@ -73,9 +73,10 @@ type sortKey struct {
 
 // Not "running": the list groups worktrees by state (listGroups), so each
 // group is sorted by one of these.
-var sortBys = []string{"name", "pr", "agent"}
+// They head the list's first columns, in this order.
+var sortBys = []string{"name", "agent", "pr"}
 
-var sortLabels = map[string]string{"name": "Name", "pr": "PR", "agent": "Agent"}
+var sortLabels = map[string]string{"name": "Worktree", "pr": "Pull request", "agent": "Agent"}
 
 func parseSort(s string) sortKey {
 	k := sortKey{}
@@ -208,7 +209,7 @@ func (wt worktree) said() string {
 	return wt.Agent.Message
 }
 
-var agentLabels = map[string]string{"reply": "waiting for reply", "turn": "your turn", "needs": "needs you", "noreport": "no report"}
+var agentLabels = map[string]string{"permission": "needs permission", "question": "has a question", "reply": "waiting for reply", "turn": "your turn", "needs": "needs you", "noreport": "no report"}
 
 func agentLabel(kind string) string {
 	if l, ok := agentLabels[kind]; ok {
@@ -589,6 +590,7 @@ func signerWarningText(sw signerWarning) string {
 type listView struct {
 	Sorts      []sortLink
 	Rows       []rowView
+	Days       int         // the range Tokens counts
 	Groups     []listGroup // Rows by state, each in Rows' order; no empty group
 	AddURL     string
 	RefreshURL string
@@ -631,12 +633,13 @@ type sortLink struct {
 }
 
 // newList is the list of rows (sorted) with sel selected.
-func newList(prefix string, rows []row, sel string, k sortKey) listView {
+// tokens is each worktree's usage in the page's range (usageDoc.tokens).
+func newList(prefix string, rows []row, sel string, k sortKey, days int, tokens map[string]string) listView {
 	base := "/p/" + prefix
 	if sel != "" {
 		base += "/" + sel
 	}
-	v := listView{AddURL: "/p/" + prefix + "/worktrees", RefreshURL: "/p/" + prefix + "/prs/refresh"}
+	v := listView{Days: days, AddURL: "/p/" + prefix + "/worktrees", RefreshURL: "/p/" + prefix + "/prs/refresh"}
 	for _, by := range sortBys {
 		next := sortKey{By: by}
 		on := k.By == by
@@ -646,7 +649,9 @@ func newList(prefix string, rows []row, sel string, k sortKey) listView {
 		v.Sorts = append(v.Sorts, sortLink{Label: sortLabels[by], URL: base + "?sort=" + next.String(), On: on, Rev: on && k.Rev})
 	}
 	for _, r := range rows {
-		v.Rows = append(v.Rows, newRow(prefix, r, sel, k))
+		rv := newRow(prefix, r, sel, k)
+		rv.Tokens = tokens[r.WT.Slug]
+		v.Rows = append(v.Rows, rv)
 	}
 	v.Groups = listGroups(v.Rows)
 	return v
@@ -773,6 +778,21 @@ type rowView struct {
 	Stale                             bool       // runs an older unit: "restart to apply"
 	Tests                             *testsView // nil: no test task
 	state                             string     // the worktree's state, for listGroups
+	Colour                            string     // its colour's class (wtColour)
+	Tokens                            string     // its new tokens and output in the page's range; "": none
+	D                                 detailView // what its buttons open and run
+}
+
+// wtColours is how many worktree colours app.css has beside the base's.
+const wtColours = 8
+
+// wtColour is wt's colour class (D310): w0 for the base worktree, else one
+// picked by its ID, so it keeps it while it exists.
+func wtColour(wt worktree) string {
+	if wt.Base {
+		return "w0"
+	}
+	return fmt.Sprintf("w%d", 1+max(wt.ID, 0)%wtColours)
 }
 
 func newRow(prefix string, r row, sel string, k sortKey) rowView {
@@ -783,7 +803,7 @@ func newRow(prefix string, r row, sel string, k sortKey) rowView {
 		StateGlyph: stateGlyph(r.WT.State), StateText: stateText(r.WT), StateClass: stateClass(r.WT.State),
 		AgentGlyph: agentGlyph(kind), AgentText: agentLabel(kind), AgentClass: agentClass(kind),
 		Stale: r.WT.Stale, Stacked: stackedRow(r), Tests: newTests(r.WT.Tests, r.Now),
-		state: r.WT.State,
+		state: r.WT.State, Colour: wtColour(r.WT), D: newDetail(prefix, r, ""),
 	}
 	switch {
 	case kind == "needs" || kind == "noreport":
@@ -801,6 +821,8 @@ type detailView struct {
 	Empty                             bool
 	Stopped                           bool // the worktree is stopped: no Links card, the services folded
 	Slug, Branch                      string
+	Colour                            string      // the worktree's colour class (wtColour)
+	Need                              string      // the agent waits on you: its label, on the Agent tab; "" when it doesn't
 	Local                             *countsView // the branch's committed changes, local git (D237)
 	PR                                *prView
 	StateGlyph, StateText, StateClass string
@@ -866,12 +888,70 @@ func (r requestsState) Line() string {
 // Key is key, for the template.
 func (r requestsState) Key() string { return r.key() }
 
+// Also is the links besides the app's own, which has a button, the PR's,
+// which the head names, and Logs, which heads the services.
+func (v detailView) Also() []linkView {
+	app := v.AppURL
+	return slices.DeleteFunc(slices.Clone(v.Links), func(l linkView) bool {
+		if l.URL == app && app != "" {
+			app = "" // only the first: another link may share its URL
+			return true
+		}
+		return l.Label == "PR" || l.URL == logsURL
+	})
+}
+
+// AgentTerm is the terminal the Agent button opens: the running agent's,
+// else the default's, else the first.
+func (v detailView) AgentTerm() *agentTerm {
+	if v.RunningAgent != nil {
+		return v.RunningAgent
+	}
+	for i := range v.AgentTerms {
+		if v.AgentTerms[i].Default {
+			return &v.AgentTerms[i]
+		}
+	}
+	if len(v.AgentTerms) == 0 {
+		return nil
+	}
+	return &v.AgentTerms[0]
+}
+
+// LogsURL is Dozzle: every container's logs.
+func (v detailView) LogsURL() string { return logsURL }
+
+// Act is the URL of the action called label ("start", "restart", "stop");
+// "" when the worktree's state doesn't offer it.
+func (v detailView) Act(label string) string {
+	for _, a := range v.Actions {
+		if a.Label == label {
+			return a.URL
+		}
+	}
+	return ""
+}
+
+// Term is the terminal called label ("shell", "nvim"); nil without it.
+func (v detailView) Term(label string) *actionView {
+	for i := range v.Terms {
+		if v.Terms[i].Label == label {
+			return &v.Terms[i]
+		}
+	}
+	return nil
+}
+
 // tabView is one tab; BadgeID names an empty count the script fills.
 type tabView struct{ Key, Label, BadgeID string }
 
 // Tabs is the worktree's tab bar: Tests and Database when it has them.
 func (v detailView) Tabs() tabsView {
-	t := []tabView{{Key: "overview", Label: "Overview"}, {Key: "agent", Label: "Agent"}}
+	agentTab := "Agent"
+	if v.Need != "" {
+		agentTab = "Agent · " + v.Need
+	}
+	t := []tabView{{Key: "overview", Label: "Overview"}, {Key: "agent", Label: agentTab}}
 	if v.Tests != nil {
 		t = append(t, tabView{Key: "tests", Label: "Tests"})
 	}
@@ -924,12 +1004,15 @@ func newDetail(prefix string, r row, repo string) detailView {
 	wt := r.WT
 	path := "/p/" + prefix + "/" + wt.Slug
 	v := detailView{
-		Slug: wt.Slug, Branch: wt.Branch, Local: localCounts(wt.Diff), PR: newPR(r.PR),
+		Slug: wt.Slug, Branch: wt.Branch, Colour: wtColour(wt), Local: localCounts(wt.Diff), PR: newPR(r.PR),
 		StateGlyph: stateGlyph(wt.State), StateText: stateText(wt), StateClass: stateClass(wt.State),
 		TasksURL: path + "/tasks", PRPageURL: path + "/pr", AgentDefaultURL: path + "/agent-default", Stale: wt.Stale,
 		Stacked: newStacked(r, repo), Tests: newTests(wt.Tests, r.Now), TaskURL: path + "/task",
 	}
 	v.Stopped = wt.State == "stopped"
+	if k := wt.kind(); needsInput(k) {
+		v.Need = agentLabel(k)
+	}
 	for _, group := range []string{"app", "project", "pack"} {
 		for _, l := range wt.Links {
 			if l.Group != group {
@@ -1183,7 +1266,7 @@ var colorTokens = []string{"bg", "bg2", "text", "muted", "accent", "blue", "gree
 // colorTokensAll are every token of a mode (the CSS variables).
 var colorTokensAll = append(slices.Clone(colorTokens), "sel", "border", "purple", "red")
 
-var colorPresets = []string{"flexoki", "paper", "solar", "contrast"}
+var colorPresets = []string{"wall", "flexoki", "paper", "solar", "contrast"}
 
 type colorsView struct{ Modes []colorsModeView }
 

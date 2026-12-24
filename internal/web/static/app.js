@@ -2,7 +2,7 @@
 // only swaps them in from the event stream, and drives keys, dialogs,
 // notifications, the palette filter and the colour preview. A module
 // (strict); its page-free logic is logic.js, tested by `node --test`.
-import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termFontKey, termID, settingsTab, noteFileName, cardPlan } from "./logic.js";
+import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termFront, termCloses, termFont, termFontKey, termID, settingsTab, noteFileName, cardPlan } from "./logic.js";
 
 const body = document.body;
 const prefix = body.dataset.prefix;
@@ -133,6 +133,13 @@ function markCurrent() {
     if ((location.pathname === h || location.pathname.startsWith(h + "/")) && (!best || h.length > best.getAttribute("href").length)) best = a;
   }
   if (best) best.setAttribute("aria-current", "page");
+  // A page in a menu marks the menu too; Setup then says which it is.
+  for (const d of $$("#header details.menu")) {
+    const on = !!best && d.contains(best);
+    $("summary", d).toggleAttribute("data-on", on);
+    const name = $("[data-setup]", d);
+    if (name) name.textContent = on ? best.textContent : "Setup";
+  }
 }
 
 // headerHeight tells the CSS how tall the header is (it wraps in a narrow
@@ -190,6 +197,11 @@ function afterSwap(id) {
     const reqs = slug + " " + ($("#req-key")?.dataset.key || "");
     if (reqs !== reqShown && reqShown.startsWith(slug + " ") && panelShown === "requests " + slug) loadPanel();
     reqShown = reqs;
+    if (slug && openIn?.slug === slug) {
+      const btn = openIn.btn;
+      openIn = focusOn = null;
+      openTermPanel(btn);
+    }
     if (slug && focusOn === slug) {
       focusOn = null;
       focusShownTerm();
@@ -317,10 +329,15 @@ function pageURL(slug) {
 // leaves it, so the keys stay in the list.
 let focusOn = null;
 
+// openIn is the terminal a row's button asks for (D309): it opens once that
+// worktree's detail arrives. {slug, btn}, btn as openTermPanel takes it.
+let openIn = null;
+
 function select(slug, push) {
   $$("#list tr[data-slug]").forEach((tr) => tr.classList.toggle("sel", tr.dataset.slug === slug));
   body.dataset.sel = slug;
   focusOn = push ? slug : null;
+  openIn = null; // another worktree was picked first
   hideToast(); // a "Running" toast is about the worktree left: its job is not in the next list
   // A click opens the detail (a narrow window shows one pane); ↑↓ doesn't.
   if (push) body.dataset.pane = "detail";
@@ -386,7 +403,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   const row = t.closest("#list tr[data-slug]");
-  if (row && !t.closest("a.pr") && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+  if (row && !t.closest("a.pr, .r-acts") && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
     e.preventDefault();
     select(row.dataset.slug, true);
     return;
@@ -397,7 +414,15 @@ document.addEventListener("click", (e) => {
     return runPaletteTask(palTask, e.shiftKey);
   }
   const termBtn = t.closest("[data-term]");
-  if (termBtn) return openTermPanel(termBtn);
+  if (termBtn) {
+    const slug = termBtn.closest("#list tr[data-slug]")?.dataset.slug;
+    if (!slug || slug === $("#detail")?.dataset.slug) return openTermPanel(termBtn);
+    keepTab(slug, termBtn.dataset.termTab);
+    select(slug, true);
+    openIn = { slug, btn: { dataset: { ...termBtn.dataset } } };
+    return;
+  }
+  if (t.closest("[data-palette]")) return openPalette();
   const sw = t.closest("[data-switch-url]");
   if (sw) return switchAgent(sw);
   const opener = t.closest("[data-open]");
@@ -637,30 +662,44 @@ function hideToast() {
 // terminal already open is shown again, not opened twice. The ✕ ends the
 // terminal's program; leaving the page doesn't (D205): the server keeps it
 // running, and restoreTerms shows it again. again is such a terminal
-// ({slug}): its panel opens without taking the tab, the scroll or the focus.
+// ({slug, seq}): its panel opens without taking the tab, the scroll or the focus.
 async function openTermPanel(btn, again) {
   const dock = $("#terms");
   if (!dock) return;
-  if (!again && btn.dataset.termTab) showTab(btn.dataset.termTab);
   const key = termID(btn.dataset.term);
+  const slug = again ? again.slug : $("#detail")?.dataset.slug || "";
+  if (!again) {
+    termFronts.set(slug, key);
+    parked = parked.filter((p) => termID(p.dataset.term) !== key);
+    if (btn.dataset.termTab) showTab(btn.dataset.termTab);
+  }
   const open = $$(".term-panel", dock).find((p) => termID(p.dataset.termUrl) === key);
   if (open) {
     if (again) return;
+    termsShown();
     open.scrollIntoView({ block: "nearest" });
     open.focusTerm?.();
     return;
   }
-  const slug = again ? again.slug : $("#detail")?.dataset.slug || "";
   const panel = document.createElement("section");
   panel.className = "term-panel";
   // Not data-term: a click in the panel would then open it again.
   panel.dataset.termUrl = btn.dataset.term;
   panel.dataset.slug = slug;
+  panel.dataset.label = btn.dataset.termLabel || "terminal";
+  panel.dataset.seq = again ? again.seq : ++termSeq;
   if ("termAgent" in btn.dataset) panel.dataset.agent = "";
   const head = document.createElement("header");
-  const title = document.createElement("span");
-  title.className = "mono";
-  title.textContent = slug + " · " + (btn.dataset.termLabel || "terminal");
+  // An agent's panel says its name; the others share the place, so theirs
+  // switches between them (D311), filled by termsShown.
+  const title = document.createElement("agent" in panel.dataset ? "b" : "nav");
+  title.className = "term-tabs";
+  if ("agent" in panel.dataset) title.textContent = panel.dataset.label;
+  else title.setAttribute("aria-label", "Open terminals");
+  const note = document.createElement("span");
+  note.className = "muted";
+  const nvim = new URL(btn.dataset.term, location.href).pathname.endsWith("/nvim");
+  if (nvim) note.textContent = "Closing leaves nvim running";
   const full = document.createElement("button");
   full.type = "button";
   full.className = "ln";
@@ -669,12 +708,17 @@ async function openTermPanel(btn, again) {
   const x = document.createElement("button");
   x.type = "button";
   x.className = "ln";
-  x.textContent = "✕";
-  x.setAttribute("aria-label", "Close terminal");
+  x.textContent = "Close";
+  x.title = nvim ? "Close this view; nvim keeps running" : "Close it: a shell or a task ends, a service agent keeps running";
   const host = document.createElement("div");
-  head.append(title, full, x);
+  head.append(title, note, full, x);
   panel.append(head, host);
-  dock.prepend(panel);
+  panel.setMax = (on) => {
+    panel.classList.toggle("max", on);
+    full.textContent = on ? "Restore" : "Maximize";
+  };
+  dock.append(panel);
+  termsShown(); // now, not once its script has loaded: it measures the place it gets
   if (!again) panel.scrollIntoView({ block: "nearest" });
   let t = null;
   try {
@@ -690,8 +734,7 @@ async function openTermPanel(btn, again) {
   // Fills the window, not the screen: the browser's fullscreen ends on Esc,
   // which vim needs. F11 (the browser's own) fills the screen and keeps Esc.
   full.addEventListener("click", () => {
-    const on = panel.classList.toggle("max");
-    full.textContent = on ? "Restore" : "Maximize";
+    panel.setMax(!panel.classList.contains("max"));
     t?.focus();
   });
   panel.closeTerm = () => {
@@ -721,7 +764,9 @@ function switchAgent(btn) {
 // parked are the terminals the server kept running from before this page
 // loaded (D205) that aren't shown yet: each opens when its worktree and
 // tab show, at that panel's size and not a hidden panel's.
-let parked = []; // {slug, agent, dataset}: openTermPanel's button, and termShown's panel
+let parked = []; // {slug, agent, seq, dataset}: openTermPanel's button, and termShown's panel
+let termSeq = 0; // the order terminals were opened in, the switcher's
+const termFronts = new Map(); // a worktree's terminal in front on its Terminals tab: slug → termID
 
 // restoreTerms asks the server for the project's terminals and parks them.
 async function restoreTerms() {
@@ -732,11 +777,11 @@ async function restoreTerms() {
     if (!r.ok) return;
     rows = await r.json();
   } catch {
-    return; // the dashboard went away: the Terminal menu still opens them
+    return; // the dashboard went away: its button still opens them
   }
   for (const t of rows) {
     const agent = t.kind === "agent";
-    parked.push({ slug: t.slug, agent, dataset: { term: t.url, termLabel: t.label, ...(agent ? { termAgent: "" } : {}) } });
+    parked.push({ slug: t.slug, agent, seq: ++termSeq, dataset: { term: t.url, termLabel: t.label, ...(agent ? { termAgent: "" } : {}) } });
   }
   termsShown();
 }
@@ -744,7 +789,8 @@ async function restoreTerms() {
 // termsShown (D191, D205) shows the shown worktree's panels and hides the
 // rest, which keep running: an agent's only on the Agent tab, where it
 // takes the Agent card's place (CSS, from body[data-agent-term]), the
-// others only on Terminals. A worktree gone from the list has its panels
+// others only on Terminals, one at a time with a switcher (D311). While one
+// shows, the list folds into tabs (CSS, from body[data-fold]). A worktree gone from the list has its panels
 // closed; each row counts its terminals, and the Terminals tab its own.
 function termsShown() {
   const slug = $("#detail")?.dataset.slug || "";
@@ -756,11 +802,22 @@ function termsShown() {
     for (const p of panels) if (!live.has(p.dataset.slug)) p.closeTerm?.();
     parked = parked.filter((t) => live.has(t.slug));
   }
-  const due = parked.filter((t) => termShown(t, slug, tab));
+  const shells = [
+    ...panels.filter((p) => p.isConnected).map((p) => ({ slug: p.dataset.slug, agent: "agent" in p.dataset, id: termID(p.dataset.termUrl), label: p.dataset.label, seq: +p.dataset.seq })),
+    ...parked.map((t) => ({ slug: t.slug, agent: t.agent, id: termID(t.dataset.term), label: t.dataset.termLabel, seq: t.seq })),
+  ].filter((t) => slug !== "" && t.slug === slug && !t.agent).sort((a, b) => a.seq - b.seq);
+  const front = termFront(shells.map((t) => t.id), termFronts.get(slug));
+  const due = parked.filter((t) => termShown(t, slug, tab) && (t.agent || termID(t.dataset.term) === front));
   parked = parked.filter((t) => !due.includes(t));
   for (const t of due) openTermPanel(t, t); // its panel is in the dock before this returns
   const left = $$("#terms .term-panel");
-  for (const p of left) p.hidden = !termShown({ slug: p.dataset.slug, agent: "agent" in p.dataset }, slug, tab);
+  for (const p of left) {
+    const agent = "agent" in p.dataset;
+    p.hidden = !termShown({ slug: p.dataset.slug, agent }, slug, tab) || (!agent && termID(p.dataset.termUrl) !== front);
+    if (p.hidden) p.setMax(false);
+    else if (!agent) termTabs($(".term-tabs", p), shells, front);
+  }
+  body.toggleAttribute("data-fold", left.some((p) => !p.hidden));
   const all = [...left.map((p) => ({ slug: p.dataset.slug, agent: "agent" in p.dataset })), ...parked];
   for (const r of rows) {
     const n = all.filter((t) => t.slug === r.dataset.slug).length;
@@ -778,6 +835,30 @@ function termsShown() {
   else body.dataset.noTerms = "";
   if (mine.some((t) => t.agent)) body.dataset.agentTerm = "";
   else delete body.dataset.agentTerm;
+}
+
+// termTabs fills nav with a button per terminal of the worktree, front
+// pressed; only when they changed, so a live update keeps the focus.
+function termTabs(nav, terms, front) {
+  const key = JSON.stringify([front, terms.map((t) => [t.id, t.label])]);
+  if (nav.dataset.key === key) return;
+  nav.dataset.key = key;
+  nav.replaceChildren(...terms.map((t) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = t.label;
+    b.setAttribute("aria-pressed", String(t.id === front));
+    b.addEventListener("click", () => {
+      const was = nav.closest(".term-panel");
+      const max = was.classList.contains("max");
+      termFronts.set(was.dataset.slug, t.id);
+      termsShown();
+      const now = $$("#terms .term-panel").find((p) => !p.hidden);
+      now?.setMax(max);
+      focusShownTerm();
+    });
+    return b;
+  }));
 }
 
 document.addEventListener("keydown", (e) => {

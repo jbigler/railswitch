@@ -191,7 +191,7 @@ func TestNeedCount(t *testing.T) {
 	f.s.pollOnce(ctx)
 	evs := drain(sub)
 	hd, _ := byID(evs, "header")
-	if !strings.Contains(hd.HTML, `data-need="2"`) || !strings.Contains(hd.HTML, "◆ 2 need input") {
+	if !strings.Contains(hd.HTML, `data-need="2"`) || !strings.Contains(hd.HTML, "</svg>2 need input") {
 		t.Errorf("header: %s", hd.HTML)
 	}
 	st, _ := byID(evs, "strip")
@@ -724,7 +724,7 @@ func TestHeaderRepoLink(t *testing.T) {
 	sub := f.s.subscribe("ftest", "b", parseSort("name"), usageDefault, "")
 	defer f.s.unsubscribe(sub)
 	f.s.pollOnce(ctx)
-	link := `<a class="hb" href="https://github.com/o/r" target="_blank" rel="noopener" title="The project's repository on GitHub">GitHub ↗</a>`
+	link := `<a class="hb" href="https://github.com/o/r" target="_blank" rel="noopener" title="The project's repository on GitHub">GitHub</a>`
 	if hd, _ := byID(drain(sub), "header"); !strings.Contains(hd.HTML, link) {
 		t.Errorf("no repo link in the header:\n%s", hd.HTML)
 	}
@@ -737,7 +737,7 @@ func TestHeaderRepoLink(t *testing.T) {
 }
 
 // TestStoppedButtons (#255): while a worktree's stack is stopped, Open
-// app and Run tests are disabled, and so are the Database tab's take,
+// app gives way to Start and Test is disabled, and so are the Database tab's take,
 // restore and Use, which need its database running; start, the
 // terminals and delete stay.
 func TestStoppedButtons(t *testing.T) {
@@ -754,10 +754,10 @@ func TestStoppedButtons(t *testing.T) {
 		stopped := stack == "stopped"
 		for want, on := range map[string]bool{
 			` data-stopped>`: stopped,
-			`<a class="ln" aria-disabled="true" title="Start the worktree first">Open app ↗</a>`:                           stopped,
-			`<a class="ln" href="http://b.ftest.localhost/" target="_blank" rel="noopener">Open app ↗</a>`:                 !stopped,
-			`<button class="ln" disabled title="Start the worktree first: the tests need its services">Run tests</button>`: stopped,
-			`<button class="ln">Run tests</button>`:                                                                        !stopped,
+			`<form method="post" action="/p/ftest/b/act/up" data-post><button class="ln"><svg`:               stopped,
+			`<a class="ln" href="http://b.ftest.localhost/" target="_blank" rel="noopener"><svg`:             !stopped,
+			`<button class="ln" disabled title="Start the worktree first: the tests need its services"><svg`: stopped,
+			`<button class="ln" title="Run the tests"><svg`:                                                  !stopped,
 		} {
 			if strings.Contains(d.HTML, want) != on {
 				t.Errorf("%s: detail has %q = %v, want %v", stack, want, !on, on)

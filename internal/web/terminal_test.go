@@ -185,7 +185,7 @@ func TestTTYLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, err = readAll(t, c, "")
-	if code, reason := closeOf(err); code != 4029 || reason != "8 terminals are running: end one from ▣ in the header" {
+	if code, reason := closeOf(err); code != 4029 || reason != "8 terminals are running: end one from the header's list" {
 		t.Errorf("ninth: %d %q", code, reason)
 	}
 	if _, _, err := dialTTY(t, srv, "/p/ftest/tty/b/task?task=test&args=0&cols=80&rows=24", "", true); err != nil {
@@ -508,7 +508,7 @@ func TestTTYEndFromList(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitPID(t, pidFile)
-	contains(t, "header", f.do(req("GET", "/p/ftest", nil)).Body.String(), `href="/ttys" data-dialog="ttys"`, "▣ 1/8")
+	contains(t, "header", f.do(req("GET", "/p/ftest", nil)).Body.String(), `href="/ttys" data-dialog="ttys"`, "</svg>1 of 8 open")
 	list := f.do(req("GET", "/ttys", nil)).Body.String()
 	contains(t, "list", list, "1 of 8 running", `<a href="/p/ftest/b">b</a>`, `data-tty-go="/p/ftest/b" data-prefix="ftest" data-slug="b" data-tab="terminals"`, "task: test x", `action="/ttys/1/end" data-post data-close`)
 	noCSPViolation(t, "list", list)

@@ -55,6 +55,26 @@ type usageRow struct {
 	Cost       *float64 `json:"cost"`
 }
 
+// tokens is each worktree's work over the last days days, as text; one
+// without any is left out. A removed worktree's doesn't count for a new
+// one of its name.
+func (doc *usageDoc) tokens(days int) map[string]string {
+	if doc == nil {
+		return nil
+	}
+	win, sum := doc.window(days), map[string]int64{}
+	for _, r := range doc.Rows {
+		if !r.Removed && r.work() > 0 && slices.Contains(win, r.Day) {
+			sum[r.Worktree] += r.work()
+		}
+	}
+	out := make(map[string]string, len(sum))
+	for slug, n := range sum {
+		out[slug] = tokenText(n)
+	}
+	return out
+}
+
 // work is what the views count: new tokens (input and cache writes) and
 // output; cache reads are cheap rereads of what was new once.
 func (r usageRow) work() int64 { return r.Input + r.CacheWrite + r.Output }

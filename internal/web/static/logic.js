@@ -76,6 +76,12 @@ export function termShown(panel, slug, tab) {
   return slug !== "" && panel.slug === slug && tab === (panel.agent ? "agent" : "terminals");
 }
 
+// termFront (D311) is the terminal in front among a worktree's (their ids,
+// oldest first): the one asked for while it is open, else the newest.
+export function termFront(ids, want) {
+  return ids.includes(want) ? want : ids.at(-1) || "";
+}
+
 // termCloses (#224) says whether a terminal panel closes by itself when
 // its program exits with code: a shell, an agent or an editor that ended
 // well; a shell you typed into, whatever its code (that is its last

@@ -1,29 +1,36 @@
 {{define "header"}}<header id="header" class="hd" data-need="{{.Need}}">
 <b class="logo">RailSwitch</b>
-<nav class="hd-group" aria-label="Project"><span class="hd-cap">project</span>
-<button type="button" class="hb proj" data-open="switcher" title="Switch project (P)">{{if .Prefix}}<span class="mono">{{.Prefix}}</span>{{else}}Choose{{end}} ▾ <kbd>P</kbd></button>
-{{if .Prefix}}<span class="hd-div" aria-hidden="true"></span>
+<button type="button" class="hb proj" data-open="switcher" title="Switch project (P)">{{if .Prefix}}<span class="mono">{{.Prefix}}</span>{{else}}Choose{{end}}{{icon "down"}}</button>
+{{if .Prefix}}<nav class="hd-group" aria-label="Project">
 <a class="hb" href="/p/{{.Prefix}}">Worktrees</a>
 {{with .Orch}}<a class="hb" id="orch-link" data-key="{{.Key}}" href="{{.URL}}" title="The agent that hands out work, and what it proposes">Orchestrator{{if .Waiting}} <span class="need" title="Proposals waiting for you">·{{.Waiting}}</span>{{end}}</a>
 {{end}}<a class="hb" href="/p/{{.Prefix}}/branches" title="The project's local branches: status, pull, delete">Branches</a>
-<a class="hb" href="/p/{{.Prefix}}/images">Images</a>
-<a class="hb" href="/p/{{.Prefix}}/tidy" title="What could go: merged or idle worktrees, unused images">Tidy</a>
-<a class="hb" href="/p/{{.Prefix}}/library">Library</a>
-<a class="hb" href="/p/{{.Prefix}}/settings">Settings</a>
 <a class="hb" href="/p/{{.Prefix}}/notes" title="The agents' shared notes">Notes</a>
 <a class="hb" href="/p/{{.Prefix}}/virtual-office" title="The Virtual Office: the project as an office tower in 3D">Office</a>
-{{with .RepoURL}}<a class="hb" href="{{.}}" target="_blank" rel="noopener" title="The project's repository on GitHub">GitHub ↗</a>{{end}}
-{{end}}</nav>
-{{if .Need}}<span class="need need-chip">◆ {{.Need}} need input</span>{{end}}
-{{if .Terms}}<a class="hb" href="/ttys" data-dialog="ttys" title="Terminals running across the dashboard: where each is, and a button to end it">▣ {{.Terms}}/{{.TermsMax}}</a>{{end}}
+<details class="menu" data-keep="setup"><summary class="hb"><span data-setup>Setup</span>{{icon "down"}}</summary>
+<div class="menu-pop">
+<a class="hb" href="/p/{{.Prefix}}/settings">Settings</a>
+<a class="hb" href="/p/{{.Prefix}}/library">Library</a>
+<a class="hb" href="/p/{{.Prefix}}/images">Images</a>
+<a class="hb" href="/p/{{.Prefix}}/tidy" title="What could go: merged or idle worktrees, unused images">Tidy</a>
+</div>
+</details>
+</nav>{{end}}
 <span class="sp"></span>
-<a class="hb" href="https://github.com/jbigler/railswitch/blob/main/docs/guide/README.md" target="_blank" rel="noopener" title="The railswitch user guide, on GitHub">Docs ↗</a>
-<a class="hb" href="/issue" target="_blank" rel="noopener" title="Open a new GitHub issue for railswitch, with its version and this page filled in">Report issue ↗</a>
-<details class="menu" data-keep="machine" aria-label="This machine"><summary class="hb">Machine ▾</summary>
+{{if .Need}}<span class="need need-chip">{{icon "need"}}{{.Need}} need input</span>{{end}}
+{{if .Terms}}<a class="hb" href="/ttys" data-dialog="ttys" title="Terminals running across the dashboard: where each is, and a button to end it">{{icon "term"}}{{.Terms}} of {{.TermsMax}} open</a>{{end}}
+{{with .RepoURL}}<a class="hb" href="{{.}}" target="_blank" rel="noopener" title="The project's repository on GitHub">GitHub</a>{{end}}
+<details class="menu" data-keep="help"><summary class="hb">Help{{icon "down"}}</summary>
+<div class="menu-pop">
+<a class="hb" href="https://github.com/jbigler/railswitch/blob/main/docs/guide/README.md" target="_blank" rel="noopener" title="The railswitch user guide, on GitHub">Docs</a>
+<a class="hb" href="/issue" target="_blank" rel="noopener" title="Open a new GitHub issue for railswitch, with its version and this page filled in">Report issue</a>
+</div>
+</details>
+<details class="menu" data-keep="machine"><summary class="hb">Machine{{icon "down"}}</summary>
 <div class="menu-pop">
 <a class="hb" href="/machine" title="Templates, libraries and signers on this machine">Settings</a>
 <a class="hb" href="/machine#checks" title="What railswitch needs on this machine, and how to fix what's missing">Checks</a>
-<a class="hb" href="http://logs.localhost/" target="_blank" rel="noopener">Logs ↗</a>
+<a class="hb" href="http://logs.localhost/" target="_blank" rel="noopener">Logs</a>
 <button type="button" class="hb" data-notify hidden>Notifications</button>
 <button type="button" class="hb" data-colors title="Dashboard colours">Colours</button>
 </div>

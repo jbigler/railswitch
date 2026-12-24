@@ -1222,7 +1222,7 @@ row.
 | `default_agent` | string | The agent run when none is named (D140): the one marked `default = true`, else the only one whose package is the built-in default; `""` for none. |
 | `review_pending` | boolean | A package update waits for review (D97): a package whose content changed under the ref `stack.lock` pins runs its accepted copy from the store, or `stack.lock` is out of date. [`lock --review`](#lock---review) shows it. |
 | `repo_url` | string | The project's repository on GitHub, `https://github.com/<owner>/<name>`, from `project.toml`'s `repo` (https, scp-style or ssh://); `""` when it isn't a GitHub repo. The dashboard's header links it (#253). |
-| `nvim_update` | boolean | `project.toml` sets `[tools.nvim]` `config_repo`, so [`nvim update`](nvim.md#railswitch-nvim-update) has a config to pull (D245). The dashboard's Terminal menu offers **Update nvim config** only then. |
+| `nvim_update` | boolean | `project.toml` sets `[tools.nvim]` `config_repo`, so [`nvim update`](nvim.md#railswitch-nvim-update) has a config to pull (D245). The dashboard's Shell menu offers **Update nvim config** only then. |
 | `orchestrator` | object or null | The project's [orchestrator](orchestrator.md): `agent`, the agent that runs it; `running`, its container runs; `tools`, something in it is connected to railswitch's tools now; `state`, `reply` and `ts`, its status as in `worktrees[].agent`; `requests` and `processing`, the requests sent to it (D282) as in `worktrees[]`. `null` when the project has none. |
 | `proposals` | array | What the orchestrator proposed that hasn't ended, oldest first, as [`proposal ls`](#proposal-ls) has them but only `id`, `state`, `step`, `worktree`, `approved`, `started` and `error`. The dashboard counts them, and starts the next step of each approved one. `[]` for none, and when the file can't be read (`proposal ls` says why). |
 | `signer_warnings` | array | One `{ref, library, fingerprint}` per library package the project's `stack.lock` pins whose lock `signer` is no longer trusted for its library in `signers.toml` (distrusted with `signer rm`, or revoked) (D102): `ref` as `project.toml` names it (`acme:django@1`), `library` the library's id, `fingerprint` the lock's signer. The project keeps running it. `[]` when none (never null); a `signers.toml` that can't be read trusts nothing. |
@@ -2077,17 +2077,17 @@ mode's warnings to stderr.
 
 ```json
 {
-  "light": {"base": "flexoki", "overrides": {"text": "#EEEEEE"},
-            "colors": {"bg": "#FFFCF0", "bg2": "#F2F0E5", "text": "#EEEEEE", "muted": "#6F6E69", "accent": "#BC5215", "blue": "#205EA6", "green": "#536907", "yellow": "#8E6B01", "sel": "#E6E4D9", "border": "#CECDC3", "purple": "#5E409D", "red": "#AF3029"}},
-  "dark": {"base": "flexoki", "overrides": {}, "colors": {"bg": "#100F0F", "…": "…"}},
-  "warnings": {"light": ["text: contrast 1.1:1 against bg (below 4.5:1)"], "dark": []}
+  "light": {"base": "wall", "overrides": {"text": "#EEEEEE"},
+            "colors": {"bg": "#EAE8EF", "bg2": "#F3F1F7", "text": "#EEEEEE", "muted": "#575266", "accent": "#A30D5B", "blue": "#4A3AC9", "green": "#1D6B3C", "yellow": "#7A4D00", "sel": "#DCD9E6", "border": "#C9C5D4", "purple": "#5B3FD0", "red": "#A3131B"}},
+  "dark": {"base": "wall", "overrides": {}, "colors": {"bg": "#17161C", "…": "…"}},
+  "warnings": {"light": ["text: contrast 1.0:1 against bg (below 4.5:1)"], "dark": []}
 }
 ```
 
 | Field | Type | Meaning |
 |---|---|---|
 | `light`, `dark` | object | One mode. |
-| `….base` | string | Its preset: `flexoki` (the default), `paper`, `solar` or `contrast`. |
+| `….base` | string | Its preset: `wall` (the default), `flexoki`, `paper`, `solar` or `contrast`. |
 | `….overrides` | object | Token → `#RRGGBB` (upper case) for each editable token changed from the preset; `{}` when none is. |
 | `….colors` | object | All twelve tokens → `#RRGGBB`: the preset with the overrides applied. Editable: `bg`, `bg2`, `text`, `muted`, `accent`, `blue`, `green`, `yellow`; fixed by the preset: `sel`, `border`, `purple`, `red`. |
 | `warnings.light`, `warnings.dark` | array of strings | For each editable token but `bg` and `bg2` whose contrast against `bg` is below 4.5:1 (WCAG), in that order: `<token>: contrast <ratio>:1 against bg (below 4.5:1)`. `[]` when none. |
@@ -2097,7 +2097,7 @@ mode's warnings to stderr.
 `schema = 1` (D39), then one table per mode with its preset and only the
 tokens changed from it (railswitch writes it; a token equal to the
 preset's value is dropped). A missing file, or a missing table, is
-`flexoki` with no changes. An unknown preset or token, a fixed token, or a
+`wall` with no changes. An unknown preset or token, a fixed token, or a
 value that isn't `#rrggbb` is refused. docs/dashboard.md describes the
 dashboard as a whole.
 
@@ -2109,7 +2109,7 @@ base = "flexoki"
 accent = "#BC5215"
 
 [colors.dark]
-base = "flexoki"
+base = "wall"
 ```
 
 ## `panic`

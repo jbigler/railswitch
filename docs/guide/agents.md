@@ -63,7 +63,7 @@ it once its token is set (`railswitch secret set claude_token`), and
 starts the rest of the worktree without it until then. For on demand, set
 `[agents.claude] run = "on-demand"`. One agent runs at a time per
 worktree. Agents start from the terminal; the dashboard shows when one is
-waiting on you: a permission prompt, a question, a finished reply (`◆ N
+waiting on you: a permission prompt, a question, a finished reply (`N
 need input`).
 
 ```toml
@@ -181,7 +181,7 @@ deleted by `wt rm --force`.
 
 ### In the browser
 
-The dashboard's worktree page has a **Terminal** row: **agent ▣** opens
+**Agent** on a worktree's row of the dashboard, and in its head, opens
 the agent in a live terminal in the page (D149), the same session
 `railswitch agent` joins, so slash suggestions, `/plugin` and other menus
 work as in your terminal. Closing the panel leaves a service agent

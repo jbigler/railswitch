@@ -1143,7 +1143,6 @@ func (s *Server) pageData(prefix, sel string, k sortKey, days int) pageView {
 	pv := pageView{
 		Title: title(need), Prefix: prefix, Sel: sel, Sort: k.String(), Days: days,
 		Header: headerView{Prefix: prefix, Need: need, Terms: s.ttyOpen(), TermsMax: ttyMax, RepoURL: repoURL, Orch: orch}, Projects: projects, Strip: strip, Banner: banner,
-		List:   newList(prefix, rows, sel, k),
 		Detail: detailView{Empty: true},
 		Jobs:   newJobs(s.c.Jobs.Jobs(prefix, ""), rows, sel),
 	}
@@ -1152,6 +1151,7 @@ func (s *Server) pageData(prefix, sel string, k sortKey, days int) pageView {
 	if p := s.state[prefix]; p != nil {
 		usage = p.usage
 	}
+	pv.List = newList(prefix, rows, sel, k, days, usage.tokens(days))
 	wtURL := func(slug string) string { return "/p/" + prefix + "/" + slug + pageQuery(k, days) }
 	pv.Usage = newUsage(usage, days, usageLinks("/p/"+prefix+"/"+sel, k, days), wtURL)
 	for _, r := range rows {

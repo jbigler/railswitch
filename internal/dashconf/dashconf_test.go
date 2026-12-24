@@ -1,56 +1,58 @@
 package dashconf
 
 import (
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jbigler/railswitch/internal/machine"
 )
 
-// specTable is the spec's "Colours" table, the presets after wall: token → flexoki L, flexoki D,
-// paper L, paper D, solar L, solar D, contrast L, contrast D.
-var specTable = map[string][8]string{
-	"bg":     {"#FFFCF0", "#100F0F", "#FFFFFF", "#18181B", "#FDF6E3", "#002B36", "#FFFFFF", "#000000"},
-	"bg2":    {"#F2F0E5", "#1C1B1A", "#F4F4F5", "#27272A", "#EEE8D5", "#073642", "#F0F0F0", "#121212"},
-	"sel":    {"#E6E4D9", "#282726", "#E4E4E7", "#3F3F46", "#E4DCC4", "#0B4A5A", "#DADADA", "#2A2A2A"},
-	"border": {"#CECDC3", "#403E3C", "#D4D4D8", "#52525B", "#D3CBB2", "#2E5A66", "#7A7A7A", "#8A8A8A"},
-	"text":   {"#100F0F", "#CECDC3", "#18181B", "#F4F4F5", "#073642", "#EEE8D5", "#000000", "#FFFFFF"},
-	"muted":  {"#6F6E69", "#878580", "#62626B", "#A1A1AA", "#586E75", "#93A1A1", "#3D3D3D", "#D0D0D0"},
-	"accent": {"#BC5215", "#DA702C", "#7C3AED", "#A78BFA", "#B03F0F", "#CB4B16", "#B3261E", "#FF8A65"},
-	"blue":   {"#205EA6", "#4385BE", "#1D4ED8", "#60A5FA", "#1B6699", "#268BD2", "#0040A8", "#8AB4FF"},
-	"green":  {"#536907", "#879A39", "#15803D", "#4ADE80", "#5C6B00", "#859900", "#1E5E00", "#7EE787"},
-	"yellow": {"#8E6B01", "#D0A215", "#A16207", "#FACC15", "#7A5C00", "#B58900", "#6B4E00", "#FFD54F"},
-	"purple": {"#5E409D", "#8B7EC8", "#7E22CE", "#C084FC", "#6C71C4", "#6C71C4", "#6A1B9A", "#D2A8FF"},
-	"red":    {"#AF3029", "#D14D41", "#B91C1C", "#F87171", "#DC322F", "#DC322F", "#C62828", "#FF7B72"},
-}
-
 func dirs(t *testing.T) machine.Dirs {
 	d := t.TempDir()
 	return machine.Dirs{Config: filepath.Join(d, "config"), Data: filepath.Join(d, "data"), Quadlet: filepath.Join(d, "q")}
 }
 
-func TestPresetsComplete(t *testing.T) {
-	if len(Tokens)+len(Fixed) != 12 || len(specTable) != 12 {
-		t.Fatalf("token count: %d+%d", len(Tokens), len(Fixed))
-	}
-	for i, name := range PresetNames[1:] {
-		for m, dark := range []bool{false, true} {
+// TestPresets (D319): in each preset the cards stand apart from the ground,
+// and every text colour reads on the ground, the insets and the cards.
+func TestPresets(t *testing.T) {
+	for _, name := range PresetNames {
+		for _, dark := range []bool{false, true} {
 			f := &File{Light: Mode{Base: name}, Dark: Mode{Base: name}}
 			c := f.Colors(dark)
-			if len(c) != 12 {
-				t.Errorf("%s dark=%v: %d tokens", name, dark, len(c))
+			for _, tok := range append(slices.Clone(Tokens), Fixed...) {
+				if len(c[tok]) != 7 {
+					t.Fatalf("%s dark=%v: %s = %q", name, dark, tok, c[tok])
+				}
 			}
-			for tok, row := range specTable {
-				if c[tok] != row[i*2+m] {
-					t.Errorf("%s dark=%v %s = %q, want %q", name, dark, tok, c[tok], row[i*2+m])
+			card, apart := c["bg2"], 1.1 // --card in app.css
+			if !dark {
+				card, apart = paler(c["bg2"]), 1.15
+			}
+			if got := Contrast(c["bg"], card); got < apart {
+				t.Errorf("%s dark=%v: card %s on ground %s is %.2f:1, below %.2f:1", name, dark, card, c["bg"], got, apart)
+			}
+			for _, tok := range []string{"text", "muted", "accent", "blue", "green", "yellow", "purple", "red"} {
+				for _, on := range []string{c["bg"], c["bg2"], card} {
+					if got := Contrast(c[tok], on); got < 4.5 {
+						t.Errorf("%s dark=%v: %s %s on %s is %.1f:1, below 4.5:1", name, dark, tok, c[tok], on, got)
+					}
 				}
 			}
 		}
 	}
+}
+
+// paler is hex at 40% on white.
+func paler(hex string) string {
+	var r, g, b int
+	fmt.Sscanf(hex, "#%02X%02X%02X", &r, &g, &b)
+	return fmt.Sprintf("#%02X%02X%02X", (2*r+3*255)/5, (2*g+3*255)/5, (2*b+3*255)/5)
 }
 
 func TestRoundTrip(t *testing.T) {

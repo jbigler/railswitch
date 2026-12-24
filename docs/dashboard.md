@@ -472,7 +472,8 @@ heading says in a few words what the section holds ("web@1 and 2
 options", "Enforce, 1 allowed host", "1 of 2 not set"), in yellow when it
 needs you. Clicking a heading opens the section under it and closes the
 one that was open; clicking it again closes it. From 1600 px the headings
-stand on the left and the open section beside them. The page opens on the
+stand on the left, without the arrow that says a row unfolds, and the
+open section beside them. The page opens on the
 section its address names (`#tasks`, `#firewall`; `#hooks` and
 `#agent-setup` open Commands, `#tool-start` Pack), else the one last open
 in this browser tab, else Pack. Each section starts with a one-line note;

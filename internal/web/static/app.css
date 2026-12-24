@@ -791,19 +791,23 @@ body[data-tab=jobs] .wt .jobs .none{display:block}
 .adds .card{margin:0}
 @media (min-width:1600px){
 .sheet{max-width:none}
+/* A row opens beside the list here, so no arrow says that it unfolds. */
+.fold-hd .i{display:none}
+.fold-hd{padding-left:18px}
+.pkgs .fold-hd{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) 60px}
+.tpls .fold-hd{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,.6fr)}
 /* Beside its rows when one is open. The rows count is any above the
    longest list: spare ones are empty, and the last takes the height left. */
 .folds:has(.fold-body:not([hidden])){display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-rows:repeat(200,max-content) 1fr;gap:0 24px;align-items:start}
 .folds:has(.fold-body:not([hidden])){
 .fold:not([hidden]){display:contents}
 :is(.fold-h,a.fold-hd){grid-column:1;margin-bottom:6px;border-radius:14px;background:var(--card)}
-.fold-hd{grid-template-columns:20px minmax(0,1fr) auto;border-radius:14px}
+.fold-hd{grid-template-columns:minmax(0,1fr) auto;border-radius:14px}
 .fold-hd:hover{background:var(--sel)}
 .fold-hd:is([aria-expanded=true],[aria-current]){background:var(--bar)}
-.fold-hd .i{transform:rotate(-90deg)}
-:is(.fold-sum,.fold-kind){grid-column:2;grid-row:2;font-size:14px}
+:is(.fold-sum,.fold-kind){grid-column:1;grid-row:2;font-size:14px}
 .fold-src{display:none}
-.badge,.fold-used{grid-column:3;grid-row:1}
+.badge,.fold-used{grid-column:2;grid-row:1}
 .fold-body:not([hidden]){grid-column:2;grid-row:1/-1;border-radius:14px;background:var(--card)}
 }
 }

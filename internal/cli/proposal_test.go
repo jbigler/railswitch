@@ -177,6 +177,17 @@ func TestProposalChecksAgain(t *testing.T) {
 	}
 }
 
+// open makes r the request slug's agent has.
+func (v *proposalEnv) open(slug string, r requests.Request) {
+	v.t.Helper()
+	if err := requests.Update(v.ws, slug, func(l *requests.List) error {
+		l.Requests = append([]requests.Request{r}, l.Requests...)
+		return nil
+	}); err != nil {
+		v.t.Fatal(err)
+	}
+}
+
 // D277: work joins the queue of an agent that has a session, an answer is
 // typed at once, and an agent that is off is started on the text.
 func TestProposalWork(t *testing.T) {
@@ -205,6 +216,13 @@ func TestProposalWork(t *testing.T) {
 	work(proposals.Proposal{Text: "Option B", Answers: "A or B?", Asked: 70})
 	if got := v.typed("feat"); !slices.Equal(got, []string{"Option B"}) {
 		t.Errorf("answer typed %q", got)
+	}
+	v.open("feat", requests.Request{ID: "20261224-101502-a3f9", Status: requests.NeedsYou, Reports: true, Judged: 75, Summary: "Which language?"})
+	v.agent("feat", `{"v":1,"state":"done","message":"Tell me.","ts":75}`)
+	work(proposals.Proposal{Text: "French", Answers: "Which language?", Asked: 75})
+	q, err = requests.Read(v.ws, "feat")
+	if o := q.Open(); err != nil || o == nil || o.Status != requests.InProgress || o.Summary != "" || !slices.Equal(v.typed("feat"), []string{"Option B", "French"}) {
+		t.Errorf("answered a request: %+v %v, typed %q", o, err, v.typed("feat"))
 	}
 }
 

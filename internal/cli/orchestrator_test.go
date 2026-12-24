@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jbigler/railswitch/internal/proposals"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/sys"
 )
 
@@ -190,6 +191,13 @@ func TestProposeWorkAndIssue(t *testing.T) {
 	v.tool("propose_work", `{"worktree":"feat","text":"Then the changelog"}`)
 	if p := v.last(); p.Asked != 0 || len(p.Warnings) != 1 {
 		t.Errorf("work while it asks: %+v", p)
+	}
+	// D307: what an open request needs can be answered too, without a "?".
+	v.open("feat", requests.Request{ID: "20261224-101502-a3f9", Status: requests.NeedsYou, Reports: true, Judged: 75, Summary: "Which language?"})
+	v.agent("feat", `{"v":1,"state":"done","message":"Tell me.","ts":75}`)
+	v.tool("propose_work", `{"worktree":"feat","text":"French","answer":true}`)
+	if p := v.last(); p.Answers != "Which language?" || p.Asked != 75 || len(p.Warnings) != 0 {
+		t.Errorf("an answer to a request: %+v", p)
 	}
 	v.agent("feat", `{"v":1,"state":"working","message":"","ts":80}`)
 	if text, isErr := v.tool("propose_work", `{"worktree":"feat","text":"B","answer":true}`); !isErr || !strings.Contains(text, "isn't waiting for an answer") {

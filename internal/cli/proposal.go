@@ -354,7 +354,8 @@ func (e *env) checkProposal(ctx context.Context, l *lifecycle.L, p proposals.Pro
 			return fmt.Errorf("worktree %s is gone", p.Worktree)
 		}
 		if p.Asked != 0 {
-			return l.CheckAnswer(ctx, p.Worktree, p.Asked)
+			_, err := l.CheckAnswer(ctx, p.Worktree, p.Asked)
+			return err
 		}
 		return nil
 	}

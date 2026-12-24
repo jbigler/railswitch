@@ -92,6 +92,12 @@ issue opened twice unseen):
    minutes, and is a job of the new worktree alone, so it holds up
    neither the next card nor any other worktree.
 
+**A request that needs you has a card too** (D307), beside the proposals:
+what the worktree's agent asked, a button for each answer it suggests, a box
+for your own, **Mark done** and **Cancel**, as on its Requests tab.
+railswitch draws these, so they show when the orchestrator is off. It can't
+answer or close one itself.
+
 Several apps starting together use the memory and CPU of that many
 starts, as when you start them yourself. A proposal that fails keeps its
 card, with the reason and **Try again**, which goes on from the step that
@@ -111,8 +117,10 @@ Two warnings can show on a card. Neither needs another click:
   types the text.
 - **It is running:** the request goes when the agent is free and those
   before it are done.
-- **It ended its turn asking you something:** the proposal can be the
-  **answer**. The card shows the question with the answer under it, and
+- **It needs something from you:** its open request needs you or ended
+  without a report (`docs/requests.md`), or its last message asks you
+  something. The proposal can then be the **answer**. The card shows what
+  the agent asked with the answer under it, and
   approving types it at once, ahead of the requests that wait, which
   can't go before it is answered. A permission prompt or a menu still
   needs you in the agent's terminal.
@@ -137,7 +145,8 @@ It reads, through railswitch:
 
 - the worktrees: state, branch, pull request, how much has changed;
 - each agent's state, last message and screen;
-- the requests of each worktree, and those you sent it;
+- the requests of each worktree, with their agents' summaries and suggested
+  answers, and those you sent it;
 - open issues and PRs with their text;
 - the project's notes, read-only at `~/notes`.
 

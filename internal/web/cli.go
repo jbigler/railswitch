@@ -7,6 +7,8 @@ import (
 	"io"
 	"strings"
 	"time"
+
+	"github.com/jbigler/railswitch/internal/requests"
 )
 
 // CLI runs `railswitch <args>` (argv[0] is the dashboard's own executable)
@@ -103,22 +105,32 @@ type testRun struct {
 
 // requestsState is a worktree's requests in the overview (D300).
 type requestsState struct {
-	Waiting int `json:"waiting"`
-	Open    *struct {
-		ID      string `json:"id"`
-		Status  string `json:"status"`
-		Summary string `json:"summary"`
-		Reports bool   `json:"reports"`
-	} `json:"open"`
-	Paused bool `json:"paused"`
-	Next   bool `json:"next"` // agent request next would move them on
+	Waiting int          `json:"waiting"`
+	Open    *openRequest `json:"open"`
+	Paused  bool         `json:"paused"`
+	Next    bool         `json:"next"` // agent request next would move them on
+}
+
+type openRequest struct {
+	ID          string   `json:"id"`
+	Status      string   `json:"status"`
+	Text        string   `json:"text"`
+	Summary     string   `json:"summary"`
+	Suggestions []string `json:"suggestions"`
+	Reports     bool     `json:"reports"`
+	Judged      int64    `json:"judged"`
+}
+
+// asks reports whether r waits for the user.
+func (r openRequest) asks() bool {
+	return r.Status == requests.NeedsYou || r.Status == requests.NoReport
 }
 
 // key changes whenever the Requests tab does.
 func (r requestsState) key() string {
 	k := fmt.Sprint(r.Waiting, r.Paused)
 	if r.Open != nil {
-		k += " " + r.Open.ID + r.Open.Status + r.Open.Summary
+		k += fmt.Sprint(" ", r.Open.ID, r.Open.Status, r.Open.Judged, r.Open.Summary)
 	}
 	return k
 }

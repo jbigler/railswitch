@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -35,6 +36,53 @@ const (
 	cardRun = `{"id":3,"kind":"worktree","state":"approved","branch":"c","worktree":"c","text":"Go","step":"start","approved":5,"started":6,"hash":"sha256:h3"}`
 	cardEnd = `{"id":4,"kind":"issue","state":"done","title":"Slow login","text":"x","number":12,"url":"https://github.com/o/r/issues/12","ended":7,"hash":"sha256:h4"}`
 )
+
+// D307: a worktree's request that needs the user has a card with the Requests
+// tab's buttons, run at once, so that a refusal shows on it.
+func TestOrchestratorAsks(t *testing.T) {
+	f := orchFixture(t, "", "")
+	ov := strings.TrimSuffix(ftestOverview("jb/b", "up", agentJSON("done", "", false)), "}") +
+		`,"orchestrator":{"agent":"bot","running":true,"tools":true,"state":"idle"},"proposals":[]}`
+	const id = "20261224-101502-a3f9"
+	f.cli.set("--json -C /ws/ftest overview", strings.Replace(ov, `"slug":"b",`,
+		`"slug":"b","requests":{"waiting":0,"open":{"id":"`+id+`","status":"needs_you","text":"Greet in <b>\nx","summary":"Which language?","suggestions":["French","It's Spanish"],"reports":true,"judged":75}},`, 1))
+	page := f.do(req("GET", "/p/ftest/orchestrator", nil)).Body.String()
+	for _, want := range []string{
+		`Needs you: <a href="/p/ftest/b">b</a>`, "Greet in &lt;b&gt;<", "Which language?", `data-id="b ` + id + ` 75"`,
+		`name="text" value="It&#39;s Spanish" formaction="/p/ftest/orchestrator/request/b/answer"`, `class="muted orch-none" hidden`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if strings.Contains(page, "/request/b/again") {
+		t.Error("Send again on a request with a report")
+	}
+	post := func(verb string, form url.Values) int {
+		r := req("POST", "/p/ftest/orchestrator/request/b/"+verb, form)
+		r.Header.Set("Accept", "application/json")
+		return f.do(r).Code
+	}
+	key := "-C /ws/ftest -w b agent request "
+	f.cli.set(key+"answer "+id, "")
+	f.cli.set(key+"done "+id, "")
+	if c := post("answer", url.Values{"id": {id}, "text": {"French", ""}}); c != 204 || !slices.ContainsFunc(f.cli.stdins, func(in []byte) bool { return string(in) == "French" }) {
+		t.Errorf("a suggested answer: %d, stdin %q", c, f.cli.stdins)
+	}
+	if c := post("done", url.Values{"id": {id}, "text": {""}}); c != 204 {
+		t.Errorf("mark done: %d", c)
+	}
+	f.cli.errs[key+"cancel "+id] = errors.New("the agent went on")
+	for _, c := range []struct {
+		verb string
+		form url.Values
+		want int
+	}{{"cancel", url.Values{"id": {id}}, 422}, {"answer", url.Values{"id": {id}, "text": {" "}}, 400}, {"done", url.Values{"id": {"-x"}}, 400}, {"rm", url.Values{"id": {id}}, 404}} {
+		if got := post(c.verb, c.form); got != c.want {
+			t.Errorf("%s %v: %d; want %d", c.verb, c.form, got, c.want)
+		}
+	}
+}
 
 // D275, D280: the page shows each proposal whole with the hash it is
 // approved by, and the header counts those that wait for the user.

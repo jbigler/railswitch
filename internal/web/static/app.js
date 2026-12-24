@@ -510,6 +510,7 @@ document.addEventListener("submit", (e) => {
   }
   if (f.matches("form.pcard")) {
     e.preventDefault();
+    if (e.submitter.dataset.confirm && !confirm(e.submitter.dataset.confirm)) return;
     postCard(f, e.submitter);
     return;
   }

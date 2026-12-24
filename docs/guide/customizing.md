@@ -7,9 +7,9 @@ running worktrees restart, anything it blocks) before **Apply** writes
 
 ## Settings
 
-The page has a tab for each of these:
+The page has a section for each of these; click its heading to open it:
 
-- **Stack:** the pack, and each slot's option, each a list to pick from;
+- **Pack:** the pack, and each slot's option, each a list to pick from;
   **Add another service** for one more (a second database). Switching a
   database to `none` leaves its volume behind, and the page says so.
   **Tool services** sets whether `up` starts the browser, mail and nvim
@@ -26,7 +26,7 @@ The page has a tab for each of these:
 - **nvim:** the editor's config repository and its branch or tag, when the
   project has nvim ([The editor](editor.md)).
 
-**Edit project.toml**, beside the title, opens the whole file in an
+**Edit project.toml**, in the **Project file** menu, opens the whole file in an
 editor, for anything without a control. It's checked before it's saved.
 
 Everything has a command too: `railswitch settings preview` and `settings
@@ -63,7 +63,7 @@ with no service still stops the whole worktree.
 
 To keep a tool out of `up` altogether, say a browser only system tests
 use, on a machine running several worktrees, pick **On demand** for it
-under **Tool services** on the Settings page's Pack tab, or write:
+under **Tool services** in the Settings page's Pack section, or write:
 
 ```toml
 [services.browser]
@@ -84,7 +84,7 @@ steps that the pack doesn't already do (it installs the lockfiles' gems
 and packages in `deps`, and the Rails pack's app runs `bin/rails
 db:prepare` before its server).
 
-Edit them on the Settings page's **Hooks** card (one command per line), or
+Edit them in the Settings page's **Commands** section (one command per line), or
 in `project.toml`:
 
 ```toml

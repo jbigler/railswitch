@@ -18,7 +18,7 @@ The config repository is cloned into a volume the first time nvim starts.
 Without one, nvim starts with an empty config you can build inside it. The
 config and plugins are shared by the project's worktrees.
 
-Once the table is there, the **nvim** tab in Settings edits the config
+Once the table is there, the **nvim** section in Settings edits the config
 repository and its branch or tag. A changed repository reaches the config
 volume only after `railswitch nvim reset-config`; the tab doesn't turn nvim
 on or off.

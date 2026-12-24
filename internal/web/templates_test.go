@@ -51,9 +51,10 @@ func TestTemplatesTab(t *testing.T) {
 	f.cli.set("--json template ls", templateLsJSON)
 	f.cli.set("--json template show rails-pg@2", railsPgShow)
 	body := f.do(req("GET", "/p/ftest/library", nil)).Body.String()
-	contains(t, "library", body, "<h2>Templates</h2>",
-		`<li data-template="rails-pg@2"><a href="/p/ftest/library?template=rails-pg%402"><span class="mono">rails-pg@2</span> <span class="muted">Rails with PostgreSQL</span><span class="sp"></span><span class="muted src">machine</span></a></li>`,
-		`<span class="muted src">library acme</span>`)
+	contains(t, "library", body, `data-stab="templates">Templates</button>`,
+		`<li class="fold" data-template="rails-pg@2"><a class="fold-hd" href="/p/ftest/library?template=rails-pg%402">`,
+		`<b class="mono">rails-pg@2</b><span class="fold-kind">Rails with PostgreSQL</span><span class="fold-src">machine</span></a></li>`,
+		`<span class="fold-src">library acme</span>`)
 	if strings.Contains(body, "--evil") {
 		t.Error("a malformed template ref is listed")
 	}
@@ -66,7 +67,7 @@ func TestTemplatesTab(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	body = w.Body.String()
-	contains(t, "template", body, `<li class="cur" data-template="rails-pg@2">`, `id="template-detail"`,
+	contains(t, "template", body, `<li class="fold cur" data-template="rails-pg@2">`, `id="template-detail"`,
 		"rails-pg · version 2", "web@1, pg@1", tplSHA, "rails_master_key", "Containerfile.pg-client",
 		`<tr class="ask"><td>Cache</td><td class="mono">options.cache</td><td class="mono">kv@1</td></tr>`,
 		`<tr class="ask"><td>Time zone</td><td class="mono">env.TZ</td><td class="mono">UTC</td></tr>`,
@@ -82,14 +83,14 @@ func TestTemplatesTab(t *testing.T) {
 	}
 	f.cli.fail("--json template ls", errors.New("templates broke"))
 	body = f.do(req("GET", "/p/ftest/library", nil)).Body.String()
-	contains(t, "library", body, "Templates unavailable: templates broke", "<h3>Packs</h3>")
+	contains(t, "library", body, "Templates unavailable: templates broke", `data-ref="web@1"`)
 }
 
 func TestSaveAsTemplateJob(t *testing.T) {
 	f := settingsFixture(t)
 	body := f.do(req("GET", "/p/ftest/settings", nil)).Body.String()
-	contains(t, "settings", body, `<summary class="ln dim">Save as template</summary>`,
-		`action="/p/ftest/settings/template/export" class="add-row" data-job="template-export"`, `name="version" type="number" min="1"`)
+	contains(t, "settings", body, `data-open="tpl-save">Save as template</button>`, `<dialog id="tpl-save" class="dlg">`,
+		`action="/p/ftest/settings/template/export" data-job="template-export"`, `name="version" type="number" min="1"`)
 	if strings.Contains(body, `id="template"`) {
 		t.Error("a template notice without a template")
 	}

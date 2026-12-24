@@ -66,7 +66,8 @@ func TestLibraryPage(t *testing.T) {
 	}
 	body := w.Body.String()
 	contains(t, "library", body,
-		`data-view="library"`, "<h3>Packs</h3>", "<h3>Options</h3>", "<h3>Agents</h3>",
+		`data-view="library"`, `<span class="fold-kind">Pack</span>`, `<span class="fold-kind">Option: cache</span>`, `<span class="fold-kind">Agent</span>`,
+		`data-add="new-pack"`, `data-add="new-option"`, `data-add="import"`, `id="import"`,
 		`href="/p/ftest/library?ref=local%3Akv2%401"`, `href="/p/ftest/library?ref=bot%401"`,
 		`action="/p/ftest/library/new"`, `<option value="web@1">web@1</option>`, `<option value="kv@1">kv@1</option>`,
 		`<option value="database">database</option>`,
@@ -74,18 +75,18 @@ func TestLibraryPage(t *testing.T) {
 	for ref, used := range map[string]bool{"web@1": true, "kv@1": true, "bot@1": true, "local:kv2@1": false, "pg@1": false, "local:clj@1": false} {
 		row := section(body, `data-ref="`+ref+`"`)
 		row = row[:strings.Index(row, "</li>")]
-		if got := strings.Contains(row, ">in use<"); got != used {
+		if got := strings.Contains(row, ">In use<"); got != used {
 			t.Errorf("%s: used mark %t, want %t: %s", ref, got, used, row)
 		}
 	}
-	if strings.Contains(body, "Files") {
+	if strings.Contains(body, "fold-body") {
 		t.Error("nothing picked, yet a detail shows")
 	}
 	noCSPViolation(t, "library", body)
 
 	body = f.do(req("GET", "/p/ftest/library?ref=local:kv2@1", nil)).Body.String()
 	contains(t, "local detail", body,
-		`<li class="cur" data-ref="local:kv2@1">`, "/ws/ftest/options/kv2", "KV_URL", "Point the app at KV_URL.", "16379",
+		`<li class="fold cur" data-ref="local:kv2@1"><a class="fold-hd" href="/p/ftest/library" aria-current="true">`, "/ws/ftest/options/kv2", "KV_URL", "Point the app at KV_URL.", "16379",
 		`href="/p/ftest/library/local:kv2@1/entrypoints/kv.sh"`, `href="/p/ftest/library/local:kv2@1/option.toml"`,
 		`data-add-file`, `data-base="/p/ftest/library/local:kv2@1/"`,
 	)

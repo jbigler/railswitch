@@ -115,7 +115,7 @@ export function termID(url) {
 // #hash names (a card's old id counts), else the one kept for the session,
 // else the first.
 export function settingsTab(hash, kept, tabs) {
-  const alias = { hooks: "commands", "agent-setup": "commands", import: "add" };
+  const alias = { hooks: "commands", "agent-setup": "commands", "agent-default": "commands", "tool-start": "pack", import: "add" };
   for (const t of [alias[hash] || hash, kept]) {
     if (tabs.includes(t)) return t;
   }

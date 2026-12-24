@@ -458,21 +458,27 @@ checkboxes wrap under its command together, and an add row wraps.
 ## Settings
 
 `/p/<prefix>/settings` (`Settings` in the header) edits the project's
-`project.toml`. Changes are staged, not applied: the right-hand panel
+`project.toml`. Changes are staged, not applied: a bar at the bottom
 shows what each one does before anything is written.
 
-**Left column** (D201)
+**Sections** (D201, D315)
 
-The title row has **Save as template** and **Edit project.toml** on its
-right. Under it, one line names the project, its repository, base branch
-and prefix (read-only: the prefix names every container, volume, network
-and hostname). Then come the tabs, the same bar as a worktree's: Pack,
-Firewall, Commands, Environment, Links, Tasks, Secrets and nvim. One section
-shows at a time; the page opens on the tab its address names (`#tasks`,
-`#firewall`; `#hooks` and `#agent-setup` open Commands), else the one
-last shown in this browser tab, else Pack. The staged panel stays
-beside every tab. Each section starts with a one-line note; the longer
-explanation is behind a disclosure.
+The title row names the project, its repository, base branch and prefix
+(read-only: the prefix names every container, volume, network and
+hostname), and has a **Project file** menu: **Edit project.toml** and
+**Save as template**. Under it the page is a list of sections: Pack,
+Firewall, Commands, Environment, Links, Tasks, Secrets and nvim. Each
+heading says in a few words what the section holds ("web@1 and 2
+options", "Enforce, 1 allowed host", "1 of 2 not set"), in yellow when it
+needs you. Clicking a heading opens the section under it and closes the
+one that was open; clicking it again closes it. From 1600 px the headings
+stand on the left and the open section beside them. The page opens on the
+section its address names (`#tasks`, `#firewall`; `#hooks` and
+`#agent-setup` open Commands, `#tool-start` Pack), else the one last open
+in this browser tab, else Pack. Each section starts with a one-line note;
+the longer explanation is behind a disclosure. A staged change is marked
+in its row; a blocked host you allowed, and an allowed host, variable or
+link you removed, have **Undo** there too.
 
 - **Template changed** (first, only while `overview`'s `template_update`
   is true): the template's ref and the recorded hash, and that nothing
@@ -506,7 +512,7 @@ explanation is behind a disclosure.
   `firewall.allow.add`, `firewall.allow.remove`).
   The blocked list loads after the page from
   `GET /p/<prefix>/settings/blocked` (`railswitch --json fw show`) and
-  its count shows on the Firewall tab. It is titled "Blocked", "Would be
+  its count shows on the Firewall heading ("2 to look at"). It is titled "Blocked", "Would be
   blocked under enforce" or "Blocked, or would be under enforce" by the
   containers' modes, and has one group per container (its name, its
   mode, the list its hosts go to), the most refused name first. A row
@@ -610,23 +616,28 @@ explanation is behind a disclosure.
   through nvim's firewall; **Update nvim config** in a worktree's
   Shell menu takes new commits; a changed repo reaches an existing
   config only after `railswitch nvim reset-config`. Without `[tools.nvim]`
-  the tab says the project has no nvim and links **Edit project.toml**;
-  the tab doesn't turn nvim on or off.
-- **Save as template** (the title row's button, which opens its form): a name (`[a-z][a-z0-9-]*`) and a version (a
+  the section says the project has no nvim and links **Edit project.toml**;
+  it doesn't turn nvim on or off.
+- **Save as template** (in the Project file menu; it opens a dialog): a name (`[a-z][a-z0-9-]*`) and a version (a
   whole number from 1) run `railswitch template export --name <n>
   --version <N>` as a project-level job. It writes
   `~/.config/railswitch/templates/<n>.stack/`; the CLI refuses a version
   already saved. The server refuses (400, no job) another name or
   version.
-- **Edit project.toml** (the title row) opens the raw editor (below),
+- **Edit project.toml** (in the Project file menu) opens the raw editor (below),
   for everything else: services, routes, agents, image, tools, versions.
 
-**Staged changes** (the right column, which stays in view while the left
-one scrolls, on a window wider than 800px)
+**Staged changes** (a yellow bar at the window's bottom, there only while
+something is staged)
 
-- "Staged changes · N", one card per edit: what changes (`cache: kv@1 →
-  none`, `Env BIND: "0.0.0.0" → "127.0.0.1"`, `Link Admin: added`), its
-  label and the reasons, and "Undo this change".
+- Its title line has the number of changes, the strongest label among
+  them, **Discard** (drops them all; it asks first when there is more
+  than one) and **Apply N changes**. The number folds the list under it;
+  on a phone the list starts folded. With an Install review in it the
+  list doesn't fold, so the review is on screen when you tick it.
+- The list has a row per edit: what changes (`cache: kv@1 → none`, `Env
+  BIND: "0.0.0.0" → "127.0.0.1"`, `Link Admin: added`), its label and
+  the reasons, and **Undo**.
 
   | Label | Means |
   |---|---|
@@ -635,16 +646,16 @@ one scrolls, on a window wider than 800px)
   | Data not carried over (red) | a worktree's volume is no longer mounted (left behind) or starts empty; the reasons say which, and suggest `railswitch db dump` first when a database goes |
   | Blocked (red) | the edit can't be placed or the edited project doesn't load, validate, resolve or render; the error says why |
 
-- "When you apply": project.toml is written; the units are rendered;
+- Under the rows: Apply writes project.toml and renders the units;
   running worktrees keep their containers until restarted.
 - "Restart the N affected running worktrees now" (off; shown only when a
   running worktree's units change) restarts them after the write, one at
   a time.
-- "Apply N changes" is off while any card is blocked. "See the
+- "Apply N changes" is off while any change is blocked. "See the
   project.toml diff" shows the whole change.
 - **Install review:** when the edits install a library package
   (`settings preview`'s `install`, a `lock --review` document), the
-  panel shows it under the cards with the Review update page's component
+  bar's list shows it under the rows with the Review update page's component
   (one card per package, every file as a diff from nothing, flagged
   lines marked). Apply then needs "I've read the N flagged items" ticked
   when N > 0, and posts the review's hash as `accept_install` with the
@@ -675,7 +686,7 @@ file changed since the page read it, nothing is written and the page
 offers to reload the file; your text stays in the editor until you do.
 
 Every settings action is a job of the project, so it waits for (and
-blocks) the project's other jobs. Its output shows under the panel.
+blocks) the project's other jobs. Its output shows under the sections.
 
 ## Images
 
@@ -803,19 +814,22 @@ project's. Like Tidy, the page shows at once and fetches the table
 
 ## Library
 
-`/p/<prefix>/library` (`Library` in the header) is four tabs, like
-Settings (D206): **Packages**, **Templates**, **Libraries** and **Add**
-(New pack, New option, Import a package). The tab stays for the browser
+`/p/<prefix>/library` (`Library` in the header) shows one of three
+lists, picked by the buttons beside the title (D206): **Packages**,
+**Templates** and **Libraries**. The filter keeps the rows whose text has
+what you type, in whichever list shows. The **Add** menu has New pack, New
+option and Import a package, which open their forms, and Add a library,
+which goes to the form under Libraries. The list stays for the browser
 tab's session; `#templates`, `#libraries` and `#import` in the address
-open theirs. A picked package or template shows in the right pane, which
-is narrow while it holds only jobs.
+open theirs. A row opens in place, or beside the list from 1600 px
+(D315); clicking it again closes it.
 
 Packages lists those of
-`railswitch --json pack ls`: Packs, Options (with their slot) and Agents,
+`railswitch --json pack ls`: packs, options (with their slot) and agents,
 each `built in`, `local` (the workspace's `packs/<name>/` and
 `options/<name>/`) or `library <alias>` (a library package,
 `<alias>:<name>@N`; from `pack ls`'s `library`, else the ref's prefix).
-"in use" marks the refs the project uses
+"In use" marks the refs the project uses
 (`used` of `railswitch --json project show`). A library package is
 read-only like a built-in (View; a write is refused, 422), can't be the
 start of a New pack or New option, and its page says which library it
@@ -831,11 +845,11 @@ which reads the review again and refuses (400, no job) a path that isn't
 absolute and clean, a bad name, a hash that isn't the review's now, a
 missing tick or nothing to import; then it runs `railswitch -C
 <workspace> pack import <dir> [--as <name>] --accept <hash> [--restart]`
-as a project job. A selected package's pane has **Export**: a new
+as a project job. An open package has **Export**: a new
 folder's full path, posted to `/p/<prefix>/library/export`, which runs
 `railswitch -C <workspace> pack export <ref> --to <dir>` as a job.
 
-**Libraries** (first on the page) lists the machine's package libraries
+**Libraries** lists the machine's package libraries
 from `railswitch --json library ls`: alias, status chip (`trusted`
 green; `unknown-signer`, `rotation` yellow; anything else red; "not
 fetched"), repository and branch, library id, and the last fetch (time,
@@ -1546,7 +1560,7 @@ Every action is a job (below).
   on a worktree or page it opens it. With a worktree selected, when no task
   is named exactly what the filter says, the list ends with "new task
   <filter>…" (Enter on it, the first line when nothing else matches, or a
-  click): the Settings page's Tasks tab with that name filled in.
+  click): the Settings page's Tasks section with that name filled in.
 - **Cancel** on a running job stops it.
 
 ## Jobs

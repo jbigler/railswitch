@@ -1,30 +1,30 @@
-{{define "staged"}}<section id="staged" class="staged" data-hash="{{.Hash}}" data-count="{{.Count}}"{{if .Blocked}} data-blocked{{end}}>
-<h2>Staged changes · {{.Count}}</h2>
-{{if not .Cards}}<p class="note">Nothing staged.</p>
-{{else}}{{if .Error}}<p class="red">Preview failed: {{.Error}}</p>
-{{end}}{{range .Cards}}<div class="card stagecard edge-{{.Class}}" data-index="{{.Index}}">
-<div class="stage-hd"><b>{{.Title}}</b><span class="sp"></span>{{if .Label}}<span class="chip {{.Class}}">{{.Label}}</span>{{end}}</div>
-{{if .Error}}<div class="red">{{.Error}}</div>
-{{end}}{{range .Reasons}}<div class="reason">{{.}}</div>
-{{end}}<button type="button" class="ln dim" data-undo="{{.Index}}">Undo this change</button>
-</div>
-{{end}}{{with .Install}}<section id="install-review" class="install-review">
-<h2>Install review</h2>
-<p class="note">These changes install a library package. Nothing from it is locked until you apply with this review: read every file, the flagged ones first.</p>
-{{template "review-packages" .Packages}}</section>
-{{end}}<div class="lbl">When you apply</div>
-<ol class="steps">
-<li>project.toml is written.</li>
-{{if .Install}}<li>The library packages above are locked as reviewed.</li>
-{{end}}<li>The units are rendered.</li>
-<li>Running worktrees keep their containers until restarted{{if .Restart}}, or restart now, one at a time, when ticked{{end}}.</li>
-</ol>
+{{/* staged is the bar of changes waiting for Apply, at the window's
+bottom: hidden while there are none. */}}
+{{define "staged"}}<section id="staged" class="staged" aria-label="Staged changes" data-hash="{{.Hash}}" data-count="{{.Count}}"{{if .Blocked}} data-blocked{{end}}{{if not .Cards}} hidden{{end}}>
+{{if .Cards}}<div class="stage-bar">
+<button type="button" class="stage-tog" data-stage-toggle aria-expanded="true" title="Show or hide what they do">{{icon "down"}}{{.Title}}</button>
+{{if .Error}}<span class="chip red">Preview failed</span>{{else if .Worst.Label}}<span class="chip {{.Worst.Class}}">{{.Worst.Label}}</span>{{end}}
 <form method="post" action="{{.ApplyURL}}" class="apply" data-apply{{if and .Install .Install.AckText}} data-ack-required{{end}}>
 <input type="hidden" name="hash" value="{{.Hash}}">
 {{with .Install}}<input type="hidden" name="accept_install" value="{{.Hash}}">
 {{if .AckText}}<label class="check ack"><input type="checkbox" name="ack" value="1"> {{.AckText}}</label>
-{{end}}{{end}}{{if .Restart}}<label class="check"><input type="checkbox" name="restart" value="1"> {{.Restart}} <span class="muted mono">{{.RestartWho}}</span></label>
-{{end}}<div class="btns"><button class="ln main"{{if or .Blocked (and .Install .Install.AckText)}} disabled{{end}}>{{.ApplyText}}</button></div>
+{{end}}{{end}}{{if .Restart}}<label class="check" title="{{.RestartWho}}"><input type="checkbox" name="restart" value="1"> {{.Restart}}</label>
+{{end}}<button type="button" class="ln" data-discard>Discard</button><button class="ln main"{{if or .Blocked (and .Install .Install.AckText)}} disabled{{end}}>{{.ApplyText}}</button>
 </form>
-{{if .Diff}}<details class="diff"><summary>See the project.toml diff</summary><pre class="out mono">{{.Diff}}</pre></details>
-{{end}}{{end}}</section>{{end}}
+</div>
+<div class="stage-body">
+{{if .Error}}<p class="red">Preview failed: {{.Error}}</p>
+{{end}}<ul class="stage-list">
+{{range .Cards}}<li data-index="{{.Index}}"><div><b>{{.Title}}</b>{{if .Label}} <span class="chip {{.Class}}">{{.Label}}</span>{{end}}
+{{if .Error}}<div class="red">{{.Error}}</div>
+{{end}}{{range .Reasons}}<div class="reason">{{.}}</div>
+{{end}}</div><button type="button" class="ln dim" data-undo="{{.Index}}" aria-label="Undo {{.Title}}">Undo</button></li>
+{{end}}</ul>
+{{with .Install}}<section id="install-review" class="install-review">
+<h2>Install review</h2>
+<p class="note">These changes install a library package. Nothing from it is locked until you apply with this review: read every file, the flagged ones first.</p>
+{{template "review-packages" .Packages}}</section>
+{{end}}<p class="note">Apply writes project.toml{{if .Install}}, locks the library packages above as reviewed{{end}} and renders the units. Running worktrees keep their containers until restarted{{if .Restart}}, or restart now, one at a time, when ticked: <span class="mono">{{.RestartWho}}</span>{{end}}.</p>
+{{if .Diff}}<details class="diff" data-keep="staged-diff"><summary>See the project.toml diff</summary><pre class="out mono">{{.Diff}}</pre></details>
+{{end}}</div>
+{{end}}</section>{{end}}

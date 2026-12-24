@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -67,13 +68,94 @@ func parseEdits(b []byte) ([]edit, []byte, error) {
 
 // View models.
 
-// Tabs is the Settings page's tab bar; fw-count is the blocked hosts'.
-func (settingsView) Tabs() tabsView {
-	return tabsView{Label: "Settings sections", Stab: true, Tabs: []tabView{
-		{Key: "pack", Label: "Pack"}, {Key: "firewall", Label: "Firewall", BadgeID: "fw-count"}, {Key: "commands", Label: "Commands"},
-		{Key: "env", Label: "Environment"}, {Key: "links", Label: "Links"}, {Key: "tasks", Label: "Tasks"}, {Key: "secrets", Label: "Secrets"}, {Key: "nvim", Label: "nvim"},
-	}}
+// foldView is one section's heading on the Settings page: its name and,
+// in a few words, what it holds now. BadgeID names a count the script fills.
+type foldView struct {
+	Key, Label, Sum, BadgeID string
+	Warn                     bool // something in it needs you
 }
+
+// Fold is the heading of the section key; fw-count is the blocked hosts'.
+func (v settingsView) Fold(key string) foldView {
+	f := foldView{Key: key}
+	switch key {
+	case "pack":
+		n := 0
+		for _, o := range v.Options {
+			if !o.Unused {
+				n++
+			}
+		}
+		f.Label, f.Sum = "Pack", v.Project.Pack.Ref+" and "+count(n, "option", "options")
+	case "firewall":
+		mode := v.Firewall.Effective
+		for _, m := range v.Firewall.Modes {
+			if m.Value == mode {
+				mode = m.Label
+			}
+		}
+		f.Label, f.Sum, f.BadgeID = "Firewall", mode+", "+count(len(v.Firewall.Hosts), "allowed host", "allowed hosts"), "fw-count"
+		f.Warn = v.Firewall.OptedOut
+	case "commands":
+		var has []string
+		for _, l := range [][]hookListView{v.Hooks, v.AgentSetups} {
+			for _, h := range l {
+				if h.Text != "" {
+					has = append(has, h.Name)
+				}
+			}
+		}
+		f.Label, f.Sum = "Commands", cmp.Or(strings.Join(has, ", "), "None")
+	case "env":
+		f.Label, f.Sum = "Environment", count(len(v.Project.Env), "variable", "variables")
+	case "links":
+		hidden := 0
+		for _, l := range v.Links {
+			if l.Hidden {
+				hidden++
+			}
+		}
+		f.Label, f.Sum = "Links", count(len(v.Links)-hidden, "link", "links")
+		if hidden > 0 {
+			f.Sum += fmt.Sprintf(", %d hidden", hidden)
+		}
+	case "tasks":
+		var names []string
+		for _, t := range v.Project.Tasks {
+			if t.Source != "hidden" {
+				names = append(names, t.Name)
+			}
+		}
+		f.Label, f.Sum = "Tasks", cmp.Or(strings.Join(names, ", "), "None")
+	case "secrets":
+		unset := 0
+		for _, s := range v.Secrets {
+			if !s.Set {
+				unset++
+			}
+		}
+		f.Label = "Secrets"
+		switch {
+		case v.SecretsError != "":
+			f.Sum, f.Warn = "Unavailable", true
+		case unset > 0:
+			f.Sum, f.Warn = fmt.Sprintf("%d of %d not set", unset, len(v.Secrets)), true
+		case len(v.Secrets) == 0:
+			f.Sum = "None"
+		default:
+			f.Sum = "All set"
+		}
+	case "nvim":
+		f.Label, f.Sum = "nvim", "Not in this project"
+		if n := v.Project.Nvim; n != nil {
+			f.Sum = cmp.Or(n.ConfigRepo, "No config repo")
+		}
+	}
+	return f
+}
+
+// count is n with its noun.
+func count(n int, one, many string) string { return fmt.Sprintf("%d %s", n, plural(n, one, many)) }
 
 type settingsView struct {
 	Title, Prefix string
@@ -207,7 +289,9 @@ type secretChoice struct {
 type stagedView struct {
 	Cards      []cardView
 	Count      int
-	Blocked    bool // Apply is off
+	Title      string   // "2 staged changes"
+	Worst      cardView // the strongest warning among the cards: its Label and Class
+	Blocked    bool     // Apply is off
 	Error      string
 	Hash, Diff string
 	Restart    string // "Restart the 2 affected running worktrees now"; "" for none
@@ -233,6 +317,9 @@ var impacts = map[string]struct{ label, class string }{
 	"blocked": {"Blocked", "red"},
 }
 
+// impactOrder is the labels, the strongest warning last.
+var impactOrder = []string{"none", "check", "data", "blocked"}
+
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return one
@@ -244,14 +331,14 @@ func plural(n int, one, many string) string {
 // that failed as a whole.
 func newStaged(applyURL string, show projectShow, edits []edit, doc previewDoc, err error) stagedView {
 	n := len(edits)
-	v := stagedView{Count: n, Hash: doc.Hash, Diff: doc.Diff, ApplyURL: applyURL,
+	v := stagedView{Count: n, Title: count(n, "staged change", "staged changes"), Hash: doc.Hash, Diff: doc.Diff, ApplyURL: applyURL,
 		ApplyText: fmt.Sprintf("Apply %d %s", n, plural(n, "change", "changes"))}
 	if err != nil {
 		v.Error, v.Blocked = err.Error(), true
 	} else {
 		v.Install = newInstall(doc.Install)
 	}
-	judged := map[int]editResult{}
+	judged, worst := map[int]editResult{}, -1
 	for _, r := range doc.Edits {
 		judged[r.Index] = r
 	}
@@ -264,6 +351,13 @@ func newStaged(applyURL string, show projectShow, edits []edit, doc previewDoc, 
 			}
 			c.Label, c.Class, c.Reasons, c.Error = im.label, im.class, r.Reasons, r.Error
 			v.Blocked = v.Blocked || r.Impact == "blocked" || !known
+			rank := slices.Index(impactOrder, r.Impact)
+			if !known {
+				rank = len(impactOrder)
+			}
+			if rank > worst {
+				worst, v.Worst = rank, c
+			}
 		} else {
 			v.Blocked = true
 		}

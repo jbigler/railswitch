@@ -48,13 +48,13 @@ func TestLibrariesSection(t *testing.T) {
 	}
 	body := w.Body.String()
 	contains(t, "library", body,
-		`<section class="spanel" data-spanel="libraries" id="libraries">`, `<h2>Libraries</h2>`,
-		`<h3><span class="mono">acme</span> <span class="chip green">trusted</span></h3>`,
+		`data-spanel="libraries" id="libraries" hidden>`, `data-add="add-library">Add a library</button>`,
+		`<h2><span class="mono">acme</span> <span class="chip green">trusted</span></h2>`,
 		`<dd class="mono">https://github.com/acme/lib · main</dd>`, `<dd class="mono">github.com/acme/lib</dd>`,
 		shortTime("2026-10-29T09:00:00Z")+` · serial 4 · <span class="mono">0123456789ab</span> · 2 packages`,
 		`action="/machine/libraries/fetch"`, `<input type="hidden" name="alias" value="acme">`,
 		// beta: Trust this key, with the fingerprint to check
-		`<h3><span class="mono">beta</span> <span class="chip yellow">unknown-signer</span></h3>`,
+		`<h2><span class="mono">beta</span> <span class="chip yellow">unknown-signer</span></h2>`,
 		`<b>Trust this key</b>`, `<span class="mono fp">`+fpA+`</span>`, "Check this fingerprint with the publisher",
 		`data-confirm="Trust `+fpA+` to sign beta? Packages it signs can then be installed."`,
 		// gamma: both fingerprints, the new one posted
@@ -70,7 +70,7 @@ func TestLibrariesSection(t *testing.T) {
 	)
 	for _, ref := range []string{"acme:pgx@1", "acme:django@1"} {
 		row := section(body, `data-ref="`+ref+`"`)
-		if !strings.Contains(row[:strings.Index(row, "</li>")], `<span class="muted src">library acme</span>`) {
+		if !strings.Contains(row[:strings.Index(row, "</li>")], `<span class="fold-src">library acme</span>`) {
 			t.Errorf("%s not marked as acme's: %s", ref, row)
 		}
 	}
@@ -84,7 +84,7 @@ func TestLibrariesSection(t *testing.T) {
 
 	body = f.do(req("GET", "/p/ftest/library?ref=acme%3Apgx%401", nil)).Body.String()
 	contains(t, "library package", body,
-		`<span class="mono">acme:pgx@1</span> <span class="chip">library acme</span>`,
+		`<li class="fold cur" data-ref="acme:pgx@1">`,
 		`From the library <span class="mono">acme</span> (<span class="mono">github.com/acme/lib</span>) · last fetch <span class="chip green">trusted</span>`,
 		`href="/p/ftest/library/acme:pgx@1/option.toml">View</a>`,
 	)
@@ -94,7 +94,7 @@ func TestLibrariesSection(t *testing.T) {
 
 	f.cli.fail(libLsKey, errors.New("libraries.toml: written by a newer railswitch"))
 	w = f.do(req("GET", "/p/ftest/library", nil))
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "Libraries unavailable: libraries.toml: written by a newer railswitch") || !strings.Contains(w.Body.String(), "<h3>Packs</h3>") {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Libraries unavailable: libraries.toml: written by a newer railswitch") || !strings.Contains(w.Body.String(), `data-ref="web@1"`) {
 		t.Errorf("failed library ls: %d %s", w.Code, w.Body)
 	}
 }
@@ -331,7 +331,7 @@ func TestSettingsInstallReview(t *testing.T) {
 		`nothing → <span class="mono">222222222222</span>`,
 		`<span class="dl add flagged" title="flagged: image">&#43;image = &#34;docker.io/pg:16&#34;</span>`,
 		"&lt;/pre&gt;&lt;script&gt;alert(1)&lt;/script&gt;",
-		"<li>The library packages above are locked as reviewed.</li>",
+		"locks the library packages above as reviewed",
 		`data-apply data-ack-required>`, `<input type="hidden" name="accept_install" value="`+newHash+`">`,
 		`<input type="checkbox" name="ack" value="1"> I&#39;ve read the 2 flagged items`,
 		`<button class="ln main" disabled>Apply 1 change</button>`,

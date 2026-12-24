@@ -7,7 +7,7 @@
 @media (prefers-color-scheme: dark){:root{--bg:#17161C;--bg2:#25232E;--sel:#35323F;--border:#45414F;--text:#EFEDF5;--muted:#B4AFC4;--accent:#FF9CCB;--blue:#B9B0FF;--green:#7FD49B;--yellow:#FFD35C;--purple:#C9A8FF;--red:#FF918B}}
 /* What the rest is made of: the sheet things lie on (--card), a control's
    edge (--line), the top bar. */
-:root{--card:color-mix(in srgb,var(--bg) 12%,#fff);--line:color-mix(in srgb,var(--text) 50%,var(--bg));--bar:var(--text);--bar-ink:var(--bg)}
+:root{--card:color-mix(in srgb,var(--bg2) 40%,#fff);--line:color-mix(in srgb,var(--text) 50%,var(--bg));--bar:var(--text);--bar-ink:var(--bg)}
 @media (prefers-color-scheme: dark){:root{--card:var(--bg2);--bar:color-mix(in srgb,var(--bg) 55%,#000);--bar-ink:var(--text)}}
 /* The worktrees' colours (D310; wtColour): --w while it runs, --w-soft
    stopped, each with its text. Not the theme's: they tell worktrees apart. */

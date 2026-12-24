@@ -1711,6 +1711,10 @@ The page follows the system's light or dark setting. Each mode has a
 preset and up to eight changed colours.
 
 - Presets: `wall` (the default, D312), `flexoki`, `paper`, `solar`, `contrast`.
+  In each the cards stand apart from the ground they lie on, and every
+  text colour is at least 4.5:1 on both (D319).
+- `bg` is the page's ground and `bg2` the parts set into a card; the cards
+  are a paler `bg2` in light and `bg2` itself in dark.
 - Editable tokens: `bg`, `bg2`, `text`, `muted`, `accent`, `blue`,
   `green`, `yellow`. `sel`, `border`, `purple` and `red` are fixed by the
   preset.

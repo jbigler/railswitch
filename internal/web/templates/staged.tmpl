@@ -11,7 +11,8 @@ bottom: hidden while there are none. */}}
 {{end}}{{end}}{{if .Restart}}<label class="check" title="{{.RestartWho}}"><input type="checkbox" name="restart" value="1"> {{.Restart}}</label>
 {{end}}<button type="button" class="ln" data-discard>Discard</button><button class="ln main"{{if or .Blocked (and .Install .Install.AckText)}} disabled{{end}}>{{.ApplyText}}</button>
 </form>
-</div>
+{{if and .Firewall .Restart}}<p class="stage-note">Running containers keep their current firewall until they restart. A restart stops the worktree's services for a moment. It doesn't include an on-demand agent: stop and start that one yourself.</p>
+{{end}}</div>
 <div class="stage-body">
 {{if .Error}}<p class="red">Preview failed: {{.Error}}</p>
 {{end}}<ul class="stage-list">

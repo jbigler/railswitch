@@ -54,6 +54,21 @@ set_entries() {
     | awk 'NF >= 5 { p = $3 == "6" ? "tcp" : $3 == "17" ? "udp" : $3; print $1, p, $5 }'
 }
 
+# open_addrs PID ADDR…: which of the IPv4 ADDRs the container's allow sets hold
+# now, one per line. nft lists neighbours as a range (auto-merge).
+open_addrs() {
+  local pid="$1"; shift
+  in_netns "$pid" bash -c 'for s in allow4 allowt4 allowd4; do nft -n list set inet "$0" "$s" 2>/dev/null; done' "$TABLE" \
+    | tr -d '\n' | { grep -oE 'elements = \{[^}]*\}' || true; } \
+    | sed 's/^elements = {//; s/}$//' | tr ',' '\n' \
+    | awk -v want="$*" '
+        function num(ip, p) { split(ip, p, "."); return ((p[1] * 256 + p[2]) * 256 + p[3]) * 256 + p[4] }
+        NF { split($1, r, /[-\/]/); lo[++n] = num(r[1])
+             hi[n] = $1 ~ /\// ? lo[n] + 2 ^ (32 - r[2]) - 1 : $1 ~ /-/ ? num(r[2]) : lo[n] }
+        END { for (i = split(want, w, " "); i > 0; i--) for (j = 1; j <= n; j++)
+                if (w[i] !~ /:/ && num(w[i]) >= lo[j] && num(w[i]) <= hi[j]) { print w[i]; break } }'
+}
+
 # self_firewalled reports whether container name runs a service listed in
 # SELF_FIREWALLED.
 self_firewalled() {
@@ -94,6 +109,19 @@ dns_refused() {
     | LC_ALL=C tr 'A-Z' 'a-z' \
     | awk '/^[a-z0-9-]+(\.[a-z0-9-]+)+$/ { n[$0]++; last[$0] = NR } END { for (k in n) print last[k], k, n[k] }' \
     | sort -rn | head -n 50 | cut -d' ' -f2-
+}
+
+# dns_answers CID NAME: container CID's DNS filter answers NAME now (it, or a
+# domain it is under, was allowed since the lookup it refused).
+dns_answers() {
+  local n="$2" conf
+  conf="$(cat "$DNSDIR/$1.conf" 2>/dev/null)" || return 1
+  conf="${conf,,}"
+  while :; do
+    [[ "$conf" == *"server=/$n/"* ]] && return 0
+    [[ "$n" == *.* ]] || return 1
+    n="${n#*.}"
+  done
 }
 
 # dns_add PID CID NAME…: let container CID's DNS filter answer NAMEs too,
@@ -184,7 +212,7 @@ cmd_show() {
       if [[ "$TSV" ]]; then printf 'L\t%s\t%s\t%s\t%s\n' "$name" "${lpair%:*}" "${lpair##*:}" "$lhost"
       else printf '  LAN exception (config.toml [[lan]]): %s tcp/%s  %s\n' "${lpair%:*}" "${lpair##*:}" "$lhost"; fi
     done < <(sed -n 's/^lan //p' "$f")
-    local pid entries refused rname rcount
+    local pid entries refused rname rcount open opened
     pid="$(podman inspect -f '{{.State.Pid}}' "$id")"
     entries="$( { set_entries "$pid" blocked4; set_entries "$pid" blocked6; } | sort -u)"
     refused="$(dns_refused "${id:0:12}")"
@@ -192,8 +220,9 @@ cmd_show() {
     if [[ -n "$refused" ]]; then
       [[ "$TSV" ]] || printf '  refused names (DNS filter), lookups:\n'
       while read -r rname rcount; do
-        if [[ "$TSV" ]]; then printf 'N\t%s\t%s\t%s\n' "$name" "$rname" "$rcount"
-        else printf '    %-60s %s\n' "$rname" "$rcount"; fi
+        open=""; dns_answers "${id:0:12}" "$rname" && open=open
+        if [[ "$TSV" ]]; then printf 'N\t%s\t%s\t%s\t%s\n' "$name" "$rname" "$rcount" "$open"
+        else printf '    %-60s %s%s\n' "$rname" "$rcount" "${open:+  (open now)}"; fi
       done <<<"$refused"
     fi
     if [[ -z "$entries" ]]; then
@@ -202,7 +231,10 @@ cmd_show() {
     fi
     [[ "$TSV" ]] || printf '  %s:\n' "$([[ "$mode" == log ]] && echo 'would reject under enforce' || echo rejected)"
     local addr proto port host
+    # shellcheck disable=SC2046 # one address per word
+    opened="$(open_addrs "$pid" $(cut -d' ' -f1 <<<"$entries"))" || true
     while read -r addr proto port; do
+      open=""; grep -qxF "$addr" <<<"$opened" && open=open
       host="$(timeout 2 getent hosts "$addr" 2>/dev/null | awk '{ print $2; exit }')" || true
       # A reverse name is the address owner's to choose: show it only when
       # it resolves back to the address (else Settings would offer to
@@ -211,9 +243,9 @@ cmd_show() {
         host=""
       fi
       if [[ "$TSV" ]]; then
-        printf 'R\t%s\t%s\t%s\t%s\t%s\n' "$name" "$addr" "$proto" "$port" "${host:-}"
+        printf 'R\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$addr" "$proto" "$port" "${host:-}" "$open"
       else
-        printf '    %-40s %s/%s  %s\n' "$addr" "$proto" "$port" "${host:-}"
+        printf '    %-40s %s/%s  %s%s\n' "$addr" "$proto" "$port" "${host:-}" "${open:+  (open now)}"
       fi
     done <<<"$entries"
   done < <(podman ps --format '{{.ID}} {{.Names}} {{.Networks}}')

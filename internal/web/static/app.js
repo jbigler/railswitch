@@ -1281,32 +1281,79 @@ document.addEventListener("click", (e) => {
   }
 });
 
-// allowPermanently stages host into prof's allow list and, where the row's
-// container can take a live allow, opens it there now too (D243), so it
-// works before any restart: the list reaches containers at their next start.
-function allowPermanently(row, prof, host) {
-  stage({ op: "firewall.allow.add", key: prof, value: host }, false);
-  const live = row && $("form.fw-live", row);
-  if (live) live.requestSubmit();
+// allowPermanently stages each row's host into its list and opens it now
+// where it can be (D243), so it works before any restart: the list reaches
+// containers at their next start.
+function allowPermanently(rows) {
+  for (const row of rows) stage({ op: "firewall.allow.add", key: row.dataset.prof, value: row.dataset.host }, false);
+  openLive(rows);
 }
 
-// loadBlocked swaps in the Firewall card's "Would be blocked", which the
-// server reads after the page: it inspects every container.
+// openLive opens each row's host, until a restart, in the containers it is
+// still blocked in: one job after another, since a worktree runs one at a
+// time. The list is read again when the last ends, so it says what is open.
+const opening = [];
+let openingNow = false;
+function openLive(rows) {
+  for (const row of rows) {
+    const b = $("[data-fw-live]", row);
+    if (!b || b.disabled) continue;
+    b.disabled = true;
+    b.textContent = "Opening…";
+    for (const url of row.dataset.live.split(" ")) opening.push({ url, host: row.dataset.host });
+  }
+  if (opening.length && !openingNow) openNext();
+}
+
+async function openNext() {
+  const next = opening.shift();
+  openingNow = !!next;
+  if (!next) return loadBlocked();
+  let started = false;
+  try {
+    started = await startJob(next.url, new URLSearchParams({ host: next.host, for: "restart" }), (state) => {
+      toast(state === "ok" ? next.host + " is open until the container restarts." : next.host + " was not opened. Its output is under Jobs.", state !== "ok");
+      openNext();
+    });
+  } catch {
+    toast(next.host + " was not opened: the dashboard is not reachable.", true);
+  }
+  if (!started) openNext();
+}
+
+// loadBlocked swaps in the Firewall card's blocked list, which the server
+// reads after the page: it inspects every container. Read again, it keeps
+// the ticks and the keyboard's place.
 async function loadBlocked() {
   const el = $("#fw-blocked[data-src]");
   if (!el) return;
+  const key = (row) => row.dataset.prof + " " + row.dataset.host;
   try {
     const r = await fetch(el.dataset.src, { credentials: "same-origin" });
-    if (!r.ok) return;
-    swap("fw-blocked", await r.text());
+    if (!r.ok) throw new Error(r.status);
+    const html = await r.text();
+    const ticked = new Set($$(".fw-pick:checked", el).map((box) => key(box.closest(".fw-row"))));
+    const at = el.contains(document.activeElement) && document.activeElement.getAttribute("aria-label");
+    swap("fw-blocked", html);
+    for (const row of $$(".fw-row[data-host]")) {
+      const box = $(".fw-pick", row);
+      if (box) box.checked = ticked.has(key(row));
+    }
+    syncPicks();
     const n = Number($("#fw-blocked").dataset.count || 0);
     const badge = $("#fw-count");
     badge.textContent = n + " to look at";
     badge.hidden = !n;
     syncLeft();
+    if (at) $$("#fw-blocked [aria-label]").find((x) => x.getAttribute("aria-label") === at)?.focus({ preventScroll: true });
   } catch {
-    // the dashboard went away: the placeholder stays
+    el.textContent = "Couldn't read what the firewall blocked. Reload the page to try again.";
   }
+}
+
+function syncPicks() {
+  const all = $("[data-fw-allow-selected]");
+  if (all) all.disabled = !$(".fw-pick:checked");
 }
 
 // stage puts e in the list; back (the control is at its current value
@@ -1338,6 +1385,12 @@ function stagedFor(t) {
   return staged.find((x) => target(x) === t);
 }
 
+// fwStaged is the edit staged for a row's host in its list, if any: an
+// allow and a removal have the same target.
+function fwStaged(row) {
+  return stagedFor("fw " + row.dataset.prof + " " + row.dataset.host)?.op;
+}
+
 function syncLeft() {
   const fw = $("#firewall");
   if (fw) {
@@ -1345,14 +1398,22 @@ function syncLeft() {
     const mode = e ? e.value : fw.dataset.mode;
     $$("input[name=fw-mode]", fw).forEach((r) => (r.checked = r.value === mode));
     $$("tr.fwhost", fw).forEach((row) => {
-      const gone = !!stagedFor("fw " + row.dataset.prof + " " + row.dataset.host);
+      const gone = fwStaged(row) === "firewall.allow.remove";
       row.classList.toggle("removed", gone);
       $("[data-fw-remove]", row).textContent = gone ? "Undo" : "Remove";
     });
-    $$("[data-fw-allow]", fw).forEach((b) => {
-      const on = !!stagedFor("fw " + b.dataset.prof + " " + b.dataset.host);
-      b.hidden = on;
-      b.nextElementSibling.hidden = !on;
+    $$(".fw-row[data-host]", fw).forEach((row) => {
+      const op = fwStaged(row);
+      const allow = $("[data-fw-allow]", row);
+      if (allow) {
+        allow.hidden = op === "firewall.allow.add";
+        allow.nextElementSibling.hidden = !allow.hidden;
+      }
+      const listed = $("[data-fw-listed]", row);
+      if (listed) {
+        listed.hidden = op === "firewall.allow.remove";
+        listed.nextElementSibling.hidden = !listed.hidden;
+      }
     });
   }
   $$(".sopt").forEach((row) => {
@@ -1461,6 +1522,9 @@ function syncStage() {
   const review = !!$("#install-review");
   const shut = stageShut && !review;
   $("#staged").toggleAttribute("data-shut", shut);
+  // What the keyboard moves to scrolls clear of the bar.
+  const h = $("#staged").offsetHeight;
+  document.documentElement.style.scrollPaddingBottom = h ? h + 24 + "px" : "";
   const b = $("[data-stage-toggle]");
   if (!b) return;
   b.disabled = review;
@@ -1635,13 +1699,16 @@ if (view.startsWith("settings")) {
     }
     if (t.closest("[data-secret-edit-cancel]")) return secretClose(t.closest(".srow"));
     if (t.closest("[data-fw-allow-selected]")) {
-      for (const box of $$(".fw-pick:checked")) allowPermanently(box.closest(".fw-row"), box.dataset.prof, box.dataset.host);
-      return;
+      const boxes = $$(".fw-pick:checked");
+      allowPermanently(boxes.map((box) => box.closest(".fw-row")));
+      boxes.forEach((box) => (box.checked = false));
+      return syncPicks();
     }
     const fwUndo = t.closest("[data-fw-unstage]");
     if (fwUndo) {
-      const b = fwUndo.parentElement.previousElementSibling;
-      return stage({ op: "firewall.allow.add", key: b.dataset.prof, value: b.dataset.host }, true);
+      const row = fwUndo.closest(".fw-row");
+      stage({ op: "firewall.allow.add", key: row.dataset.prof, value: row.dataset.host }, true);
+      return $("[data-fw-allow]", row).focus(); // the button pressed is gone
     }
     if (t.closest("[data-discard]")) {
       if (staged.length > 1 && !confirm(`Discard ${staged.length} staged changes?`)) return;
@@ -1672,7 +1739,13 @@ if (view.startsWith("settings")) {
       return toggle({ op: "firewall.allow.remove", key: row.dataset.prof, value: row.dataset.host });
     }
     const fwAllow = t.closest("[data-fw-allow]");
-    if (fwAllow) return allowPermanently(fwAllow.closest(".fw-row"), fwAllow.dataset.prof, fwAllow.dataset.host);
+    if (fwAllow) {
+      const row = fwAllow.closest(".fw-row");
+      allowPermanently([row]);
+      return $("[data-fw-unstage]", row).focus(); // the button pressed is gone
+    }
+    const fwLive = t.closest("[data-fw-live]");
+    if (fwLive) return openLive([fwLive.closest(".fw-row")]);
     // Hiding or removing a task takes it out of fresh_tasks and
     // terminal_tasks too: a name there with no task is a render error.
     const unfresh = (row) => {
@@ -1700,10 +1773,7 @@ if (view.startsWith("settings")) {
     if (t.name === "fw-mode") return stage({ op: "firewall.mode", value: t.value }, t.value === $("#firewall").dataset.mode);
     if (opt && opt.hasAttribute("data-pack")) return stage({ op: "pack", ref: t.value }, t.value === opt.dataset.ref);
     if (opt) return stage({ op: "option", key: opt.dataset.key, ref: t.value }, t.value === opt.dataset.ref);
-    if (t.classList.contains("fw-pick")) {
-      $("[data-fw-allow-selected]").disabled = !$(".fw-pick:checked");
-      return;
-    }
+    if (t.classList.contains("fw-pick")) return syncPicks();
     if (t.classList.contains("nvim-key")) {
       const v = t.value.trim();
       return stage({ op: "nvim.set", key: t.dataset.key, value: v }, v === t.dataset.orig);

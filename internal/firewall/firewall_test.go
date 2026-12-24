@@ -643,6 +643,64 @@ func TestHookVerifies(t *testing.T) {
 	}
 }
 
+// TestFirewallShowOpen (D316): show says which rejected addresses and refused
+// names the container reaches by now: an address in an allow set (nft lists
+// neighbours as a range), a name its DNS filter answers, itself or by a
+// domain it is under.
+func TestFirewallShowOpen(t *testing.T) {
+	bin, dir := t.TempDir(), t.TempDir()
+	shims := map[string]string{
+		"podman":  "#!/bin/bash\ncase \"$1\" in\n  ps) [[ \"$*\" == *-q* ]] && echo 0123456789abcdef || echo '0123456789ab filial-api-rails filial-api-dev' ;;\n  inspect) echo 4242 ;;\n  unshare) shift; exec \"$@\" ;;\nesac\n",
+		"nsenter": "#!/bin/bash\nwhile (( $# )) && [[ $1 != -n ]]; do shift; done\nshift\nexec \"$@\"\n",
+		"getent":  "#!/bin/bash\nexit 2\n",
+		"nft": `#!/bin/bash
+case "$*" in
+  *blocked4) echo 'elements = { 192.0.2.2 . 6 . 443, 192.0.2.9 . 6 . 443, 198.51.100.7 . 6 . 22, 104.16.0.1 . 6 . 443 }' ;;
+  *allow4) printf 'elements = { 192.0.2.1-192.0.2.3, 198.51.100.0/24,\n 203.0.113.9 }\n' ;;
+  *allowt4) echo 'type ipv4_addr' ;;
+  *allowd4) echo 'elements = { 104.16.0.1 expires 3599s }' ;;
+esac
+`,
+	}
+	for name, body := range shims {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dns := filepath.Join(dir, "state", "dns")
+	if err := os.MkdirAll(dns, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	query := "Dec 24 10:00:00 dnsmasq[7]: config %s is NXDOMAIN\n"
+	for f, body := range map[string]string{
+		filepath.Join(dir, "state", "0123456789ab"): "profiles=app\nmode=enforce\n",
+		filepath.Join(dns, "0123456789ab.conf"):     "server=//10.89.7.1\nserver=/Example.com/10.89.7.1\n",
+		filepath.Join(dns, "0123456789ab.log"):      strings.ReplaceAll(query, "%s", "api.example.com") + strings.ReplaceAll(query, "%s", "notexample.com"),
+	} {
+		if err := os.WriteFile(f, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command("bash", filepath.Join("assets", "firewall.sh"), "show")
+	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "FIREWALL_DIR="+dir, "PREFIX=filial", "WORKTREE=api", "FW_FORMAT=tsv")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("show: %v\n%s", err, out)
+	}
+	for _, want := range []string{
+		"R\tfilial-api-rails\t192.0.2.2\ttcp\t443\t\topen\n",
+		"R\tfilial-api-rails\t192.0.2.9\ttcp\t443\t\t\n",
+		"R\tfilial-api-rails\t198.51.100.7\ttcp\t22\t\topen\n",
+		"R\tfilial-api-rails\t104.16.0.1\ttcp\t443\t\topen\n",
+		"N\tfilial-api-rails\tapi.example.com\t1\topen\n",
+		"N\tfilial-api-rails\tnotexample.com\t1\t\n",
+	} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("show lacks %q:\n%s", want, out)
+		}
+	}
+}
+
 // TestFirewallAllowFor (D179): allow --for puts each address in allowt4
 // with the timeout; without it, in allow4; a range with --for is refused.
 func TestFirewallAllowFor(t *testing.T) {

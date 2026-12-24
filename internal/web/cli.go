@@ -371,7 +371,7 @@ type previewDoc struct {
 
 type editResult struct {
 	Index   int      `json:"index"`
-	Impact  string   `json:"impact"` // none, check, data or blocked
+	Impact  string   `json:"impact"` // none, check, network, data or blocked
 	Reasons []string `json:"reasons"`
 	Error   string   `json:"error"`
 }

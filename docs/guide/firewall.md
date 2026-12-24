@@ -33,13 +33,24 @@ firewall would be easy to get around. A project without agents defaults to
 
 ## Allowing a host
 
-On the Settings page, the **Firewall** section has the mode, the `app`,
-`deps` and `agent` lists, and **Blocked, or would be under enforce**: each
-address a container tried to reach, with the host it belongs to and an
-**Allow in <list>** button that stages it into the right list. Apply like
-any other Settings change. The lists are read when a container starts, so
-running worktrees pick a change up when restarted: tick the restart box to
-do it now.
+On the Settings page, the **Firewall** section has the mode, the hosts you
+allowed, and **Blocked**: each host a container was kept from, under the
+list it would go in, with the containers that asked. You have two answers:
+
+- **Allow until restart** opens it now, only in those containers. It ends
+  by itself when they restart.
+- **Allow permanently** does that too, and stages the host for the list,
+  for every container on it in every worktree. Apply it like any other
+  Settings change.
+
+A row then says where the host is open. Undoing a staged change doesn't
+close a host that is open; restarting the container does. Containers read
+their list when they start, so to have a change everywhere at once, tick
+the restart box.
+
+An agent picks the names it looks up, and how often. Allow a host for it
+because you know it needs it, not because it asked many times: anything the
+agent can read could be sent there.
 
 From the terminal:
 
@@ -55,7 +66,7 @@ picked.
 ## Moving an existing project to enforce
 
 Leave it on `log` for a while, use the app, then look at what log mode
-recorded in the Firewall tab and allow what the app really needs before
+recorded in the Firewall section and allow what the app really needs before
 switching. Hosts change behind CDNs; the lists hold names, resolved at
 each start.
 

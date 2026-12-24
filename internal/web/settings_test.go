@@ -766,7 +766,8 @@ func TestStagedWorst(t *testing.T) {
 		want    string
 	}{
 		{[3]string{"none", "none", "none"}, "No data affected"},
-		{[3]string{"check", "data", "none"}, "Data not carried over"},
+		{[3]string{"check", "network", "none"}, "Opens network access"},
+		{[3]string{"network", "data", "none"}, "Data not carried over"},
 		{[3]string{"blocked", "data", "check"}, "Blocked"},
 		{[3]string{"data", "new-label", "blocked"}, "new-label"},
 	} {

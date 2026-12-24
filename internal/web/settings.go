@@ -294,6 +294,7 @@ type stagedView struct {
 	Blocked    bool     // Apply is off
 	Error      string
 	Hash, Diff string
+	Firewall   bool   // an edit changes what containers may reach
 	Restart    string // "Restart the 2 affected running worktrees now"; "" for none
 	RestartWho string
 	ApplyText  string
@@ -313,12 +314,13 @@ type cardView struct {
 var impacts = map[string]struct{ label, class string }{
 	"none":    {"No data affected", "green"},
 	"check":   {"Check before applying", "yellow"},
+	"network": {"Opens network access", "yellow"},
 	"data":    {"Data not carried over", "red"},
 	"blocked": {"Blocked", "red"},
 }
 
 // impactOrder is the labels, the strongest warning last.
-var impactOrder = []string{"none", "check", "data", "blocked"}
+var impactOrder = []string{"none", "check", "network", "data", "blocked"}
 
 func plural(n int, one, many string) string {
 	if n == 1 {
@@ -362,6 +364,7 @@ func newStaged(applyURL string, show projectShow, edits []edit, doc previewDoc, 
 			v.Blocked = true
 		}
 		v.Cards = append(v.Cards, c)
+		v.Firewall = v.Firewall || strings.HasPrefix(e.Op, "firewall.")
 	}
 	if k := len(doc.Restart); k > 0 && err == nil {
 		v.Restart = fmt.Sprintf("Restart the %d affected running %s now", k, plural(k, "worktree", "worktrees"))

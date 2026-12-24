@@ -593,8 +593,8 @@ worktree's), docs/firewall.md. Exit 1 when `firewall.sh` refuses.
 ```json
 {"containers": [
   {"name": "masto-main-rails", "firewall": "firewalled", "profiles": ["app"], "mode": "log",
-   "rejected": [{"addr": "104.16.169.120", "proto": "tcp", "port": "443", "host": ""}],
-   "refused": [{"name": "proxy.individual.githubcopilot.com", "count": 4}],
+   "rejected": [{"addr": "104.16.169.120", "proto": "tcp", "port": "443", "host": "", "open": false}],
+   "refused": [{"name": "proxy.individual.githubcopilot.com", "count": 4, "open": true}],
    "lan": [{"addr": "192.168.1.20", "port": "443", "host": "search.home.example.com"}]}
 ]}
 ```
@@ -605,9 +605,9 @@ worktree's), docs/firewall.md. Exit 1 when `firewall.sh` refuses.
 | `firewall` | string | `firewalled`; `self` (its own in-container firewall, the browser); `none` (no hook ran: `doctor`, then restart it). |
 | `profiles` | array | Its profiles (`app`, `deps`, `agent-<name>`, `none`, …); `[]` unless firewalled. |
 | `mode` | string | `enforce`, `log` or `off`; `""` unless firewalled. |
-| `rejected` | array | What it rejected (enforce) or would have (log) since it started: `addr`, `proto`, `port`, `host` (the name the address resolves back to, `""` for none). |
+| `rejected` | array | What it rejected (enforce) or would have (log) since it started: `addr`, `proto`, `port`, `host` (the name the address resolves back to, `""` for none), `open` (D316: the container reaches it by now, since one of its allow sets holds the address). |
 | `lan` | array | The LAN addresses and TCP ports it may reach past the floor, from config.toml's `[[lan]]` (D196): `addr`, `port`, `host` (the name or address the entry gave). `[]` without one. |
-| `refused` | array | Names its DNS filter answered "no such name" (D182, D195), which never became packets and so are not in `rejected`: `name` (a host name; the container chose it), `count` (lookups its filter's log still holds). The latest first, at most 50. `[]` without a DNS filter, and for a container started before D195 until it restarts. |
+| `refused` | array | Names its DNS filter answered "no such name" (D182, D195), which never became packets and so are not in `rejected`: `name` (a host name; the container chose it), `count` (lookups its filter's log still holds), `open` (D316: the filter answers the name by now, itself or by a domain it is under). The latest first, at most 50. `[]` without a DNS filter, and for a container started before D195 until it restarts. |
 
 ## `wt ls`
 
@@ -1734,7 +1734,7 @@ prints a short summary and the diff. Exit 0 even when an edit is blocked.
 | `hash` | string | `sha256:<hex>` of the current `project.toml`; `settings apply` and `project write` take it as `--if-hash`. |
 | `diff` | string | Unified diff of `project.toml` before and after every edit that could be placed. |
 | `edits[].index` | number | Position in the edit list. |
-| `edits[].impact` | string | `none` (no data affected), `check` (an env value the app gets changes), `data` (a non-cache volume is left behind) or `blocked`. |
+| `edits[].impact` | string | `none` (no data affected), `check` (an env value the app gets changes), `network` (containers can reach more: a host new in an allow list, or a mode weaker than enforce; D316), `data` (a non-cache volume is left behind) or `blocked`. |
 | `edits[].reasons` | string[] | Why, one line each; empty for `none`. |
 | `edits[].error` | string | For `blocked`, the message; else `""`. |
 | `restart` | string[] | Registered worktrees whose app unit is active and whose rendered units the edits change. One batched `systemctl show` reads the states. |

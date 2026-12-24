@@ -20,6 +20,10 @@
 .w6{--w:#1767b3;--w-ink:#fff;--w-soft:#d3e7fa;--w-soft-ink:#0c4478}
 .w7{--w:#3c7a1f;--w-ink:#fff;--w-soft:#dcefcf;--w-soft-ink:#2a5614}
 .w8{--w:#8a2f9e;--w-ink:#fff;--w-soft:#f1daf6;--w-soft-ink:#651f76}
+.w9{--w:#7b4a21;--w-ink:#fff;--w-soft:#eeddcc;--w-soft-ink:#573212}
+.w10{--w:#22356f;--w-ink:#fff;--w-soft:#d5daec;--w-soft-ink:#1a2957}
+.w11{--w:#666a00;--w-ink:#fff;--w-soft:#eaebc0;--w-soft-ink:#474a00}
+.w12{--w:#b3152f;--w-ink:#fff;--w-soft:#fad7da;--w-soft-ink:#7d0d1f}
 @media (prefers-color-scheme: dark){
 .w0{--w:#5a5570;--w-ink:#fff;--w-soft:#35323f;--w-soft-ink:#c9c4d8}
 .w1{--w:#b01064;--w-ink:#fff;--w-soft:#451030;--w-soft-ink:#ffc2df}
@@ -30,6 +34,10 @@
 .w6{--w:#1560a6;--w-ink:#fff;--w-soft:#1a3249;--w-soft-ink:#a9d3f7}
 .w7{--w:#37701c;--w-ink:#fff;--w-soft:#22381a;--w-soft-ink:#b5e09b}
 .w8{--w:#80299a;--w-ink:#fff;--w-soft:#3a1c43;--w-soft-ink:#e9b8f5}
+.w9{--w:#70421c;--w-ink:#fff;--w-soft:#35230f;--w-soft-ink:#e0b98f}
+.w10{--w:#35498c;--w-ink:#fff;--w-soft:#1b2340;--w-soft-ink:#aebbe8}
+.w11{--w:#5c6000;--w-ink:#fff;--w-soft:#2d2f0a;--w-soft-ink:#d3d77f}
+.w12{--w:#a3132b;--w-ink:#fff;--w-soft:#431218;--w-soft-ink:#ffb3ba}
 }
 
 *{box-sizing:border-box}
@@ -463,7 +471,7 @@ body:not([data-tab=agent]) .wt .usage-card{display:none}
 @media (max-width:800px){
 .grid{grid-template-columns:minmax(0,1fr);align-content:start}
 .left{border-right:0}
-body[data-pane=list] :is(.grid,.wall)>.pane,body[data-pane=detail]:not([data-fold]) :is(.grid,.wall)>.left,body[data-pane=detail] .wall>.filter{display:none}
+body[data-pane=list] :is(.grid,.wall)>.pane,body[data-pane=detail]:not([data-fold]) :is(.grid,.wall)>.left{display:none}
 .back{display:inline-block;margin-bottom:8px}
 .tb{flex-wrap:wrap}
 /* a table wider than the window scrolls its pane, not the page */
@@ -483,14 +491,18 @@ body[data-pane=list] :is(.grid,.wall)>.pane,body[data-pane=detail]:not([data-fol
 .menu>summary::-webkit-details-marker{display:none}
 .menu-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:200px;display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 26px rgb(0 0 0/.26)}
 .menu-pop hr{width:100%;margin:4px 0;border:0;border-top:1px solid var(--border)}
+.menu-pop hr:first-child{display:none}
 .menu-pop .hb,.menu-pop form button{display:block;width:100%;text-align:left;padding:7px 12px;border-radius:9px;background:none;border:0;cursor:pointer;color:var(--text);font-weight:400;text-decoration:none;font:inherit;white-space:nowrap}
 .menu-pop .hb:hover,.menu-pop form button:hover{background:var(--sel)}
 .menu-pop form{display:block;margin:0}
 .menu-pop .danger{color:var(--red)}
 .menu-pop.rightward{left:0;right:auto}
-/* The wall: the worktree shown open at the top, the others a row each. */
-.wall{display:flex;flex-direction:column;max-width:1440px;margin:0 auto;padding:18px 24px 28px}
-.wall>.left{border:0;overflow:visible}
+/* The wall: the worktree shown open at the top, the others a row each. Its
+   list comes first in the page, as a wide window has it beside (below). */
+.wall{display:flex;flex-direction:column;padding:18px 24px 28px;reading-flow:flex-visual}
+.wall>.left{display:contents;border:0}
+.wall>.pane{order:1}
+.left>:not(.filter){order:2}
 .filter{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
 .filter h1{margin:0 14px 0 0;font-size:28px;line-height:1.1}
 .filter input{width:260px;min-width:0;height:38px;padding:0 16px;font:inherit;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:19px}
@@ -512,9 +524,13 @@ body[data-pane=list] :is(.grid,.wall)>.pane,body[data-pane=detail]:not([data-fol
 #list .wt-cell a{font-size:16px;font-weight:600;overflow-wrap:anywhere}
 #list .wt-cell :is(.br,.stacked){color:inherit}
 #list .wt-cell .br{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wt-need{display:none}
-/* The groups order the rows; their names are for screen readers. */
-#list .grp-hd th{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);border:0}
+.wt-need,.hide-list{display:none}
+/* Filled while it runs, a ring while stopped. */
+.wt-dot{display:inline-block;width:11px;height:11px;margin-right:8px;border:2px solid currentColor;border-radius:50%;background:currentColor;flex:none}
+.off .wt-dot{background:none}
+#list .wt-st{font-weight:600}
+#list .grp-hd th{padding:12px 0 2px 2px;border:0;font-size:17px;font-weight:600;color:var(--text);text-align:left}
+.grp-n{display:none;margin-left:4px;color:var(--muted);font-weight:400}
 #list .ag .need{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 11px 0 8px;border-radius:14px;background:var(--text);color:var(--bg);font-size:14px;font-weight:600;white-space:nowrap}
 #list .ag .blue{color:var(--muted)}
 #list a.pr{color:var(--text);font-weight:600}
@@ -523,7 +539,7 @@ body[data-pane=list] :is(.grid,.wall)>.pane,body[data-pane=detail]:not([data-fol
 .r-acts .ln{min-height:38px;padding:0 8px;white-space:nowrap}
 .r-acts .split>.menu>.ln{width:32px}
 .unfold{display:none}
-@media (min-width:801px){body:not([data-fold]) #list tr.sel{display:none}}
+@media (min-width:801px) and (max-width:1599px){body:not([data-fold]) #list :is(tr.sel,tbody:not(:has(tr[data-slug]:not(.sel))) .grp-hd){display:none}}
 /* Narrower, the tests and tokens go first (the detail has both), then a row
    is a card, its cells under the name. */
 @media (min-width:921px) and (max-width:1240px){
@@ -549,8 +565,8 @@ body[data-pane=list] :is(.grid,.wall)>.pane,body[data-pane=detail]:not([data-fol
 
 /* While a terminal shows (D311) the same rows are tabs over it. */
 body[data-fold] .wall{padding-top:12px}
-body[data-fold] .wall>.filter,body[data-fold] :is(.usage,.left>.note,#list :is(thead,.grp-hd,colgroup,.br,.wt-base,.wt-cell~td)){display:none}
-body[data-fold] .wall>.left{order:-1;display:flex;align-items:flex-end;gap:12px}
+body[data-fold] :is(.filter,.usage,.left>.note,#list :is(thead,.grp-hd,colgroup,.br,.wt-base,.wt-cell~td)){display:none}
+body[data-fold] .wall>.left{display:flex;align-items:flex-end;gap:12px}
 body[data-fold] #list{flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin}
 body[data-fold] #list table{display:flex;gap:6px;width:max-content;align-items:flex-end}
 body[data-fold] #list tbody:not([hidden]){display:flex;gap:6px;align-items:flex-end}
@@ -560,15 +576,80 @@ body[data-fold] #list .wt-cell a{font-size:14px;font-weight:500}
 body[data-fold] #list tr.sel td.wt-cell{height:46px;padding:0 18px}
 body[data-fold] #list tr.sel .wt-cell a{font-size:16px;font-weight:700}
 body[data-fold] .wt-need{display:inline-flex}
+body[data-fold] .wt-dot{margin:0}
 body[data-fold] .unfold{display:inline-flex;align-items:center;gap:7px;flex:none;height:38px;padding:0 6px;border:0;background:none;font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 body[data-fold] .detail{border-radius:0 14px 14px 14px}
-body[data-fold] .d-head{border-radius:0 14px 0 0;padding:10px 16px}
-body[data-fold] .d-title{flex-direction:row;align-items:center}
-body[data-fold] .d-title h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-body[data-fold] :is(.also,.dcards){display:none}
-body[data-fold] .d-acts .ln{min-height:40px;font-size:15px;padding:0 15px}
-body[data-fold] .d-acts .ln.sq{width:40px;padding:0}
-body[data-fold] .d-acts .split>.menu>.ln{width:34px}
+body[data-fold] .d-head{border-radius:0 14px 0 0}
+/* The head on one line, for the terminal's sake. */
+body[data-termed] .d-head{padding:10px 16px}
+body[data-termed] .d-title{flex-direction:row;align-items:center;gap:6px 18px}
+body[data-termed] .d-title h1{font-size:22px}
+body[data-fold][data-termed] .d-title h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body[data-termed] :is(.also,.dcards){display:none}
+body[data-termed] .d-acts .ln{min-height:40px;font-size:15px;padding:0 15px}
+body[data-termed] .d-acts .ln.sq{width:40px;padding:0}
+body[data-termed] .d-acts .split>.menu>.ln{width:34px}
+
+/* A wide window: the list stands beside the worktree, a card each, and
+   scrolls on its own; folded, it is the tabs (D313). app.js has the width. */
+@media (min-width:1600px){
+body:not([data-fold]) .wall{display:grid;grid-template-columns:400px minmax(0,1fr);gap:0 24px;align-items:start;padding-top:0}
+body:not([data-fold]) .wall>.left{display:block;position:sticky;top:var(--hd-h,0px);max-height:calc(100vh - var(--hd-h,0px));margin:0 -8px 0 -4px;padding:0 8px 18px 4px;overflow-y:auto;scroll-padding:166px 0 8px;scrollbar-width:thin}
+body:not([data-fold]) .wall>.pane{margin-top:18px}
+body:not([data-fold]) .term-panel:not(.max){height:max(24rem,calc(100vh - 11.5rem - var(--hd-h,0px)))}
+.left>.filter{position:sticky;top:0;z-index:5;margin:0 -8px 0 -4px;padding:18px 8px 8px 4px;background:var(--bg)}
+.left>.filter h1{flex:1;margin:0}
+.left>.filter .hide-list{display:inline-flex}
+.left>.filter .sp{display:none}
+.left>.filter input{flex:1 1 100%}
+.left>.filter :is(form,form .ln,.ln.main){flex:1;width:100%}
+.grp-n{display:inline}
+body:not([data-fold]) #list{
+table,tbody{display:block}
+colgroup,.br,.wt-base,.tests,.num,.prc>.muted:first-child,.wt-st.green:not(:last-child){display:none} /* the dot and the heading say running */
+thead tr{display:flex;gap:0 14px}
+thead th{width:auto;padding:0}
+thead th:not(:has(a)){display:none}
+.grp-hd,.grp-hd th{display:block}
+/* Two lines on its colour, its buttons beside them. */
+tr[data-slug]:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto 158px;margin-bottom:4px;border-radius:10px;background:var(--card)}
+tr[data-slug] td{height:auto;width:auto;padding:0}
+tr[data-slug] :is(.wt-cell,.ag,.prc){background:var(--w);color:var(--w-ink)}
+tr.off[data-slug] :is(.wt-cell,.ag,.prc){background:var(--w-soft);color:var(--w-soft-ink)}
+tr[data-slug] td.wt-cell{grid-column:1/3;display:flex;align-items:center;padding:7px 12px 1px;border-radius:10px 0 0 0}
+.wt-cell a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr[data-slug] td.ag{grid-column:1;padding:0 8px 7px 31px;border-radius:0 0 0 10px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag>div{display:inline;font-weight:400}
+.ag>div:not(.green)+div::before{content:" · "}
+.ag :is(.wt-st,.sub,.stale,.muted),.prc :is(span,a){color:inherit}
+.ag .need{padding:1px 8px;min-height:0;border-radius:10px;font-weight:600}
+.ag>.need.need::before{content:none}
+.ag .need .i{display:none}
+/* Its PR's number and checks; the tooltip and the head have the rest. */
+tr[data-slug] td.prc{grid-column:2;padding:0 12px 7px 0;font-size:0;white-space:nowrap}
+.prc :is(a,a+span){margin-left:4px;font-size:14px}
+tr[data-slug] td.r-acts{grid-column:3;grid-row:1/3;align-self:center;padding:0 8px}
+/* A stopped one is one line; its heading says the rest. */
+tr.off:not(:has(.need)){
+td.wt-cell{grid-column:1;padding:7px 12px;border-radius:10px 0 0 10px}
+td.ag{display:none}
+td.prc{grid-row:1;padding:8px 12px 0 0}
+td.r-acts{grid-row:1}
+}
+/* The one shown. */
+tr.sel[data-slug]{outline:3px solid var(--text);outline-offset:1px}
+.wt-cell a{font-size:15px}
+/* The buttons are their icons; the words stay for screen readers. */
+.r-acts>div{grid-template-columns:repeat(4,34px);gap:2px}
+.r-acts .ln{width:34px;min-height:34px;padding:0;border-color:transparent;background:none;font-size:0;gap:0}
+.r-acts .ln:hover{background:var(--sel)}
+.r-acts .ln.main{background:var(--text)}
+.r-acts .ln .i{width:18px;height:18px}
+.r-acts .split>.menu{display:none}
+.r-acts .split>.ln{border-radius:17px}
+.off .r-acts>div>:is(form,span):first-child{grid-column:1}
+}
+}
 
 /* A phone: the header scrolls away, so the terminal gets the window. */
 @media (max-width:800px){
@@ -612,6 +693,8 @@ body[data-fold] .wall>.pane{border-radius:0 14px 14px 14px;padding-bottom:14px}
 .d-head{--on:#fff;--on-ink:var(--w)}
 .w3 .d-head{--on:#23212b;--on-ink:#fff}
 @media (prefers-color-scheme: dark){.d-head{--on:color-mix(in srgb,var(--w) 22%,#0b0a0e);--on-ink:var(--w-soft-ink)}}
+/* Stopped, as pale as its row. */
+[data-stopped] .d-head{--w:var(--w-soft);--w-ink:var(--w-soft-ink);--on:var(--w-soft-ink);--on-ink:var(--w-soft)}
 .d-head :focus-visible{outline-color:var(--w-ink)}
 .also{display:flex;flex-wrap:wrap;flex:1 1 100%;gap:4px 20px}
 .also a{color:inherit;font-weight:600;text-underline-offset:4px}

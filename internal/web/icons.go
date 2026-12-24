@@ -18,6 +18,7 @@ var iconPaths = map[string]string{
 	"logs":    `<path d="M5 7h14M5 12h14M5 17h9"/>`,
 	"plus":    `<path d="M12 5v14M5 12h14"/>`,
 	"down":    `<path d="M6 9l6 6 6-6"/>`,
+	"left":    `<path d="M15 6l-6 6 6 6"/>`,
 	"more":    `<path d="M5 12h.01M12 12h.01M19 12h.01"/>`,
 	"need":    `<path d="M12 4l8 8-8 8-8-8zM12 9v4M12 15.5h.01"/>`,
 }

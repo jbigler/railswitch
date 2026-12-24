@@ -1,7 +1,7 @@
-{{/* The worktrees (D309): a row each, in three groups ordered by who needs
-you; its colour is the worktree's (D310). The one shown is hidden here in a
-wide window, as its detail stands above. While a terminal shows, the same
-rows are tabs over it (app.css, body[data-fold], D311). */}}
+{{/* The worktrees (D309, D313): a row each, in three groups; its colour is
+the worktree's (D310). In a wide window they stand beside the worktree shown;
+in a narrower one below it, without its own row. Folded, the same rows are
+tabs over it (app.css, body[data-fold], D311). */}}
 {{define "list"}}<div id="list" class="list">
 <table>
 <colgroup><col class="c-wt"><col class="c-ag"><col class="c-pr"><col class="c-te"><col class="c-tok"><col class="c-act"></colgroup>
@@ -15,9 +15,9 @@ rows are tabs over it (app.css, body[data-fold], D311). */}}
 </div>{{end}}
 
 {{define "row"}}<tr id="{{.ID}}" class="{{.Colour}}{{if .D.Stopped}} off{{end}}{{if .Sel}} sel{{end}}" data-slug="{{.Slug}}" data-filter="{{.Slug}} {{.Branch}}">
-<td class="wt-cell" title="worktree {{.StateText}}">{{if .Need}}<span class="wt-need" title="{{.AgentTitle}}">{{icon "need"}}</span>{{end}}<a href="{{.URL}}" data-row>{{.Slug}}</a>{{if .Base}} <span class="wt-base">(base)</span>{{end}}
+<td class="wt-cell" title="worktree {{.StateText}}"><span class="wt-dot" aria-hidden="true"></span>{{if .Need}}<span class="wt-need" title="{{.AgentTitle}}">{{icon "need"}}</span>{{end}}<a href="{{.URL}}" data-row>{{.Slug}}</a>{{if .Base}} <span class="wt-base">(base)</span>{{end}}
 <div class="br mono"><span class="trunc" title="{{.Branch}}">{{.Branch}}</span>{{with .Stacked}} <span class="stacked" title="position in its gh stack">≡ {{.}}</span>{{end}}</div></td>
-<td class="ag">{{if .Need}}<div class="need" title="{{.AgentTitle}}">{{icon "need"}}{{cap .AgentText}}</div>{{else if .AgentTitle}}<div class="{{.AgentClass}} sub" title="{{.AgentTitle}}">Agent {{.AgentText}}</div>{{else if .D.Stopped}}<div class="muted">Stopped</div>{{else}}<div class="muted">No agent running</div>{{end}}{{if or (eq .StateClass "red") (eq .StateClass "yellow")}}<div class="{{.StateClass}}">{{.StateGlyph}} {{.StateText}}{{if eq .StateClass "yellow"}} running{{end}}</div>{{end}}{{if .Stale}}<div class="stale">restart to apply</div>{{end}}</td>
+<td class="ag"><div class="wt-st {{.StateClass}}">{{.StateGlyph}} {{cap .StateText}}</div>{{if .Need}}<div class="need" title="{{.AgentTitle}}">{{icon "need"}}{{cap .AgentText}}</div>{{else if .AgentTitle}}<div class="{{.AgentClass}} sub" title="{{.AgentTitle}}">Agent {{.AgentText}}</div>{{else if not .D.Stopped}}<div class="muted">No agent running</div>{{end}}{{if .Stale}}<div class="stale">restart to apply</div>{{end}}</td>
 <td class="prc"{{with .PR}} title="{{.Title}}"{{end}}>{{with .PR}}<a class="pr" href="{{.URL}}" target="_blank" rel="noopener">#{{.Number}}</a>{{if .Glyph}} <span class="{{.ChecksClass}}">{{.Glyph}}</span>{{end}} <span class="{{.StateClass}}">{{.State}}</span>{{if .Review}} · <span class="{{.ReviewClass}}">{{.Review}}</span>{{end}}{{else}}<span class="muted">no PR</span>{{end}}</td>
 <td><div class="tests">{{with .Tests}}<span class="{{.Class}}" title="{{.Title}}">{{.Glyph}} {{.Text}}</span>{{if .Stale}} <span class="stale">stale</span>{{end}}{{else}}<span class="muted">—</span>{{end}}</div></td>
 <td class="num">{{or .Tokens "0"}}</td>
@@ -26,7 +26,7 @@ rows are tabs over it (app.css, body[data-fold], D311). */}}
 </tr>{{end}}
 
 {{/* A row's first button: the app with its other pages, or Start. */}}
-{{define "row-app"}}{{if .D.Stopped}}<form method="post" action="{{.D.Act "start"}}" data-post><button class="ln">{{icon "play"}}Start</button></form>{{else if .D.AppURL}}<span class="split"><a class="ln" href="{{.D.AppURL}}" target="_blank" rel="noopener">{{icon "open"}}App</a>{{with .D.Also}}<details class="menu" data-keep="also-{{$.Slug}}"><summary class="ln sq" aria-label="Other pages of {{$.Slug}}" title="Other pages of {{$.Slug}}">{{icon "down"}}</summary><div class="menu-pop">{{range .}}<a class="hb" href="{{.URL}}" target="_blank" rel="noopener">{{.Label}}</a>{{end}}</div></details>{{end}}</span>{{else}}<span></span>{{end}}{{end}}
+{{define "row-app"}}{{if .D.Stopped}}<form method="post" action="{{.D.Act "start"}}" data-post><button class="ln" title="Start {{.Slug}}">{{icon "play"}}Start</button></form>{{else if .D.AppURL}}<span class="split"><a class="ln" href="{{.D.AppURL}}" target="_blank" rel="noopener" title="Open {{.Slug}}'s app">{{icon "open"}}App</a>{{with .D.Also}}<details class="menu" data-keep="also-{{$.Slug}}"><summary class="ln sq" aria-label="Other pages of {{$.Slug}}" title="Other pages of {{$.Slug}}">{{icon "down"}}</summary><div class="menu-pop">{{range .}}<a class="hb" href="{{.URL}}" target="_blank" rel="noopener">{{.Label}}</a>{{end}}</div></details>{{end}}</span>{{else}}<span></span>{{end}}{{end}}
 
 {{/* What a ⋯ menu ends with, a row's and the detail's: the worktree's own
 actions, the ones that delete last and red. .: a detailView. */}}

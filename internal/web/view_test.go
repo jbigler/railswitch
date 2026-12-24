@@ -785,7 +785,7 @@ func TestWorktreeColours(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules := regexp.MustCompile(`(?m)^\.(w\d)\{--w:(#\w+);--w-ink:(#\w+);--w-soft:(#\w+);--w-soft-ink:(#\w+)\}$`).FindAllSubmatch(css, -1)
+	rules := regexp.MustCompile(`(?m)^\.(w\d+)\{--w:(#\w+);--w-ink:(#\w+);--w-soft:(#\w+);--w-soft-ink:(#\w+)\}$`).FindAllSubmatch(css, -1)
 	if len(rules) != 2*(wtColours+1) {
 		t.Fatalf("%d colour rules in app.css, want %d", len(rules), 2*(wtColours+1))
 	}
@@ -811,10 +811,10 @@ func TestRowActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	contains(t, "running", html, `rel="noopener"><svg class="i i-open"`, `data-term="/p/ftest/tty/feat-login/shell"`, `class="ln main" data-term="/p/ftest/tty/feat-login/agent?agent=bot"`, "</svg>Reply</button>",
+	contains(t, "running", html, `title="Open feat-login's app"><svg class="i i-open"`, "● Running</div>", `data-term="/p/ftest/tty/feat-login/shell"`, `class="ln main" data-term="/p/ftest/tty/feat-login/agent?agent=bot"`, "</svg>Reply</button>",
 		`action="/p/ftest/feat-login/act/restart"`, `action="/p/ftest/feat-login/act/stop"`, `href="/p/ftest/feat-login/down" data-dialog="down"`)
 	html, _ = render("row", newRow("ftest", fixtureRow("stopped", false, nil), "", parseSort("name")))
-	contains(t, "stopped", html, ` off"`, `action="/p/ftest/feat-login/act/up" data-post><button class="ln"><svg`)
+	contains(t, "stopped", html, ` off"`, `action="/p/ftest/feat-login/act/up" data-post><button class="ln" title="Start feat-login"><svg`, "○ Stopped</div>")
 	if strings.Contains(html, "i-open") || strings.Contains(html, "act/stop") {
 		t.Errorf("a stopped worktree's row opens its app or stops it:\n%s", html)
 	}

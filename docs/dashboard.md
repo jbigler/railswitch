@@ -184,28 +184,38 @@ checkboxes wrap under its command together, and an add row wraps.
 - **Strip:** one entry, `◆ <project> / <worktree> · <phrase>` (`needs
   permission`, `has a question`, `is waiting for your reply`), for every
   other project's worktree that needs input; click it to go there.
-- **Worktrees** (the climbing wall, D309): a line with a filter field (a
-  worktree shows while its name or branch holds the text; it is the
-  page's, so a live update keeps it), **Refresh PRs** and **New
-  worktree**; then the worktree shown, open (Detail, below); then a row
-  for each of the others. In a wide window the row of the one shown is
-  left out, as its detail stands above. The column heads **Worktree**,
-  **Agent** and **Pull request** sort.
-  - The rows are in three groups, one after another with a gap between
-    (their names are there for a screen reader): those that need you (its
+- **Worktrees** (the climbing wall, D309): a filter field (a worktree
+  shows while its name or branch holds the text; it is the page's, so a
+  live update keeps it), **Refresh PRs** and **New worktree**; the column
+  heads **Worktree**, **Agent** and **Pull request**, which sort; and a
+  row per worktree.
+  - **From 1600 px** (D313) the list stands beside the worktree shown, on
+    the left, under the header, and scrolls on its own. Its rows are
+    compact, so a dozen and more fit: two lines for a running worktree
+    (name; what its agent does or waits on, and its PR's number and
+    checks), one for a stopped one, and four icon buttons. The one shown
+    is outlined. **Hide** folds the list into a row of tabs over the
+    worktree, which then has the whole width; **Show the list** brings it
+    back. The browser remembers it, for every project.
+  - **Narrower** the worktree shown stands open at the top (Detail, below)
+    and the others are full rows under it, without its own.
+  - The rows are in three groups under their headings: **Needs you** (its
     agent needs permission, asks a question or waits for a reply, its
     request needs you or ended without a report, or the worktree failed),
-    the running (up or partial) and the stopped, each sorted by the
-    column picked. A row that changes group resends the list.
+    **Running** (up or partial) and **Stopped**, each sorted by the column
+    picked. A row that changes group resends the list. A running
+    worktree's name has a filled dot, a stopped one's a ring.
   - **Colour** (D310): each worktree has one, from its ID, so it keeps it
     for life; the base worktree's is grey. It is the ground of the row's
     name and of the open worktree's head, and a pale tint while the
-    worktree is stopped. There are eight, so a ninth worktree shares one.
+    worktree is stopped. There are twelve, so a thirteenth worktree can
+    share one.
     The colour only helps you find a worktree again: its state is always
     in words. The Colours setting doesn't change them.
   - **Columns:** the name over the branch (cut short, the full name as
-    its tooltip; `≡ 15/22` in a gh stack); what its agent does or waits
-    on, `✗ failed`, `partly up` and the like, and "restart to apply" when
+    its tooltip; `≡ 15/22` in a gh stack); its state (`Running`,
+    `2/3 running`, `Failed`, `Stopped`), what its agent does or waits on,
+    and "restart to apply" when
     its running containers were created from older units than the rendered
     ones (`overview`'s `stale`, after a settings change, say); the PR
     (number, checks, each check's newest run only, D251, so a run a
@@ -1246,8 +1256,9 @@ the one picked fills the panel while the others keep running. Closing one
 shows the one opened before it.
 
 While a terminal shows, the worktrees fold into a row of tabs above it
-(D311), each in its colour with its name and a mark when it needs you; a
-click shows that worktree. The head shrinks to one line, and the filter
+(D311; not from 1600 px, where the list stays beside it unless you hid
+it, D313), each in its colour with its name and a mark when it needs you; a
+click shows that worktree; more tabs than fit scroll sideways. The head shrinks to one line, and the filter
 and the usage chart hide, so the terminal gets the window. **Show the
 list** goes back to the Overview tab; the terminal keeps running.
 

@@ -31,6 +31,8 @@ function remember(key, value) {
   } catch {}
 }
 const noticeStore = "railswitch.notice";
+const listStore = "railswitch.list"; // "hidden": folded into tabs (D313)
+const sideList = matchMedia("(min-width:1600px)"); // app.css puts the list beside the worktree
 
 // Events.
 
@@ -111,7 +113,9 @@ function swap(id, html) {
     const job = o.closest(".job");
     if (job) scroll[job.id] = o.scrollTop + o.clientHeight >= o.scrollHeight - 4 ? null : o.scrollTop;
   });
+  const across = el.scrollLeft; // the list as tabs
   el.replaceWith(next);
+  next.scrollLeft = across;
   $$("details[data-keep]", next).forEach((d) => {
     if (d.dataset.keep in kept) d.open = kept[d.dataset.keep];
   });
@@ -389,6 +393,18 @@ document.addEventListener("click", (e) => {
   $$("details.menu[open]").forEach((d) => {
     if (!d.contains(t) || t.closest(".menu-pop a, .menu-pop button")) d.open = false;
   });
+  // The list beside the worktree folds into tabs and back (D313); where it
+  // only folds for a terminal, showing it leaves the terminal's tab.
+  const listBtn = t.closest("[data-list]");
+  if (listBtn) {
+    const hide = listBtn.dataset.list === "hide";
+    if (sideList.matches) {
+      remember(listStore, hide ? "hidden" : "");
+      termsShown();
+      $(hide ? "[data-list=show]" : "[data-list=hide]")?.focus();
+    } else showTab("overview");
+    return;
+  }
   const goTab = t.closest("[data-goto-tab]");
   if (goTab) {
     e.preventDefault();
@@ -790,8 +806,10 @@ async function restoreTerms() {
 // rest, which keep running: an agent's only on the Agent tab, where it
 // takes the Agent card's place (CSS, from body[data-agent-term]), the
 // others only on Terminals, one at a time with a switcher (D311). While one
-// shows, the list folds into tabs (CSS, from body[data-fold]). A worktree gone from the list has its panels
+// shows, the list folds into tabs (CSS, from body[data-fold]), except beside
+// the worktree, where only its own button folds it (D313). A worktree gone from the list has its panels
 // closed; each row counts its terminals, and the Terminals tab its own.
+let foldedTo = ""; // the worktree whose tab was brought into sight
 function termsShown() {
   const slug = $("#detail")?.dataset.slug || "";
   const tab = body.dataset.tab;
@@ -817,7 +835,13 @@ function termsShown() {
     if (p.hidden) p.setMax(false);
     else if (!agent) termTabs($(".term-tabs", p), shells, front);
   }
-  body.toggleAttribute("data-fold", left.some((p) => !p.hidden));
+  const shown = left.some((p) => !p.hidden);
+  body.toggleAttribute("data-termed", shown);
+  body.toggleAttribute("data-fold", sideList.matches ? recall(listStore) === "hidden" : shown);
+  // Many tabs scroll sideways: the one shown comes into sight.
+  const tabOf = body.hasAttribute("data-fold") ? slug : "";
+  if (tabOf && tabOf !== foldedTo) rows.find((r) => r.dataset.slug === tabOf)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  foldedTo = tabOf;
   const all = [...left.map((p) => ({ slug: p.dataset.slug, agent: "agent" in p.dataset })), ...parked];
   for (const r of rows) {
     const n = all.filter((t) => t.slug === r.dataset.slug).length;

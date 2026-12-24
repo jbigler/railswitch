@@ -44,7 +44,13 @@ Strip, Banner and Projects. */}}
 <body data-prefix="{{.Prefix}}" data-sel="{{.Sel}}" data-sort="{{.Sort}}" data-days="{{.Days}}" data-pane="{{.Pane}}">
 {{template "top" .}}
 <main class="wall wt">
-<div class="filter"><h1>Worktrees</h1><input id="wt-filter" type="search" placeholder="Filter worktrees" aria-label="Filter worktrees" autocomplete="off"><span class="sp"></span><form method="post" action="{{.List.RefreshURL}}" data-post><button class="ln">Refresh PRs</button></form><button type="button" class="ln main" data-open="newwt">{{icon "plus"}}New worktree</button></div>
+<section class="left" aria-label="Worktrees">
+<div class="filter"><h1>Worktrees</h1><button type="button" class="ln hide-list" data-list="hide" title="Fold the list into tabs over the worktree">{{icon "left"}}Hide</button><input id="wt-filter" type="search" placeholder="Filter worktrees" aria-label="Filter worktrees" autocomplete="off"><span class="sp"></span><form method="post" action="{{.List.RefreshURL}}" data-post><button class="ln">Refresh PRs</button></form><button type="button" class="ln main" data-open="newwt">{{icon "plus"}}New worktree</button></div>
+{{template "list" .List}}
+<button type="button" class="unfold" data-list="show" title="Terminals keep running">{{icon "logs"}}Show the list</button>
+{{template "usage" .Usage}}
+<div class="note">↑↓ moves through worktrees · P switches project · : command palette</div>
+</section>
 <section class="pane">
 <a class="back" href="{{.ListURL}}">← worktrees</a>
 {{with .Secrets}}{{template "secrets-needed" .}}{{end}}
@@ -55,12 +61,6 @@ Strip, Banner and Projects. */}}
 <section id="reqpanel" aria-label="Requests"></section>
 <div id="terms" class="terms"></div>
 <p id="terms-none" class="muted">No terminal is open in this worktree. <b>Shell</b> opens one here and the arrow beside it nvim; the <kbd>:</kbd> palette runs a task in one. A terminal keeps running when you leave the page, until you close it.</p>
-</section>
-<section class="left" aria-label="Worktrees">
-{{template "list" .List}}
-<button type="button" class="unfold" data-goto-tab="overview" title="Back to the overview; the terminal keeps running">{{icon "logs"}}Show the list</button>
-{{template "usage" .Usage}}
-<div class="note">↑↓ moves through worktrees · P switches project · : command palette</div>
 </section>
 </main>
 {{template "common-dialogs" .}}

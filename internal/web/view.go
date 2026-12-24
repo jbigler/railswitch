@@ -278,9 +278,12 @@ func stateGlyph(state string) string {
 	return "○"
 }
 
-// stateText is the worktree's state; partial says how many of its
+// stateText is the worktree's state in words; partial says how many of its
 // services (app, worker, data) are active.
 func stateText(wt worktree) string {
+	if wt.State == "up" {
+		return "running"
+	}
 	if wt.State != "partial" {
 		return wt.State
 	}
@@ -293,7 +296,7 @@ func stateText(wt worktree) string {
 			}
 		}
 	}
-	return fmt.Sprintf("%d/%d", active, n)
+	return fmt.Sprintf("%d/%d running", active, n)
 }
 
 // serviceUp reports whether a service state is running or starting: its
@@ -784,7 +787,7 @@ type rowView struct {
 }
 
 // wtColours is how many worktree colours app.css has beside the base's.
-const wtColours = 8
+const wtColours = 12
 
 // wtColour is wt's colour class (D310): w0 for the base worktree, else one
 // picked by its ID, so it keeps it while it exists.

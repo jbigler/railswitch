@@ -51,10 +51,12 @@ func TestLive(t *testing.T) {
 	 {"id":"20261224-100200-0003","files":"20261224-100200-0003","kind":"annotated","status":"waiting","text":"Make these match","annotations":2,"bytes":482113,"created_ms":1798106520000},
 	 {"id":"20261224-100300-0004","files":"20261224-100300-0004","kind":"recorded","status":"failed","text":"","duration_ms":48000,"error":"nothing was said and there is no note","bytes":8123456,"created_ms":1798106580000},
 	 {"id":"20261224-090000-0005","kind":"review","status":"done","text":"Address the review threads","summary":"Fixed both and answered them.","created_ms":1798102800000}]}`) // the Requests tab (D300)
-	// More worktrees, for the wall: one waits for a reply, one failed, two stopped.
+	// More worktrees, for the wall, 14 in all: one waits for a reply, one failed, six stopped.
 	f.cli.set("--json -C /ws/ftest overview", strings.Replace(f.cli.out["--json -C /ws/ftest overview"], `"worktrees":[`, `"worktrees":[`+
 		liveWT("cart-drawer", 3, "up", agentJSON("done", "Which icon?", true))+liveWT("search-facets", 4, "failed", agentJSON("working", "busy", false))+
-		liveWT("seo-slugs", 5, "stopped", "null")+liveWT("rails-8-1", 6, "stopped", "null"), 1))
+		liveWT("checkout-tax", 5, "up", agentJSON("working", "busy", false))+liveWT("gift-cards", 6, "up", "null")+liveWT("inventory-sync-retries", 7, "partial", agentJSON("idle", "", false))+
+		liveWT("order-exports", 8, "up", agentJSON("done", "Done", false))+liveWT("seo-slugs", 9, "stopped", "null")+liveWT("rails-8-1", 10, "stopped", "null")+
+		liveWT("admin-audit-log", 11, "stopped", "null")+liveWT("faster-images", 12, "stopped", "null")+liveWT("webhooks", 13, "stopped", "null")+liveWT("coupon-stacking", 14, "stopped", "null"), 1))
 	colours, err := json.Marshal(map[string]any{"light": map[string]any{"base": "wall", "colors": (&dashconf.File{}).Colors(false)}, "dark": map[string]any{"base": "wall", "colors": (&dashconf.File{}).Colors(true)}})
 	if err != nil {
 		t.Fatal(err)

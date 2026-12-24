@@ -3,29 +3,27 @@
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-view="library">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left">
-<div class="crumb"><a href="/p/{{.Prefix}}">← {{.Prefix}}</a></div>
-<h1>Library</h1>
+<main class="sheet settings">
+<div class="set-hd"><h1>Library</h1>{{template "tabs" .Tabs}}<span class="sp"></span>
+<input id="lib-filter" type="search" placeholder="Filter" aria-label="Filter the Library" autocomplete="off">
+<details class="menu"><summary class="ln main">{{icon "plus"}}Add{{icon "down"}}</summary><div class="menu-pop">{{if not .Error}}<button type="button" class="hb" data-add="new-pack">New pack</button><button type="button" class="hb" data-add="new-option">New option</button><button type="button" class="hb" data-add="import">Import a package</button><hr>{{end}}<button type="button" class="hb" data-add="add-library">Add a library</button></div></details></div>
 {{if .Error}}<p class="red set-error">{{.Error}}</p>
-{{end}}{{template "tabs" .Tabs}}
-<section class="spanel" data-spanel="packages">
-<p class="note">Built-in and library packages are read-only; this workspace's own are <code>local:</code>. Pick one to see its files.</p>
-{{range .Groups}}<h3>{{.Title}}</h3>
-<ul class="lib-list">
-{{range .Items}}<li{{if .Current}} class="cur"{{end}} data-ref="{{.Ref}}"><a href="{{.URL}}"><span class="mono">{{.Ref}}</span>{{if .Note}} <span class="muted">{{.Note}}</span>{{end}}<span class="sp"></span>{{if .Used}}<span class="chip green" title="This project uses it">in use</span>{{end}}<span class="muted src">{{template "lib-source" .}}</span></a></li>
-{{else}}<li class="muted">None.</li>
-{{end}}</ul>
-{{end}}</section>
-{{template "lib-templates" .}}{{template "libraries" .}}{{if not .Error}}<section class="spanel" data-spanel="add" id="import">
-<h3>New pack</h3>
+{{end}}<section data-spanel="packages" hidden>
+<p class="note">Built-in and library packages are read-only; this workspace's own are <code>local:</code>. Open one to see its files.</p>
+<ul class="folds pkgs">
+{{range .Items}}<li class="fold{{if .Current}} cur{{end}}" data-ref="{{.Ref}}"><a class="fold-hd" href="{{if .Current}}{{$.LibraryURL}}{{else}}{{.URL}}{{end}}"{{if .Current}} aria-current="true"{{end}}>{{icon "down"}}<b class="mono">{{.Ref}}</b><span class="fold-kind">{{.Kind}}</span><span class="fold-src">{{template "lib-source" .}}</span>{{if .Used}}<span class="fold-used">In use</span>{{end}}</a>{{if .Current}}{{template "lib-package" $}}{{end}}</li>
+{{else}}{{if not $.Error}}<li class="muted">None.</li>
+{{end}}{{end}}</ul>
+</section>
+{{template "lib-templates" .}}{{template "libraries" .}}{{if not .Error}}<section class="spanel adds" data-spanel="add" hidden>
+<div class="card" id="new-pack"><h2>New pack</h2>
 <form method="post" action="{{.NewURL}}" class="add-row" data-job="new-package" data-next="{{.EditorBase}}">
 <input type="hidden" name="kind" value="pack">
 <input name="name" placeholder="name" class="mono" autocomplete="off" required pattern="[a-z][a-z0-9\-]*" aria-label="Pack name">
 <select name="from" aria-label="Start from"><option value="">blank</option>{{range .CopyPacks}}<option value="{{.}}">{{.}}</option>{{end}}</select>
 <button class="ln">Create</button>
-</form>
-<h3>New option</h3>
+</form></div>
+<div class="card" id="new-option"><h2>New option</h2>
 <p class="note">A copy keeps the built-in's slot; a blank option takes the slot picked here. The manifest opens in the editor.</p>
 <form method="post" action="{{.NewURL}}" class="add-row" data-job="new-package" data-next="{{.EditorBase}}">
 <input type="hidden" name="kind" value="option">
@@ -33,19 +31,25 @@
 <select name="from" aria-label="Start from"><option value="">blank</option>{{range .CopyOptions}}<option value="{{.}}">{{.}}</option>{{end}}</select>
 <select name="slot" aria-label="Slot">{{range .Slots}}<option value="{{.}}">{{.}}</option>{{end}}</select>
 <button class="ln">Create</button>
-</form>
-<h3>Import a package</h3>
+</form></div>
+<div class="card" id="import"><h2>Import a package</h2>
 <p class="note">A folder from <code>pack export</code> or a package's Export. It becomes a <code>local:</code> package; you review every file, flagged lines included, before anything is written.</p>
 <form method="get" action="{{.ImportURL}}" class="add-row">
 <input name="dir" class="mono" required autocomplete="off" spellcheck="false" maxlength="4096" placeholder="/home/you/Downloads/rails" aria-label="Folder">
 <input name="as" class="mono lib-as" autocomplete="off" pattern="[a-z][a-z0-9\-]*" placeholder="name (its own)" aria-label="Import as">
 <button class="ln">Review</button>
-</form>
+</form></div>
 </section>
-{{end}}</section>
-<section class="pane">
-{{with .Sel}}<section class="card">
-<h2><span class="mono">{{.Ref}}</span> <span class="chip">{{if .Local}}local{{else if .Library}}library {{.Library.Alias}}{{else}}built in{{end}}</span></h2>
+{{end}}{{template "jobs" .Jobs}}
+</main>
+{{template "common-dialogs" .}}
+</body>
+</html>
+{{end}}
+
+{{/* lib-package is the open package, in its row: what it is on the left,
+its files and README on the right. */}}
+{{define "lib-package"}}{{with .Sel}}<div class="fold-body"><div class="fold-cols"><section>
 {{with .Library}}<p class="note lib-from">From the library <span class="mono">{{.Alias}}</span>{{if .ID}} (<span class="mono">{{.ID}}</span>){{end}}{{if .Status}} · last fetch <span class="chip {{.StatusClass}}">{{.Status}}</span>{{end}}. Read-only: a project installs it only through the Install review in Settings or New project.</p>
 {{end}}{{if .Error}}<p class="red set-error">{{.Error}}</p>
 {{end}}{{with .Doc}}{{if .Kind}}<dl class="kv">
@@ -59,14 +63,7 @@
 {{end}}{{with .Pin}}<dt>Pin</dt><dd><span class="mono">{{.Name}}</span> default {{.Default}}</dd>
 {{end}}{{if .Gives}}<dt>Gives</dt><dd class="mono">{{range $i, $g := .Gives}}{{if $i}}, {{end}}{{$g}}{{end}}</dd>
 {{end}}</dl>
-{{if .Readme}}<div class="lbl">README</div><pre class="out readme">{{.Readme}}</pre>
-{{end}}{{end}}{{end}}<div class="lbl">Files</div>
-<table class="set-table">
-<tbody>
-{{range .Files}}<tr><td class="mono">{{.Path}}</td><td class="muted">{{if .Size}}{{.Size}} B{{end}}{{if .Executable}} · executable{{end}}</td><td><a class="ln" href="{{.URL}}">{{if $.Sel.Local}}Edit{{else}}View{{end}}</a></td></tr>
-{{end}}</tbody>
-</table>
-<form method="post" action="{{$.ExportURL}}" class="add-row" data-job="export">
+{{end}}{{end}}<form method="post" action="{{$.ExportURL}}" class="add-row" data-job="export">
 <input type="hidden" name="ref" value="{{.Ref}}">
 <input name="to" class="mono" placeholder="/home/you/share/{{.Ref}}" autocomplete="off" spellcheck="false" required maxlength="4096" aria-label="Export to a new folder">
 <button class="ln">Export</button>
@@ -78,22 +75,23 @@
 </form>
 <p class="note">At the top: <code>Containerfile.&lt;name&gt;</code>, <code>deps.allow</code>, <code>README.md</code>, <code>&lt;name&gt;.sh</code>; or <code>entrypoints/&lt;file&gt;</code>, <code>initdb/&lt;file&gt;</code>.</p>
 {{end}}</section>
-{{end}}{{with .TemplateSel}}{{template "lib-template" .}}{{end}}{{template "jobs" .Jobs}}
-</section>
-</main>
-{{template "common-dialogs" .}}
-</body>
-</html>
-{{end}}
+<section><h2>Files</h2>
+<table class="set-table">
+<tbody>
+{{range .Files}}<tr><td class="mono">{{.Path}}</td><td class="muted">{{if .Size}}{{.Size}} B{{end}}{{if .Executable}} · executable{{end}}</td><td><a class="ln" href="{{.URL}}">{{if $.Sel.Local}}Edit{{else}}View{{end}}</a></td></tr>
+{{end}}</tbody>
+</table>
+{{with .Doc}}{{if .Readme}}<h2>README</h2><pre class="out readme">{{.Readme}}</pre>
+{{end}}{{end}}</section></div></div>
+{{end}}{{end}}
 
 {{/* lib-templates is the Templates section: `template ls`, this
 machine's templates and the libraries'. */}}
-{{define "lib-templates"}}<section class="spanel" data-spanel="templates" id="templates">
-<h2>Templates</h2>
+{{define "lib-templates"}}<section data-spanel="templates" id="templates" hidden>
 <p class="note">A template is a pack, its options and your overrides, to start a project from. Save a project as one in its Settings.</p>
 {{if .TemplatesError}}<p class="red set-error">Templates unavailable: {{.TemplatesError}}</p>
-{{end}}<ul class="lib-list">
-{{range .Templates}}<li{{if .Current}} class="cur"{{end}} data-template="{{.Ref}}"><a href="{{.URL}}"><span class="mono">{{.Ref}}</span>{{if .Description}} <span class="muted">{{.Description}}</span>{{end}}<span class="sp"></span><span class="muted src">{{.Source}}</span></a></li>
+{{end}}<ul class="folds tpls">
+{{range .Templates}}<li class="fold{{if .Current}} cur{{end}}" data-template="{{.Ref}}"><a class="fold-hd" href="{{if .Current}}{{$.LibraryURL}}{{else}}{{.URL}}{{end}}"{{if .Current}} aria-current="true"{{end}}>{{icon "down"}}<b class="mono">{{.Ref}}</b><span class="fold-kind">{{.Description}}</span><span class="fold-src">{{.Source}}</span></a>{{if .Current}}{{with $.TemplateSel}}{{template "lib-template" .}}{{end}}{{end}}</li>
 {{else}}{{if not .TemplatesError}}<li class="muted">None.</li>
 {{end}}{{end}}</ul>
 </section>
@@ -101,18 +99,16 @@ machine's templates and the libraries'. */}}
 
 {{/* lib-template is one template's `template show`: its lines,
 questions and files. */}}
-{{define "lib-template"}}<section class="card" id="template-detail">
-<h2><span class="mono">{{.Row.Ref}}</span> <span class="chip">{{.Row.Source}}</span></h2>
-{{if .Row.Description}}<p>{{.Row.Description}}</p>
-{{end}}{{if .Error}}<p class="red set-error">{{.Error}}</p>
-{{else}}{{with .Doc}}<dl class="kv">
+{{define "lib-template"}}<div class="fold-body" id="template-detail">
+{{if .Error}}<p class="red set-error">{{.Error}}</p>
+{{else}}{{with .Doc}}<div class="fold-cols"><section><dl class="kv">
 <dt>Name</dt><dd class="mono">{{$.Row.Name}} · version {{$.Row.Version}}</dd>
 <dt>Packages</dt><dd class="mono">{{range $i, $p := $.Row.Packages}}{{if $i}}, {{end}}{{$p}}{{else}}<span class="muted">none</span>{{end}}</dd>
 <dt>Content</dt><dd class="mono">{{.SHA256}}</dd>
 <dt>Secrets</dt><dd class="mono">{{range $i, $s := .Secrets}}{{if $i}}, {{end}}{{$s}}{{else}}<span class="muted">none</span>{{end}}</dd>
 <dt>Containerfiles</dt><dd class="mono">{{range $i, $c := .Containerfiles}}{{if $i}}, {{end}}{{$c}}{{else}}<span class="muted">none: the packages' defaults</span>{{end}}</dd>
 </dl>
-<div class="lbl">Questions</div>
+<h2>Questions</h2>
 <table class="set-table">
 <thead><tr><th>Asks</th><th>Sets</th><th>Default</th></tr></thead>
 <tbody>
@@ -120,10 +116,11 @@ questions and files. */}}
 {{else}}<tr><td colspan="3" class="muted">No questions: a project gets the template's lines as they are.</td></tr>
 {{end}}</tbody>
 </table>
-<div class="lbl">stack.toml</div>
+</section>
+<section><h2>stack.toml</h2>
 <pre class="out mono toml-view">{{.StackTOML}}</pre>
-{{if .Readme}}<div class="lbl">README</div><pre class="out readme">{{.Readme}}</pre>
-{{end}}{{end}}{{end}}</section>
+{{if .Readme}}<h2>README</h2><pre class="out readme">{{.Readme}}</pre>
+{{end}}</section></div>{{end}}{{end}}</div>
 {{end}}
 
 {{define "lib-source"}}{{if .Local}}local{{else if .Library}}library {{.Library}}{{else}}built in{{end}}{{end}}
@@ -131,12 +128,11 @@ questions and files. */}}
 {{/* libraries is the Libraries section: the machine's package libraries,
 Fetch, Trust this key or Confirm rotation for a fetch that waits on its
 signer, and Add library. */}}
-{{define "libraries"}}<section class="spanel" data-spanel="libraries" id="libraries">
-<h2>Libraries</h2>
+{{define "libraries"}}<section class="spanel" data-spanel="libraries" id="libraries" hidden>
 <p class="note">Signed package libraries on this machine, for every project. Its packages install once its signer is trusted, each after its Install review.</p>
 {{if .LibrariesError}}<p class="red set-error">Libraries unavailable: {{.LibrariesError}}</p>
-{{end}}{{range .Libraries}}{{$alias := .Alias}}<div class="lib-repo" data-alias="{{.Alias}}">
-<h3><span class="mono">{{.Alias}}</span> {{if .Status}}<span class="chip {{.StatusClass}}">{{.Status}}</span>{{else}}<span class="chip">not fetched</span>{{end}}</h3>
+{{end}}{{range .Libraries}}{{$alias := .Alias}}<div class="card lib-repo" data-alias="{{.Alias}}">
+<h2><span class="mono">{{.Alias}}</span> {{if .Status}}<span class="chip {{.StatusClass}}">{{.Status}}</span>{{else}}<span class="chip">not fetched</span>{{end}}</h2>
 <dl class="kv">
 <dt>Repository</dt><dd class="mono">{{.URL}}{{if .Branch}} · {{.Branch}}{{end}}</dd>
 {{if .ID}}<dt>Library</dt><dd class="mono">{{.ID}}</dd>
@@ -167,13 +163,13 @@ signer, and Add library. */}}
 </form>
 </div>
 {{else}}{{if not .LibrariesError}}<p class="muted">No libraries.</p>
-{{end}}{{end}}<h3>Add library</h3>
+{{end}}{{end}}<div class="card" id="add-library"><h2>Add a library</h2>
 <p class="note">The alias prefixes its packages' refs (<code>&lt;alias&gt;:django@1</code>). Adding fetches it; a signer not trusted yet waits here for Trust this key.</p>
 <form method="post" action="{{.LibAddURL}}" class="add-row" data-job="library-add">
 <input name="url" placeholder="https://github.com/owner/library" class="mono" autocomplete="off" spellcheck="false" required aria-label="Library URL">
 <input name="alias" placeholder="alias" class="mono" autocomplete="off" spellcheck="false" required maxlength="20" pattern="[a-z][a-z0-9\-]{0,19}" aria-label="Alias">
 <input name="branch" placeholder="branch" class="mono" autocomplete="off" spellcheck="false" aria-label="Branch (empty: the default)">
 <button class="ln">Add library</button>
-</form>
+</form></div>
 </section>
 {{end}}

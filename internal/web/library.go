@@ -41,13 +41,10 @@ const packAck = "I've read this file. A package's RUN lines run on this machine 
 // manifests is each package kind's manifest, which can't be deleted.
 var manifests = map[string]string{"pack": "pack.toml", "option": "option.toml", "agent": "agent.toml"}
 
-// Tabs is the Library page's tab bar; no Add when the catalog didn't load.
-func (v libraryView) Tabs() tabsView {
-	t := []tabView{{Key: "packages", Label: "Packages"}, {Key: "templates", Label: "Templates"}, {Key: "libraries", Label: "Libraries"}}
-	if v.Error == "" {
-		t = append(t, tabView{Key: "add", Label: "Add"})
-	}
-	return tabsView{Label: "Library sections", Stab: true, Tabs: t}
+// Tabs is the Library page's tab bar; the Add menu opens the fourth section.
+func (libraryView) Tabs() tabsView {
+	return tabsView{Label: "Library sections", Stab: true, Tabs: []tabView{
+		{Key: "packages", Label: "Packages"}, {Key: "templates", Label: "Templates"}, {Key: "libraries", Label: "Libraries"}}}
 }
 
 type libraryView struct {
@@ -58,11 +55,12 @@ type libraryView struct {
 	Banner        bannerView
 	Jobs          jobsView
 
-	Error     string
-	Groups    []libGroup
-	Sel       *libDetail
-	ImportURL string // the review of a package folder (D114)
-	ExportURL string
+	Error      string
+	Items      []libItem // packs, then options, then agents
+	Sel        *libDetail
+	LibraryURL string // the page with nothing open
+	ImportURL  string // the review of a package folder (D114)
+	ExportURL  string
 
 	Templates      []libTemplateItem
 	TemplatesError string
@@ -78,13 +76,8 @@ type libraryView struct {
 	EditorBase             string // /p/<prefix>/library/
 }
 
-type libGroup struct {
-	Title string
-	Items []libItem
-}
-
 type libItem struct {
-	Ref, URL, Note string
+	Ref, URL, Kind string // Kind: "Pack", "Option: <slot>" or "Agent"
 	Library        string // a library package's alias
 	Local, Used    bool
 	Current        bool
@@ -143,7 +136,7 @@ func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request) {
 		Title: "Library · " + p.Prefix, Prefix: p.Prefix,
 		Header: pv.Header, Projects: pv.Projects, Strip: pv.Strip, Banner: pv.Banner, Jobs: jv,
 		NewURL: libraryURL(p.Prefix) + "/new", EditorBase: libraryURL(p.Prefix) + "/",
-		ImportURL: libraryURL(p.Prefix) + "/import", ExportURL: libraryURL(p.Prefix) + "/export",
+		LibraryURL: libraryURL(p.Prefix), ImportURL: libraryURL(p.Prefix) + "/import", ExportURL: libraryURL(p.Prefix) + "/export",
 		LibAddURL: "/machine/libraries/add", LibFetchURL: "/machine/libraries/fetch", LibTrustURL: "/machine/libraries/trust",
 	}
 	if libs, err := readJSON[libraryDoc](ctx, s.c.CLI, "library", "ls"); err != nil {
@@ -163,24 +156,23 @@ func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request) {
 	used := usedRefs(ctx, s.c.CLI, p.Workspace)
 	sel := r.URL.Query().Get("ref")
 	selKind := ""
-	item := func(kind, ref, library, note string) libItem {
+	add := func(kind, ref, library, label string) {
 		if ref == sel {
 			selKind = kind
 		}
 		if library == "" {
 			library = refLibrary(ref)
 		}
-		return libItem{Ref: ref, URL: libRefURL(p.Prefix, ref), Note: note, Library: library, Local: strings.HasPrefix(ref, "local:"), Used: used[ref], Current: ref == sel}
+		v.Items = append(v.Items, libItem{Ref: ref, URL: libRefURL(p.Prefix, ref), Kind: label, Library: library, Local: strings.HasPrefix(ref, "local:"), Used: used[ref], Current: ref == sel})
 	}
-	packs, options, agents := libGroup{Title: "Packs"}, libGroup{Title: "Options"}, libGroup{Title: "Agents"}
 	for _, x := range cat.Packs {
-		packs.Items = append(packs.Items, item("pack", x.Ref, x.Library, ""))
+		add("pack", x.Ref, x.Library, "Pack")
 		if builtinRef(x.Ref) {
 			v.CopyPacks = append(v.CopyPacks, x.Ref)
 		}
 	}
 	for _, x := range cat.Options {
-		options.Items = append(options.Items, item("option", x.Ref, x.Library, x.Slot))
+		add("option", x.Ref, x.Library, "Option: "+x.Slot)
 		if builtinRef(x.Ref) {
 			v.CopyOptions = append(v.CopyOptions, x.Ref)
 		}
@@ -189,10 +181,9 @@ func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for _, x := range cat.Agents {
-		agents.Items = append(agents.Items, item("agent", x.Ref, x.Library, ""))
+		add("agent", x.Ref, x.Library, "Agent")
 	}
 	slices.Sort(v.Slots)
-	v.Groups = []libGroup{packs, options, agents}
 	if sel != "" {
 		if selKind == "" {
 			http.Error(w, "unknown package", http.StatusNotFound)

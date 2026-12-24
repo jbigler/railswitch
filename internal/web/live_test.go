@@ -21,7 +21,7 @@ import (
 // /p/ftest/settings (Firewall: a log row, an enforce row with "Allow
 // for", a data container), /p/ftest/b (the agent usage chart, and the
 // usage card on its Agent tab, and its Requests tab, /p/ftest/b#requests),
-// /p/ftest/review, /p/ftest/orchestrator, and the office at
+// /p/ftest/review, /p/ftest/library, /p/ftest/orchestrator, and the office at
 // /p/ftest/virtual-office/cyberpunk/#floor/b, whose camera holds still
 // with ?cam=x,y,z&look=x,y,z. The binary embeds static files when it is
 // built: rerun it after an edit.
@@ -33,8 +33,10 @@ func TestLive(t *testing.T) {
 	if addr == "" {
 		addr = "127.0.0.1:7799"
 	}
-	f := settingsFixture(t)
-	f.cli.set("--json -C /ws/ftest project show", strings.Replace(projectShowJSON, `"options":[`, `"firewall":{"mode":"","default":"enforce","effective":"enforce","allow":{"app":["api.example.com"],"deps":[],"agent":[]}},"options":[`, 1))
+	f := librariesFixture(t) // /p/ftest/library, with templates
+	f.cli.set("--json template ls", templateLsJSON)
+	f.cli.set("--json template show rails-pg@2", railsPgShow)
+	f.cli.set("--json -C /ws/ftest project show", strings.Replace(projectShowJSON, `"options":[`, `"firewall":{"mode":"","default":"enforce","effective":"enforce","allow":{"app":["api.example.com"],"deps":[],"agent":[]}},"used":["web@1","kv@1","bot@1"],"pack":{"ref":"web@1","choices":["web@1","local:web@1"]},"nvim":{"config_repo":"https://github.com/me/nvim-config.git","config_ref":""},"tools":[{"service":"nvim","start":"on-demand"}],"hooks":{"deps":[],"start":["bin/rails db:test:prepare"],"create":[]},"agents":[{"name":"bot","setup":["gh extension install github/gh-stack"],"default":true}],"options":[`, 1))
 	f.cli.set("--json -C /ws/ftest fw show", `{"containers":[
 	 {"name":"ftest-main-web","firewall":"firewalled","profiles":["app"],"mode":"log","rejected":[{"addr":"1.2.3.4","proto":"tcp","port":"443","host":"pay.example.com"}]},
 	 {"name":"ftest-b-web","firewall":"firewalled","profiles":["app"],"mode":"enforce","rejected":[{"addr":"1.2.3.5","proto":"tcp","port":"443","host":"api.stripe.com"}]},

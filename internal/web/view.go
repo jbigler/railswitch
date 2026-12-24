@@ -945,8 +945,8 @@ func (v detailView) Term(label string) *actionView {
 	return nil
 }
 
-// tabView is one tab; BadgeID names an empty count the script fills.
-type tabView struct{ Key, Label, BadgeID string }
+// tabView is one tab.
+type tabView struct{ Key, Label string }
 
 // Tabs is the worktree's tab bar: Tests and Database when it has them.
 func (v detailView) Tabs() tabsView {

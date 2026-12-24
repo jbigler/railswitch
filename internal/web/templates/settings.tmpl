@@ -3,26 +3,14 @@
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-view="settings" data-preview="{{.PreviewURL}}">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left">
-<div class="set-hd"><div><div class="crumb"><a href="/p/{{.Prefix}}">← {{.Prefix}}</a></div>
-<h1>Settings</h1></div><span class="sp"></span>
-{{if not .Error}}<details class="tpl-save"><summary class="ln dim">Save as template</summary>
-<div class="tpl-save-body"><form method="post" action="{{.Template.ExportURL}}" class="add-row" data-job="template-export">
-<input name="name" placeholder="name" class="mono" autocomplete="off" spellcheck="false" required pattern="[a-z][a-z0-9\-]*" aria-label="Template name">
-<input name="version" type="number" min="1" step="1" value="1" class="mono" required aria-label="Template version">
-<button class="ln">Save</button>
-</form>
-<p class="note">Writes <span class="mono">~/.config/railswitch/templates/&lt;name&gt;.stack/</span> for every project on this machine: the pack, options, pins, env and secret names as questions with this project's values as defaults, and the Containerfiles you edited. The project's name, prefix and repository stay out; so do secret values. A version already saved is refused: save a higher one.</p></div>
-</details>
-{{end}}<a class="ln dim" href="{{.FileURL}}" title="For services, routes, agents, image, tools and versions">Edit project.toml</a></div>
+<main class="sheet settings">
+<div class="set-hd"><h1>Settings</h1>{{if not .Error}}{{with .Project}}<p class="set-proj"><b>{{.Name}}</b> · <span class="mono">{{.Repo}}</span> · base <span class="mono">{{.BaseBranch}}</span> · prefix <span class="mono">{{.Prefix}}</span></p>{{end}}{{end}}<span class="sp"></span>
+<details class="menu"><summary class="ln">Project file{{icon "down"}}</summary><div class="menu-pop"><a class="hb" href="{{.FileURL}}" title="For services, routes, agents, image, tools and versions">Edit project.toml</a>{{if not .Error}}<button type="button" class="hb" data-open="tpl-save">Save as template</button>{{end}}</div></details></div>
 {{if .Error}}<p class="red set-error">project.toml: {{.Error}}</p>
-{{else}}{{with .Project}}<p class="set-proj"><b>{{.Name}}</b> · <span class="mono">{{.Repo}}</span> · base <span class="mono">{{.BaseBranch}}</span> · prefix <span class="mono">{{.Prefix}}</span></p>
-{{end}}<p class="note">Changes are staged, not applied. The panel on the right shows what each one does before anything happens.</p>
-{{template "settings-template" .Template}}{{template "tabs" .Tabs}}
-
-<section class="spanel" data-spanel="pack">
-<h2>Pack and options</h2>
+{{else}}<p class="note">Changes are staged, not applied. A bar at the bottom shows what each one does before anything happens.</p>
+{{template "settings-template" .Template}}<div class="folds">
+<section class="fold">{{template "fold-hd" (.Fold "pack")}}
+<div class="spanel fold-body" data-spanel="pack" hidden>
 <div class="sopts">{{with .Pack}}{{template "sopt" .}}{{end}}{{range .Options}}{{if not .Unused}}{{template "sopt" .}}{{end}}{{end}}</div>
 <div class="sopts unused">{{range .Options}}{{if .Unused}}{{template "sopt" .}}{{end}}{{end}}</div>
 <details class="more"><summary>Add another service</summary>
@@ -35,19 +23,19 @@
 </details>
 {{with .Project.Tools}}<h3 id="tool-start">Tool services <span class="muted">· whether <code>up</code> starts them</span></h3>
 <div class="sopts">{{range .}}<label class="tool-start-pick" data-service="{{.Service}}" data-orig="{{.Start}}"><span class="sopt-key"><b>{{.Service}}</b></span><select class="tool-start-sel" aria-label="When {{.Service}} starts"><option value="up"{{if eq .Start "up"}} selected{{end}}>Starts with up</option><option value="on-demand"{{if eq .Start "on-demand"}} selected{{end}}>On demand</option></select></label>{{end}}</div>
-<p class="note">An on-demand tool keeps its setup but stays stopped until ▶ Start on its row in a worktree's Services, or <code>railswitch start &lt;service&gt;</code>. A change restarts a running app once, at its next <code>up</code>.</p>
+<p class="note">An on-demand tool keeps its setup but stays stopped until <b>Start</b> on its row in a worktree's Services, or <code>railswitch start &lt;service&gt;</code>. A change restarts a running app once, at its next <code>up</code>.</p>
 {{end}}
-</section>
+</div></section>
 
-{{with .Firewall}}<section class="spanel" data-spanel="firewall" id="firewall" data-mode="{{.Mode}}">
-<h2>Firewall</h2>
+{{with .Firewall}}<section class="fold">{{template "fold-hd" ($.Fold "firewall")}}
+<div class="spanel fold-body" data-spanel="firewall" id="firewall" data-mode="{{.Mode}}" hidden>
 <p class="note">What each kind of container may reach outside this machine. Now: <b>{{.Effective}}</b>.</p>
 <details class="more"><summary>How the modes work</summary><p class="note">The default is {{.Default}}{{if eq .Default "enforce"}}: the project has agents, and an agent edits the code the app, its workers and installs run{{end}}. Under enforce a host not listed is blocked; log only records what enforce would block.</p></details>
 {{if .OptedOut}}<p class="yellow notice">This project has agents and its firewall is {{.Effective}}: an agent can reach the network through code the app or its workers run. Pick Default or Enforce to close that.</p>
 {{end}}
 <div class="choices fw-modes">{{range .Modes}}<label class="choice"><input type="radio" name="fw-mode" value="{{.Value}}"{{if .Current}} checked{{end}}> {{.Label}}</label>{{end}}</div>
-<div id="fw-blocked" data-src="{{.BlockedURL}}"><p class="muted">Reading what the firewall blocked…</p></div>
-<h3>Allowed hosts <span class="muted">· beyond the packages' own lists</span></h3>
+<div class="fw-two"><div id="fw-blocked" data-src="{{.BlockedURL}}"><p class="muted">Reading what the firewall blocked…</p></div>
+<div><h3>Allowed hosts <span class="muted">· beyond the packages' own lists</span></h3>
 <table class="set-table">
 <thead><tr><th>Host</th><th>For</th><th></th></tr></thead>
 <tbody>
@@ -60,9 +48,10 @@
 <select name="key" aria-label="For">{{range .Profiles}}<option value="{{.Name}}">{{.Name}} · {{.Note}}</option>{{end}}</select>
 <button class="ln" disabled>Allow</button>
 </form>
-</section>
-{{end}}<section class="spanel" data-spanel="commands" id="hooks">
-<h2>Commands</h2>
+</div></div>
+</div></section>
+{{end}}<section class="fold">{{template "fold-hd" (.Fold "commands")}}
+<div class="spanel fold-body" data-spanel="commands" id="hooks" hidden>
 <p class="note">Commands railswitch runs for you inside the containers, one per line, top to bottom.</p>
 <details class="more"><summary>How they run</summary><p class="note">Each hook command runs in its own shell in <code>/app</code>. A failing <b>deps</b> or <b>start</b> command stops the app's start; a failing <b>create</b> command runs again on the next up. Agent setup is for tools an agent's home keeps, like gh extensions and agent skills. A failing setup command is reported and the agent starts anyway; the next start goes on from it (the ones before don't run again). Setup commands run without a terminal: pass the flags that answer their questions (gh skill install: a skill or --all, and --agent). Agents are yours: templates leave them out.</p></details>
 <h3>App hooks</h3>
@@ -74,10 +63,10 @@
 {{end}}{{with .AgentSetups}}<h3 id="agent-setup">Agent setup <span class="muted">· in the agent's own container before it first starts, and again when changed</span></h3>
 {{range .}}<label class="field agent-setup cmd-row" data-agent="{{.Name}}" data-orig="{{.Text}}"><span class="mono">{{.Name}}</span>
 <textarea class="mono agent-setup-cmds" rows="2" spellcheck="false" autocomplete="off" placeholder="e.g. gh extension install github/gh-stack --force">{{.Text}}</textarea></label>
-{{end}}{{end}}</section>
+{{end}}{{end}}</div></section>
 
-<section class="spanel" data-spanel="env">
-<h2>Environment</h2>
+<section class="fold">{{template "fold-hd" (.Fold "env")}}
+<div class="spanel fold-body" data-spanel="env" hidden>
 <p class="note">The project's <code>[env]</code>, given to the app.</p>
 <table class="set-table" id="env-table">
 <thead><tr><th>Name</th><th>Value</th><th></th></tr></thead>
@@ -91,10 +80,10 @@
 <input name="value" placeholder="value" class="mono" autocomplete="off" aria-label="Value">
 <button class="ln" disabled>Add</button>
 </form>
-</section>
+</div></section>
 
-<section class="spanel" data-spanel="links">
-<h2>Worktree links</h2>
+<section class="fold">{{template "fold-hd" (.Fold "links")}}
+<div class="spanel fold-body" data-spanel="links" hidden>
 <p class="note">Links shown on each worktree. <code>{worktree.host}</code>, <code>{worktree.slug}</code> and <code>{branch}</code> are filled in per worktree.</p>
 <table class="set-table">
 <thead><tr><th>Show</th><th>Label</th><th>Address</th><th>From</th><th></th></tr></thead>
@@ -112,10 +101,10 @@
 <input name="url" placeholder="{worktree.host}/path" class="mono" autocomplete="off" required aria-label="Address">
 <button class="ln" disabled>Add</button>
 </form>
-</section>
+</div></section>
 
-<section class="spanel" data-spanel="tasks" id="tasks">
-<h2>Tasks</h2>
+<section class="fold">{{template "fold-hd" (.Fold "tasks")}}
+<div class="spanel fold-body" data-spanel="tasks" id="tasks" hidden>
 <p class="note">Commands you run from the <kbd>:</kbd> palette or <code>railswitch task &lt;name&gt;</code>. A pack task you change becomes the project's.</p>
 <details class="more"><summary>More</summary><p class="note">The project's <code>[tasks]</code> over the pack's, run in the app with <code>sh -c</code> in <code>/app</code>. Hide keeps a pack task from the list (<code>name = ""</code>); Show brings it back. A task with New container ticked (<code>fresh_tasks</code>) always runs in a throwaway container of the app image, never the running app: for a watcher such as retest. A task with Terminal ticked (<code>terminal_tasks</code>) opens in a terminal panel from the <kbd>:</kbd> palette, not as a job: for anything you watch or type into.</p></details>
 {{$pack := .Project.Pack.Name}}<ul class="srows tasks">
@@ -133,10 +122,10 @@
 <label class="fresh"><input type="checkbox" name="terminal"> Terminal</label>
 <button class="ln" disabled>Add</button></span>
 </form>
-</section>
+</div></section>
 
-<section class="spanel" data-spanel="secrets">
-<h2>Secrets</h2>
+<section class="fold">{{template "fold-hd" (.Fold "secrets")}}
+<div class="spanel fold-body" data-spanel="secrets" hidden>
 <p class="note">A value goes to podman on stdin and is never shown again. Secrets act at once; they are not staged. Running containers get a new value, new services or delivery, or lose a removed secret when they restart.</p>
 <dl class="secret-kinds">
 <dt>File</dt><dd>Mounted read-only at <span class="mono">/run/secrets/&lt;name&gt;</span> in the services that receive it; the app reads the file. The value stays out of the environment, which every child process inherits and error reports and <span class="mono">env</span> dumps show. Prefer it.</dd>
@@ -173,10 +162,10 @@
 <div class="btns"><button class="ln main">Add secret</button></div>
 </form>
 </details>
-</section>
+</div></section>
 
-<section class="spanel" data-spanel="nvim" id="nvim">
-<h2>nvim</h2>
+<section class="fold">{{template "fold-hd" (.Fold "nvim")}}
+<div class="spanel fold-body" data-spanel="nvim" id="nvim" hidden>
 {{with .Project.Nvim}}<p class="note">nvim's config is a git repository, cloned into a volume that every worktree's nvim shares the first time nvim starts.</p>
 <div class="nvim-grid">
 <label for="nvim-repo">Config repo</label><input id="nvim-repo" class="mono nvim-key" data-key="config_repo" data-orig="{{.ConfigRepo}}" value="{{.ConfigRepo}}" placeholder="https://github.com/you/nvim-config.git" autocomplete="off" spellcheck="false">
@@ -184,21 +173,31 @@
 </div>
 <ul class="note nvim-notes">
 <li>The repo's host is allowed through nvim's firewall. A private repo on github.com uses the <span class="mono">github_token</span> secret given to nvim.</li>
-<li>To take new commits, use <b>Update nvim config</b> in a worktree's <b>Terminal ▾</b> menu.</li>
+<li>To take new commits, use <b>Update nvim config</b> in a worktree's <b>Shell</b> menu.</li>
 <li>An existing config stays as it is when the repo changes: run <code>railswitch nvim reset-config</code> to clone the new one at the next start.</li>
 </ul>
 {{else}}<p class="note">This project has no nvim. Add a <code>[tools.nvim]</code> table with <a href="{{$.FileURL}}">Edit project.toml</a> to turn it on.</p>
-{{end}}</section>
-{{end}}</section>
-<section class="pane">
+{{end}}</div></section>
+</div>
+{{end}}{{template "jobs" .Jobs}}
 {{template "staged" .Staged}}
-{{template "jobs" .Jobs}}
-</section>
 </main>
-{{template "common-dialogs" .}}
+{{if not .Error}}<dialog id="tpl-save" class="dlg">
+<h2>Save as template</h2>
+<form method="post" action="{{.Template.ExportURL}}" data-job="template-export">
+<label>Name <input name="name" class="mono" autocomplete="off" spellcheck="false" required pattern="[a-z][a-z0-9\-]*"></label>
+<label>Version <input name="version" type="number" min="1" step="1" value="1" class="mono" required></label>
+<p class="note">Writes <span class="mono">~/.config/railswitch/templates/&lt;name&gt;.stack/</span> for every project on this machine: the pack, options, pins, env and secret names as questions with this project's values as defaults, and the Containerfiles you edited. The project's name, prefix and repository stay out; so do secret values. A version already saved is refused: save a higher one.</p>
+<div class="btns"><button type="button" class="ln" data-cancel>Cancel</button><button class="ln main">Save</button></div>
+</form>
+</dialog>
+{{end}}{{template "common-dialogs" .}}
 </body>
 </html>
 {{end}}
+
+{{/* fold-hd is a section's heading, which opens it: a foldView. */}}
+{{define "fold-hd"}}<h2 class="fold-h"><button type="button" class="fold-hd" data-stab="{{.Key}}" aria-expanded="false">{{icon "down"}}<b>{{.Label}}</b><span class="fold-sum{{if .Warn}} yellow{{end}}">{{.Sum}}</span>{{with .BadgeID}}<span class="badge" id="{{.}}" hidden></span>{{end}}</button></h2>{{end}}
 
 {{/* settings-template is the notice of a template that changed since
 the project was made from it; Accept records its new version. */}}
@@ -225,7 +224,7 @@ page: a group per container, the most refused name first. */}}
 {{if .Groups}}{{range .Groups}}<section class="fw-grp" aria-label="{{.Container}}">
 <div class="fw-grp-hd"><span class="mono">{{.Container}}</span> <span class="chip">{{.Mode}}</span> <span class="muted">{{if .Profile}}goes to the {{.Profile}} list{{else}}a data container{{end}}</span></div>
 <ul class="fw-list">
-{{range .Rows}}<li class="fw-row"><span class="pick">{{if .CanList}}<input type="checkbox" class="fw-pick" data-prof="{{.Profile}}" data-host="{{.Host}}" aria-label="Select {{.Host}}">{{end}}</span><span class="fw-host mono">{{if .Host}}{{.Host}}{{else}}{{.Addr}}{{end}}</span><span class="fw-meta">{{.Reason}}{{with .Tries}} · {{.}}{{end}}</span>{{if .Own}}<span class="fw-why">this project's own service: nothing to allow</span>{{else if .CanList}}<span class="fw-acts">{{if .Service}}<form class="fw-live" method="post" action="/p/{{$.Prefix}}/{{.Slug}}/fw-allow/{{.Service}}" data-post><input type="hidden" name="host" value="{{.Host}}"><input type="hidden" name="for" value="restart"><button class="ln quiet" title="Open it now in this running container only. Nothing is saved; it ends when the container restarts.">Allow until restart</button></form>{{else}}<span class="fw-next">from its next start</span>{{end}}<button type="button" class="ln" data-fw-allow data-prof="{{.Profile}}" data-host="{{.Host}}" title="Add it to the {{.Profile}} list in project.toml (staged: Apply writes it){{if .Service}} and open it now in this container{{end}}. Every {{.Profile}} container gets it from its next start.">Allow permanently</button></span>{{else if not .Profile}}<span class="fw-why">a data container: nothing to allow</span>{{else}}<span class="fw-why">no host name: add the host by hand</span>{{end}}</li>
+{{range .Rows}}<li class="fw-row"><span class="pick">{{if .CanList}}<input type="checkbox" class="fw-pick" data-prof="{{.Profile}}" data-host="{{.Host}}" aria-label="Select {{.Host}}">{{end}}</span><span class="fw-host mono">{{if .Host}}{{.Host}}{{else}}{{.Addr}}{{end}}</span><span class="fw-meta">{{.Reason}}{{with .Tries}} · {{.}}{{end}}</span>{{if .Own}}<span class="fw-why">this project's own service: nothing to allow</span>{{else if .CanList}}<span class="fw-acts">{{if .Service}}<form class="fw-live" method="post" action="/p/{{$.Prefix}}/{{.Slug}}/fw-allow/{{.Service}}" data-post><input type="hidden" name="host" value="{{.Host}}"><input type="hidden" name="for" value="restart"><button class="ln quiet" title="Open it now in this running container only. Nothing is saved; it ends when the container restarts.">Allow until restart</button></form>{{else}}<span class="fw-next">from its next start</span>{{end}}<button type="button" class="ln" data-fw-allow data-prof="{{.Profile}}" data-host="{{.Host}}" title="Add it to the {{.Profile}} list in project.toml (staged: Apply writes it){{if .Service}} and open it now in this container{{end}}. Every {{.Profile}} container gets it from its next start.">Allow permanently</button><span class="fw-staged" hidden><b>Staged</b> <button type="button" class="ln quiet" data-fw-unstage>Undo</button></span></span>{{else if not .Profile}}<span class="fw-why">a data container: nothing to allow</span>{{else}}<span class="fw-why">no host name: add the host by hand</span>{{end}}</li>
 {{end}}</ul>
 </section>
 {{end}}{{else}}<p class="muted">Nothing blocked since the containers started.</p>

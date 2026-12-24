@@ -130,7 +130,7 @@ func TestSettingsPageRenders(t *testing.T) {
 		`<input name="env" class="mono" autocomplete="off" value="API_KEY"`,
 		`name="services" value="web"`, `name="services" value="db"`,
 		`data-preview="/p/ftest/settings/preview"`, `action="/p/ftest/settings/secret"`, `href="/p/ftest/settings/file"`,
-		"Nothing staged.",
+		`data-count="0" hidden>`, `data-open="tpl-save"`,
 		`data-view="settings"`,
 		`<form class="add-row" data-stage="service">`, `<option value="local:kv2@1">local:kv2@1</option>`,
 	} {
@@ -169,7 +169,7 @@ func TestSettingsTasks(t *testing.T) {
 	f.cli.set("--json -C /ws/ftest project show", strings.Replace(projectShowJSON, `"options":[`, `"pack":{"ref":"local:filial-rails@1","choices":["local:filial-rails@1"]},"options":[`, 1))
 	body := f.do(req("GET", "/p/ftest/settings?task=db:seed", nil)).Body.String()
 	for _, want := range []string{
-		`<section class="spanel" data-spanel="tasks" id="tasks">`, `<button type="button" data-stab="tasks">Tasks</button>`,
+		`data-spanel="tasks" id="tasks" hidden>`, `data-stab="tasks" aria-expanded="false">`,
 		`data-name="console" data-source="hidden" data-command=""`, `<span class="mono muted t-ro">bin/rails console</span>`, "filial-rails pack task, hidden", "data-task-restore", ">Show</button>",
 		`data-name="lint" data-source="project"`, `value="bin/rubocop"`, `<button type="button" class="ln quiet" data-task-remove>Remove</button>`,
 		`data-name="test" data-source="project"`, "project, replaces the filial-rails pack's", `bin/rails test">Use filial-rails pack's command</button>`, "from the filial-rails pack",
@@ -224,7 +224,7 @@ func TestSettingsPreviewPost(t *testing.T) {
 	}
 	body := w.Body.String()
 	for _, want := range []string{
-		`id="staged"`, "Staged changes · 3", "data-blocked",
+		`id="staged"`, "3 staged changes", "data-blocked", "data-discard",
 		"cache: kv@1 → none", `Env BIND: &#34;0.0.0.0&#34; → &#34;127.0.0.1&#34;`, "Link Admin: added, {worktree.host}/admin",
 		`<span class="chip red">Data not carried over</span>`, "volume cache-data is left behind",
 		`<span class="chip yellow">Check before applying</span>`, "BIND changes for web",
@@ -260,7 +260,7 @@ func TestSettingsPreviewPost(t *testing.T) {
 	}
 	// Nothing staged: the empty panel, without a preview.
 	w = f.do(jsonPost("/p/ftest/settings/preview", `[]`))
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "Nothing staged.") {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `data-count="0" hidden>`) {
 		t.Errorf("empty: %d %s", w.Code, w.Body)
 	}
 	if n := f.cli.count(previewKey); n != before {
@@ -662,7 +662,7 @@ func TestPackName(t *testing.T) {
 func TestSettingsNvim(t *testing.T) {
 	f := settingsFixture(t)
 	body := f.do(req("GET", "/p/ftest/settings", nil)).Body.String()
-	for _, want := range []string{`<button type="button" data-stab="nvim">nvim</button>`, `data-spanel="nvim"`, "This project has no nvim", "[tools.nvim]"} {
+	for _, want := range []string{`data-stab="nvim" aria-expanded="false">`, `data-spanel="nvim"`, "This project has no nvim", "[tools.nvim]"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no nvim: page lacks %q", want)
 		}
@@ -724,5 +724,58 @@ func TestSettingsToolStart(t *testing.T) {
 	body = f.do(jsonPost("/p/ftest/settings/preview", list)).Body.String()
 	if want := "mail: starts on demand, not with up"; !strings.Contains(body, want) {
 		t.Errorf("staged lacks %q: %s", want, body)
+	}
+}
+
+// Each section's heading says what it holds, and warns where it needs you.
+func TestSettingsFold(t *testing.T) {
+	v := settingsView{
+		Project: projectShow{Pack: packRow{Ref: "rails@1"}, Env: []envRow{{Name: "A"}}, Tasks: []task{{Name: "test"}, {Name: "old", Source: "hidden"}, {Name: "lint"}}},
+		Options: []optionView{{Key: "database", Ref: "pg@1"}, {Key: "cache", Ref: "none", Unused: true}},
+		Hooks:   []hookListView{{Name: "deps"}, {Name: "start", Text: "bin/x"}}, AgentSetups: []hookListView{{Name: "bot", Text: "y"}},
+		Links:    []linkRowView{{Label: "App"}, {Label: "Mail", Hidden: true}},
+		Firewall: newFirewallView(firewallShow{Default: "enforce", Effective: "log", Allow: map[string][]string{"app": {"a.example", "b.example"}}}, ""),
+		Secrets:  []secretView{{Name: "a", Set: true}, {Name: "b"}},
+	}
+	for key, want := range map[string]foldView{
+		"pack":     {Sum: "rails@1 and 1 option"},
+		"firewall": {Sum: "Log only, 2 allowed hosts", Warn: true},
+		"commands": {Sum: "start, bot"},
+		"env":      {Sum: "1 variable"},
+		"links":    {Sum: "1 link, 1 hidden"},
+		"tasks":    {Sum: "test, lint"},
+		"secrets":  {Sum: "1 of 2 not set", Warn: true},
+		"nvim":     {Sum: "Not in this project"},
+	} {
+		if got := v.Fold(key); got.Sum != want.Sum || got.Warn != want.Warn || got.Label == "" {
+			t.Errorf("%s: %+v, want %+v", key, got, want)
+		}
+	}
+	v.Secrets[1].Set = true
+	if got := v.Fold("secrets"); got.Sum != "All set" || got.Warn {
+		t.Errorf("secrets all set: %+v", got)
+	}
+}
+
+// The staged bar's title line carries the strongest warning of its cards,
+// so it still shows when they are folded away.
+func TestStagedWorst(t *testing.T) {
+	edits := []edit{{Op: "env.unset", Name: "A"}, {Op: "env.unset", Name: "B"}, {Op: "env.unset", Name: "C"}}
+	for _, c := range []struct {
+		impacts [3]string
+		want    string
+	}{
+		{[3]string{"none", "none", "none"}, "No data affected"},
+		{[3]string{"check", "data", "none"}, "Data not carried over"},
+		{[3]string{"blocked", "data", "check"}, "Blocked"},
+		{[3]string{"data", "new-label", "blocked"}, "new-label"},
+	} {
+		var doc previewDoc
+		for i, im := range c.impacts {
+			doc.Edits = append(doc.Edits, editResult{Index: i, Impact: im})
+		}
+		if got := newStaged("", projectShow{}, edits, doc, nil).Worst.Label; got != c.want {
+			t.Errorf("%v: %q, want %q", c.impacts, got, c.want)
+		}
 	}
 }

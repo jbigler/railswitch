@@ -1161,12 +1161,13 @@ function contrast(a, b) {
 
 // Settings: the staged edit list lives in sessionStorage (a reload keeps
 // it). Every change posts the whole list to preview and swaps #staged for
-// the server's answer; the left column shows each control as staged.
+// the server's answer; the sections show each control as staged.
 
 const stagedStore = "rs-staged-" + prefix;
 let staged = [];
 let previewSeq = 0;
 let restartWanted = false;
+let stageShut = matchMedia("(max-width:800px)").matches; // the staged bar shows its title line only: a phone has no room for more
 const watched = new Map(); // job id → called with (state, conflict) when it ends
 
 function startSettings() {
@@ -1230,29 +1231,54 @@ function startChecks() {
   load();
 }
 
-// startStabs opens a tabbed page (Settings, Library) on its tab.
+// startStabs opens Settings or the Library on one of its sections: the
+// open package's or template's, unless the address names another.
 function startStabs() {
   let kept = "";
   try {
     kept = sessionStorage.getItem(stabStore) || "";
   } catch {}
-  showStab(settingsTab(location.hash.slice(1), kept, $$("[data-stab]").map((b) => b.dataset.stab)));
+  const row = $(".fold.cur > .fold-hd");
+  if (row) kept = row.closest("[data-spanel]").dataset.spanel;
+  const hash = location.hash.slice(1);
+  showStab(settingsTab(hash, kept, $$("[data-spanel]").map((p) => p.dataset.spanel)));
+  const named = hash && document.getElementById(hash);
+  const at = row || (named && named.matches("[data-spanel]") ? $(".fold-hd[aria-expanded=true]") : named);
+  if (at && at.getBoundingClientRect().top > innerHeight / 2) at.scrollIntoView();
+  $("#lib-filter")?.addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    $$("[data-spanel] :is(.fold, .lib-repo)").forEach((el) => (el.hidden = !(el.matches(".cur") || (el.querySelector(".fold-hd, h2").textContent).toLowerCase().includes(q))));
+  });
 }
 
-// showStab shows one section of the page, as the worktree's tabs do, and
-// keeps it for the browser tab's session.
+// showStab shows one section of the page ("": none), as the worktree's
+// tabs do, and keeps it for the browser tab's session.
 const stabStore = "rs-stab-" + view + "-" + prefix;
 function showStab(tab) {
   try {
     sessionStorage.setItem(stabStore, tab);
   } catch {}
-  $$("[data-stab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.stab === tab)));
+  $$("[data-stab]").forEach((b) => b.setAttribute(b.matches(".fold-hd") ? "aria-expanded" : "aria-pressed", String(b.dataset.stab === tab)));
   $$("[data-spanel]").forEach((p) => (p.hidden = p.dataset.spanel !== tab));
 }
 
 document.addEventListener("click", (e) => {
   const stab = e.target.closest("[data-stab]");
-  if (stab) showStab(stab.dataset.stab);
+  if (stab) {
+    // The heading stays under the pointer when a section above it closes.
+    // Beside the open section (D315) a second click has nothing to fold.
+    const top = stab.getBoundingClientRect().top;
+    const close = stab.getAttribute("aria-expanded") === "true" && !sideList.matches;
+    showStab(close ? "" : stab.dataset.stab);
+    if (stab.matches(".fold-hd")) scrollBy(0, stab.getBoundingClientRect().top - top);
+  }
+  const add = e.target.closest("[data-add]");
+  if (add) {
+    const card = document.getElementById(add.dataset.add);
+    showStab(card.closest("[data-spanel]").dataset.spanel);
+    card.scrollIntoView({ block: "nearest" });
+    $("input:not([type=hidden])", card).focus();
+  }
 });
 
 // allowPermanently stages host into prof's allow list and, where the row's
@@ -1275,8 +1301,9 @@ async function loadBlocked() {
     swap("fw-blocked", await r.text());
     const n = Number($("#fw-blocked").dataset.count || 0);
     const badge = $("#fw-count");
-    badge.textContent = n;
+    badge.textContent = n + " to look at";
     badge.hidden = !n;
+    syncLeft();
   } catch {
     // the dashboard went away: the placeholder stays
   }
@@ -1289,6 +1316,12 @@ function stage(e, back) {
   staged = staged.filter((x) => target(x) !== t);
   if (!back) staged.push(e);
   stagedChanged();
+}
+
+// toggle stages e, or takes it out when that very edit is staged: a
+// Remove button that reads Undo.
+function toggle(e) {
+  stage(e, stagedFor(target(e))?.op === e.op);
 }
 
 function stagedChanged() {
@@ -1311,7 +1344,16 @@ function syncLeft() {
     const e = stagedFor("fwmode");
     const mode = e ? e.value : fw.dataset.mode;
     $$("input[name=fw-mode]", fw).forEach((r) => (r.checked = r.value === mode));
-    $$("tr.fwhost", fw).forEach((row) => row.classList.toggle("staged", !!stagedFor("fw " + row.dataset.prof + " " + row.dataset.host)));
+    $$("tr.fwhost", fw).forEach((row) => {
+      const gone = !!stagedFor("fw " + row.dataset.prof + " " + row.dataset.host);
+      row.classList.toggle("removed", gone);
+      $("[data-fw-remove]", row).textContent = gone ? "Undo" : "Remove";
+    });
+    $$("[data-fw-allow]", fw).forEach((b) => {
+      const on = !!stagedFor("fw " + b.dataset.prof + " " + b.dataset.host);
+      b.hidden = on;
+      b.nextElementSibling.hidden = !on;
+    });
   }
   $$(".sopt").forEach((row) => {
     const e = stagedFor(row.hasAttribute("data-pack") ? "pack" : "option " + row.dataset.key);
@@ -1330,6 +1372,7 @@ function syncLeft() {
     input.disabled = !!e && e.op === "env.unset";
     row.classList.toggle("staged", !!e && e.op === "env.set");
     row.classList.toggle("removed", !!e && e.op === "env.unset");
+    $("[data-env-remove]", row).textContent = e && e.op === "env.unset" ? "Undo" : "Remove";
   });
   // A staged new variable shows in the table until Apply writes it.
   const envBody = $("#env-table tbody");
@@ -1405,13 +1448,28 @@ function syncLeft() {
     const box = $(".link-show", row);
     if (box) box.checked = e ? e.op === "link.show" : row.dataset.hidden !== "true";
     row.classList.toggle("staged", !!e);
-    row.classList.toggle("removed", !!stagedFor("link.remove " + row.dataset.label));
+    const gone = !!stagedFor("link.remove " + row.dataset.label);
+    row.classList.toggle("removed", gone);
+    const rm = $("[data-link-remove]", row);
+    if (rm) rm.textContent = gone ? "Undo" : "Remove";
   });
+}
+
+// syncStage folds the staged bar's list, or not: an Install review stays
+// open, so nobody ticks "I've read" with it out of sight.
+function syncStage() {
+  const review = !!$("#install-review");
+  const shut = stageShut && !review;
+  $("#staged").toggleAttribute("data-shut", shut);
+  const b = $("[data-stage-toggle]");
+  if (!b) return;
+  b.disabled = review;
+  b.setAttribute("aria-expanded", String(!shut));
 }
 
 async function preview() {
   const seq = ++previewSeq;
-  const apply = $("#staged form[data-apply] button");
+  const apply = $("#staged form[data-apply] .main");
   if (apply) apply.disabled = true; // its labels are for the list before this change
   let r;
   try {
@@ -1425,6 +1483,7 @@ async function preview() {
   if (seq !== previewSeq) return; // a newer preview is on its way
   if (!r.ok) return toast(text.trim(), true);
   swap("staged", text);
+  syncStage();
   const restart = $("#staged input[name=restart]");
   if (restart) restart.checked = restartWanted;
 }
@@ -1579,6 +1638,20 @@ if (view.startsWith("settings")) {
       for (const box of $$(".fw-pick:checked")) allowPermanently(box.closest(".fw-row"), box.dataset.prof, box.dataset.host);
       return;
     }
+    const fwUndo = t.closest("[data-fw-unstage]");
+    if (fwUndo) {
+      const b = fwUndo.parentElement.previousElementSibling;
+      return stage({ op: "firewall.allow.add", key: b.dataset.prof, value: b.dataset.host }, true);
+    }
+    if (t.closest("[data-discard]")) {
+      if (staged.length > 1 && !confirm(`Discard ${staged.length} staged changes?`)) return;
+      staged = [];
+      return stagedChanged();
+    }
+    if (t.closest("[data-stage-toggle]")) {
+      stageShut = !stageShut;
+      return syncStage();
+    }
     const undo = t.closest("[data-undo]");
     if (undo) {
       staged.splice(Number(undo.dataset.undo), 1);
@@ -1592,11 +1665,11 @@ if (view.startsWith("settings")) {
       return $("form[data-stage=env] input[name=name]").focus(); // the row, and its button, are gone
     }
     const envRm = t.closest("[data-env-remove]");
-    if (envRm) return stage({ op: "env.unset", name: envRm.closest("tr").dataset.name }, false);
+    if (envRm) return toggle({ op: "env.unset", name: envRm.closest("tr").dataset.name });
     const fwRm = t.closest("[data-fw-remove]");
     if (fwRm) {
       const row = fwRm.closest("tr");
-      return stage({ op: "firewall.allow.remove", key: row.dataset.prof, value: row.dataset.host }, false);
+      return toggle({ op: "firewall.allow.remove", key: row.dataset.prof, value: row.dataset.host });
     }
     const fwAllow = t.closest("[data-fw-allow]");
     if (fwAllow) return allowPermanently(fwAllow.closest(".fw-row"), fwAllow.dataset.prof, fwAllow.dataset.host);
@@ -1618,7 +1691,7 @@ if (view.startsWith("settings")) {
       return stage({ op: "task.unset", name: row.dataset.name }, false);
     }
     const linkRm = t.closest("[data-link-remove]");
-    if (linkRm) stage({ op: "link.remove", label: linkRm.closest("tr").dataset.label }, false);
+    if (linkRm) toggle({ op: "link.remove", label: linkRm.closest("tr").dataset.label });
   });
 
   document.addEventListener("change", (e) => {
@@ -1677,7 +1750,7 @@ if (view.startsWith("settings")) {
     if (t.name === "restart" && t.closest("#staged")) restartWanted = t.checked;
     // An Install review with flags: Apply waits for the tick.
     if (t.name === "ack" && t.closest("#staged")) {
-      $("#staged form[data-apply] button").disabled = $("#staged").hasAttribute("data-blocked") || !t.checked;
+      $("#staged form[data-apply] .main").disabled = $("#staged").hasAttribute("data-blocked") || !t.checked;
     }
   });
 
@@ -1726,6 +1799,7 @@ if (view.startsWith("settings")) {
         $("#file-conflict").hidden = true;
         startJob(f.action, data, fileSaved);
       } else if (f.dataset.job.startsWith("template-")) {
+        f.closest("dialog")?.close(); // the job's output is on the page under it
         startJob(f.action, data, (state) => {
           if (state === "ok") location.reload();
           else toast("It did not finish: " + state + ". The output is below.", true);

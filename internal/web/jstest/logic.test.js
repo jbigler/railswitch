@@ -9,6 +9,7 @@ test("settingsTab: the hash wins, then the kept tab, then the first", () => {
   const tabs = ["pack", "firewall", "commands", "tasks"];
   assert.equal(settingsTab("tasks", "firewall", tabs), "tasks");
   assert.equal(settingsTab("agent-setup", "", tabs), "commands", "a card's old id");
+  assert.equal(settingsTab("tool-start", "firewall", tabs), "pack", "a part of a section");
   assert.equal(settingsTab("template", "firewall", tabs), "firewall", "a hash that is no tab");
   assert.equal(settingsTab("", "gone", tabs), "pack");
   assert.equal(settingsTab("import", "", ["packages", "add"]), "add", "the Library's Import link");

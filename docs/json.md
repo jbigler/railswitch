@@ -851,38 +851,6 @@ An on-demand agent is refused (exit 1). The text form prints the lines.
 | `session` | boolean | Its session server holds the agent's session. `false` (the container runs, no agent in it): `lines` empty, exit 0. |
 | `lines` | array of strings | The screen, top to bottom; never null. |
 
-## `agent queue ls`
-
-The current worktree's agent work queue (D159), in order: the prompts
-`agent queue add` queued (or `pr agent --queue`), which `agent queue next`
-types into the worktree's default agent one at a time, as it goes idle.
-Kept host-side in `<workspace>/.railswitch/queue/<slug>/queue.json`
-(0600, no container mounts it; `wt rm` removes it); at most 20 items of at
-most 4096 bytes each, checked as `agent send` checks its text. The text
-form is a table `ID TEXT` with each item's first line (control characters
-as spaces).
-
-```json
-{"slug": "feat-login", "delivered": 1793115142, "items": [{"id": 3, "text": "Fix the failing spec\nthen run the linter", "added": 1793115100}]}
-```
-
-| Field | Type | Meaning |
-|---|---|---|
-| `slug` | string | The worktree. |
-| `delivered` | number | When the last delivery started (Unix seconds), `0` for none. `next` waits for an agent status from a later second, so one status never takes two items. |
-| `items` | array | Oldest first; never null. |
-| `items[].id` | number | The item's id in this queue, never reused; `agent queue rm <id>` removes it. |
-| `items[].text` | string | What is typed, as given (UTF-8, line breaks and tabs only). |
-| `items[].added` | number | When it was queued (Unix seconds). |
-| `items[].request` | string | The annotated request the item delivers (D259), left out for plain text; removing the item removes the request and its attachments. |
-
-`agent queue next` types the first item when the default agent runs, its
-status is `idle` or `done` without a question to the user (`reply`), at
-least 5 s old and not older than `delivered`; it prints `held: <why>` and
-exits 0 otherwise, and when another delivery of the worktree runs.
-Typing goes through `agent prompt` (D152), whose refusals apply; the item
-is removed only once typed, so a failed delivery keeps it (exit 1).
-
 ## `issue ls`
 
 One project (`-C`): its open GitHub issues (D144), from `gh issue list
@@ -1227,13 +1195,14 @@ row.
   "review_pending": false,
   "repo_url": "https://github.com/acme/filial",
   "nvim_update": true,
-  "orchestrator": {"agent": "claude", "running": true, "tools": true, "state": "idle", "reply": false, "ts": 1793115142, "queue": [], "processing": []},
+  "orchestrator": {"agent": "claude", "running": true, "tools": true, "state": "idle", "reply": false, "ts": 1793115142, "requests": {"waiting": 0, "open": null, "paused": false, "start": false}, "processing": []},
   "proposals": [{"id": 3, "state": "waiting", "step": "", "worktree": "", "approved": 0, "started": 0, "error": ""}],
   "signer_warnings": [{"ref": "acme:django@1", "library": "github.com/acme/stack-library", "fingerprint": "SHA256:…"}],
   "worktrees": [
     {
       "slug": "feat-login", "id": 2, "branch": "jb/feat-login", "base": false,
-      "state": "up", "stale": false, "queue": [], "processing": [],
+      "state": "up", "stale": false, "processing": [],
+      "requests": {"waiting": 2, "open": {"id": "20261220-153012-a3f9", "status": "in_progress"}, "paused": false, "start": false},
       "tests": {"state": "failed", "stale": false, "last": {"exit_code": 1, "started_at": "2026-11-04T10:02:11Z", "ended_at": "2026-11-04T10:05:40Z", "commit": "9f2c…"}},
       "services": [{"service": "rails", "role": "app", "state": "active/running"}],
       "agent": {"name": "claude", "package": "claude@1", "run": "on-demand", "state": "permission", "message": "Bash: rm -rf tmp", "ts": 1793115142, "reply": false, "running": true},
@@ -1254,7 +1223,7 @@ row.
 | `review_pending` | boolean | A package update waits for review (D97): a package whose content changed under the ref `stack.lock` pins runs its accepted copy from the store, or `stack.lock` is out of date. [`lock --review`](#lock---review) shows it. |
 | `repo_url` | string | The project's repository on GitHub, `https://github.com/<owner>/<name>`, from `project.toml`'s `repo` (https, scp-style or ssh://); `""` when it isn't a GitHub repo. The dashboard's header links it (#253). |
 | `nvim_update` | boolean | `project.toml` sets `[tools.nvim]` `config_repo`, so [`nvim update`](nvim.md#railswitch-nvim-update) has a config to pull (D245). The dashboard's Terminal menu offers **Update nvim config** only then. |
-| `orchestrator` | object or null | The project's [orchestrator](orchestrator.md): `agent`, the agent that runs it; `running`, its container runs; `tools`, something in it is connected to railswitch's tools now; `state`, `reply` and `ts`, its status as in `worktrees[].agent`; `queue` and `processing`, the requests sent to it (D282) as in `worktrees[]`. `null` when the project has none. |
+| `orchestrator` | object or null | The project's [orchestrator](orchestrator.md): `agent`, the agent that runs it; `running`, its container runs; `tools`, something in it is connected to railswitch's tools now; `state`, `reply` and `ts`, its status as in `worktrees[].agent`; `requests` and `processing`, the requests sent to it (D282) as in `worktrees[]`. `null` when the project has none. |
 | `proposals` | array | What the orchestrator proposed that hasn't ended, oldest first, as [`proposal ls`](#proposal-ls) has them but only `id`, `state`, `step`, `worktree`, `approved`, `started` and `error`. The dashboard counts them, and starts the next step of each approved one. `[]` for none, and when the file can't be read (`proposal ls` says why). |
 | `signer_warnings` | array | One `{ref, library, fingerprint}` per library package the project's `stack.lock` pins whose lock `signer` is no longer trusted for its library in `signers.toml` (distrusted with `signer rm`, or revoked) (D102): `ref` as `project.toml` names it (`acme:django@1`), `library` the library's id, `fingerprint` the lock's signer. The project keeps running it. `[]` when none (never null); a `signers.toml` that can't be read trusts nothing. |
 | `template` | object or null | The template the project started from, as `project.toml` `[template]` records it: `ref`, `sha256` (lowercase hex, no prefix). `null` when it records none. |
@@ -1279,53 +1248,58 @@ row.
 | `worktrees[].tests.last` | object or null | `null` for `never`; else `exit_code` (number, the task's own, `0` for passed), `started_at` and `ended_at` (RFC 3339 UTC), `commit` (the full HEAD commit at the start; `""` when unreadable). |
 | `worktrees[].agent` | object or null | The worktree's running agent (D62), else the first configured agent (`[agents]` order) whose status is not `off`, else `null`. Fields as in [`agent ls`](#agent-ls). |
 | `worktrees[].processing` | array of strings | Its recorded requests still `processing` (D266), oldest first; `[]` for none. The dashboard runs `agent request process` for each one it hasn't yet, which also resumes those a stopped dashboard left. |
-| `worktrees[].queue` | array | Its agent work queue's items (D159), as [`agent queue ls`](#agent-queue-ls)'s `items`; `[]` for none, or when the queue file can't be read (`agent queue ls` says why). |
+| `worktrees[].requests` | object | Its [requests](#agent-request-ls) in short (D300): `waiting`, how many wait; `open`, the `id` and `status` of the one its agent has, `null` for none; `paused`; and `start`, whether one was sent while the agent was off, so that the next delivery starts it (D306). All zero when the list can't be read (`agent request ls` says why). |
 | `worktrees[].diff` | object or null | Its branch's committed changes against its base, counted with the local git (D237): `files`, `additions`, `deletions` (numbers, as GitHub counts a PR: `git diff --numstat base...head`, a binary file a file without lines), `base`, the branch counted against, and `stacked` (boolean, D238): counted against the commit the branch was stacked on, `base`'s tip then, because `base` was rewritten since (the branch needs a restack); the counts are then the branch's own commits. The base: for a branch in a gh stack (its catalog `.git/gh-stack`), the nearest branch under it that exists locally, else the stack's trunk; for any other branch, the project's `base_branch`. The project's base branch is `origin/<name>` when that remote branch exists, else the local one; a trunk that is another branch is the local one first (its unpushed commits are not the stack's). The base's tip counts when it is in the branch's history; otherwise the commit gh-stack recorded the branch was stacked on (the catalog's `base`, a commit name) when that is in the branch's history and after its fork point from the tip (`stacked` true: a branch under it was rewritten, or squash-merged and deleted); else, for a branch of the stack or a trunk that is another branch, `origin/<branch>` when in the branch's history (`base` names it), else `null`; for the project's base, since the merge base. `null` for the base worktree, a detached or unreadable HEAD, a branch the catalog can't place (unreadable, or in several stacks), no base commit, or a failed count. Uncommitted changes don't count. git runs through a gitshadow with `--no-ext-diff --no-textconv`, commit to commit, and only when the worktree's head or a base commit it depends on moved since the last count: the counts are kept by those commits in `~/.local/share/railswitch/diffstat/<prefix>.json` (0600, host-side). |
 | `worktrees[].pushed` | string | The commit `refs/remotes/origin/<branch>` names, read from the base's git files without running git, as a loose ref or a `packed-refs` line (D252): what a push, or a fetch that brought someone else's, last saw on `origin`. A container can write these files: it says when to read the PRs again, nothing more. `""` for a detached or unreadable HEAD, no such ref, or a reftable repository. |
 | `worktrees[].links` | array | The worktree's links, in order: `app` (`App`, `http://<worktree host>/`); `project` (`project.toml [[links]]`, in file order); `pack` (the pack's, then options' in slot order, then enabled tools', each in file order), minus labels in `hide_links`. Placeholders expanded; a URL without a scheme gets `http://`. Each `{"label", "url", "group"}`, `group` one of `app`, `project`, `stack`. |
 
 ## `agent request ls`
 
-The current worktree's annotated and recorded requests (D255–D259,
-D263–D268), or with `-w orchestrator` those sent to the project's
-orchestrator (D282), newest first: what the browser extension sent through
-`agent request`, each with its attachments in
-`<workspace>/.railswitch/attachments/<slug>/<id>/` (host 0700, read-only
-in the worktree's agents at `~/attachments`; `wt rm` removes them). The
-text form is a table `ID KIND STATUS WHAT SIZE TEXT` (`WHAT` is
-`<n> marked` for an annotated request, the length `m:ss` for a recorded
-one) with each request's first line (control characters as spaces),
-then a line `<id> failed: <reason>` for each failed one.
+The current worktree's requests (D300, `docs/requests.md`), or with `-w
+orchestrator` those sent to the project's orchestrator (D282): the open one
+first, then the waiting in the order they go, then recordings not
+processed, then the finished, newest first. The list is
+`<workspace>/.railswitch/requests/<slug>/requests.json` (0600, no container
+mounts it); a request's files are in
+`<workspace>/.railswitch/attachments/<slug>/<files>/` (host 0700, read-only
+in the worktree's agents at `~/attachments`). `wt rm` removes both. The
+text form is a table `ID KIND STATUS WHAT SIZE TEXT` (`WHAT` is `<n>
+marked` for an annotated request, the length `m:ss` for a recorded one)
+with each request's first line (control characters as spaces), then a line
+`<id> failed: <reason>` for each failed one; a first line says when the
+list is paused.
 
 ```json
-{"slug": "feat-login", "requests": [{"schema": 1, "id": "20261220-153012-a3f9", "created_ms": 1797752412000, "status": "queued", "text": "Make these match", "annotations": 2, "bytes": 482113, "queue": 4, "kind": "annotated"},
-  {"schema": 1, "id": "20261220-151002-07c1", "created_ms": 1797751202000, "status": "failed", "text": "", "annotations": 0, "bytes": 8123456, "kind": "recorded", "duration_ms": 83000, "error": "nothing was said and there is no note"}]}
+{"slug": "feat-login", "paused": false, "requests": [
+  {"id": "20261220-153012-a3f9", "kind": "annotated", "status": "in_progress", "text": "Make these match", "files": "20261220-153012-a3f9", "created_ms": 1797752412000, "sent_ms": 1797752420000, "annotations": 2, "duration_ms": 0, "bytes": 482113, "error": ""},
+  {"id": "20261220-153100-11c2", "kind": "text", "status": "waiting", "text": "then lint", "created_ms": 1797752460000, "annotations": 0, "duration_ms": 0, "bytes": 0, "error": ""},
+  {"id": "20261220-151002-07c1", "kind": "recorded", "status": "failed", "text": "", "files": "20261220-151002-07c1", "created_ms": 1797751202000, "annotations": 0, "duration_ms": 83000, "bytes": 8123456, "error": "nothing was said and there is no note"}]}
 ```
 
 | Field | Type | Meaning |
 |---|---|---|
 | `slug` | string | The worktree. |
-| `requests` | array | Newest first; never null. |
-| `requests[].schema` | number | `1`. |
-| `requests[].id` | string | `YYYYMMDD-HHMMSS-xxxx`, the time it was written and four random hex digits; `agent request rm <id>` removes it. |
-| `requests[].created_ms` | number | When it was written (Unix milliseconds). |
-| `requests[].kind` | string | `annotated` or `recorded`. A request written before recordings reads as `annotated`. |
-| `requests[].status` | string | `processing`: a recording waiting for or in `agent request process`; `failed`: its processing failed (`error` says why; `process` runs it again); `queued`: waiting in the worktree's agent queue; `sent`: typed into the default agent. |
+| `paused` | boolean | `agent request pause`: the next one doesn't go. |
+| `requests` | array | Never null. |
+| `requests[].id` | string | `YYYYMMDD-HHMMSS-xxxx`, the time it was made and four hex digits. |
+| `requests[].kind` | string | `text`; `issue`; `review`, a pull request's threads; `work`, from an approved proposal; `annotated` or `recorded`, from the browser extension. |
+| `requests[].status` | string | `waiting`; `in_progress`: typed into the default agent; `done`: the agent was free after it. For a recording not in the list yet, `processing`: waiting for or in `agent request process`; `failed`: its processing failed (`error` says why; `process` runs it again). |
 | `requests[].text` | string | The user's text, as given (UTF-8, line breaks and tabs only); a recording's note, maybe `""`. |
-| `requests[].annotations` | number | How many annotations it holds; `0` for a recording. |
-| `requests[].duration_ms` | number | A recording's length; left out for an annotated request. |
-| `requests[].error` | string | Why a recording failed, printable, at most 500 bytes; left out otherwise. |
-| `requests[].bytes` | number | What its attachments take, counted against the worktree's 500 MB. |
-| `requests[].queue` | number | Its queue item's id while queued; left out once sent. |
+| `requests[].files` | string | The name of its folder of attachments; left out for one without. |
+| `requests[].created_ms` | number | When it was made (Unix milliseconds). |
+| `requests[].sent_ms`, `ended_ms` | number | When it was typed, and when it ended; left out until then. |
+| `requests[].annotations` | number | How many annotations it holds. |
+| `requests[].duration_ms` | number | A recording's length, else `0`. |
+| `requests[].bytes` | number | What its files take, counted against the worktree's 500 MB. |
+| `requests[].error` | string | Why a recording failed, printable, at most 500 bytes; else `""`. |
 
-`agent request --json` (an annotated request on stdin) prints `{"id",
-"status"}` for the request it wrote, always `queued`: the dashboard's
-queue delivery types it when the agent is idle, and marks it `sent`.
-`agent request --recording --json` (a JSON line, then the video) prints
-the same with `processing`. `agent request process <id> --json` prints
-the request's record, as in `requests[]`, once it is `queued`; it exits
-1 when processing fails (the record is then `failed`) or the request is
-already `queued` or `sent`.
+`agent request --json` (an annotated request on stdin) and `agent request
+add --json` print `{"id", "status"}` for the request, `waiting`: the
+dashboard delivers it when the agent is free. `agent request --recording
+--json` (a JSON line, then the video) prints the same with `processing`.
+`agent request process <id> --json` prints the request's row once it
+waits; it exits 1 when processing fails (it is then `failed`), when 20
+wait already, or when the request was processed already.
 
 ## `agent request show`
 
@@ -1334,7 +1308,7 @@ a processed recording, its timeline (D268): what was said, done and
 seen in order, as its `request.md` gives it to the agent.
 
 ```json
-{"slug": "feat", "request": {"schema": 1, "id": "20261220-151002-07c1", "kind": "recorded", "status": "queued", "duration_ms": 24006, "…": "…"},
+{"slug": "feat", "request": {"schema": 1, "id": "20261220-151002-07c1", "kind": "recorded", "status": "waiting", "duration_ms": 24006, "…": "…"},
  "timeline": {"duration_ms": 24006, "narrated": true, "entries": [
   {"start_ms": 518, "end_ms": 4460, "path": "/", "said": "This button should be bigger.",
    "steps": [{"t_ms": 2100, "kind": "click", "text": "clicked \"Buy\" (button.btn, app/views/products/_buy.html.erb)"}],
@@ -1344,7 +1318,7 @@ seen in order, as its `request.md` gives it to the agent.
 | Field | Type | Meaning |
 |---|---|---|
 | `request` | object | Its record, as in `agent request ls`. |
-| `timeline` | object or null | `null` unless it is a recording that is `queued` or `sent`. |
+| `timeline` | object or null | `null` unless it is a processed recording. |
 | `timeline.narrated` | boolean | Whether anything was said. |
 | `timeline.entries[]` | array | In time order: each spoken part, and each run of actions with no speech near it. |
 | `entries[].start_ms`, `end_ms` | number | Where in the video it falls. |

@@ -141,7 +141,7 @@ func New(c Config) *Server {
 	m.HandleFunc("GET /p/{prefix}/{slug}/whiteboard-file", s.boardFile)
 	m.HandleFunc("GET /p/{prefix}/{slug}/snapshots", s.snapshotsDialog)
 	m.HandleFunc("GET /p/{prefix}/{slug}/database-panel", s.databasePanel)
-	m.HandleFunc("GET /p/{prefix}/{slug}/queue", s.queueDialog)
+	m.HandleFunc("GET /p/{prefix}/{slug}/new-request", s.newRequestDialog)
 	m.HandleFunc("GET /p/{prefix}/{slug}/requests-panel", s.requestsPanel)
 	m.HandleFunc("GET /p/{prefix}/{slug}/request-file", s.requestFile) // ?id=&file=
 	m.HandleFunc("POST /p/{prefix}/{slug}/requests/rm", s.requestsRemove)
@@ -171,7 +171,7 @@ func New(c Config) *Server {
 	m.HandleFunc("POST /p/{prefix}/{slug}/fw-allow/{service}", s.fwAllowLive)
 	m.HandleFunc("POST /p/{prefix}/{slug}/agent-default/{verb}", s.agentDefault)
 	m.HandleFunc("POST /p/{prefix}/{slug}/snapshots/{verb}", s.snapshotAction)
-	m.HandleFunc("POST /p/{prefix}/{slug}/queue/{verb}", s.queueAction)
+	m.HandleFunc("POST /p/{prefix}/{slug}/requests/{verb}", s.requestsAction)
 	m.HandleFunc("POST /p/{prefix}/worktrees", s.addWorktree)
 	m.HandleFunc("POST /p/{prefix}/{slug}/task", s.runTask)
 	m.HandleFunc("POST /p/{prefix}/prs/refresh", s.refreshPRs)

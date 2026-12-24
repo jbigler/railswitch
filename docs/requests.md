@@ -1,6 +1,8 @@
 # Requests
 
-Status: designed, not built yet.
+Status: part 1 is built (one list; see Build order). Parts 2 and 3 are
+designed, not built yet: reports, answers, **Mark done**, **Cancel**, **Send
+again**, and what the orchestrator adds.
 
 A **request** is a piece of work you hand to a worktree's agent: a page you
 annotated, a recording, an issue, review threads on its pull request, or

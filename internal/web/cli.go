@@ -59,17 +59,17 @@ type signerWarning struct {
 }
 
 type worktree struct {
-	Slug     string      `json:"slug"`
-	ID       int         `json:"id"`
-	Branch   string      `json:"branch"`
-	Base     bool        `json:"base"`
-	State    string      `json:"state"`
-	Stale    bool        `json:"stale"`
-	Services []service   `json:"services"`
-	Agent    *agent      `json:"agent"`
-	Links    []link      `json:"links"`
-	Tests    *tests      `json:"tests"` // nil: the project has no test task
-	Queue    []queueItem `json:"queue"` // the agent work queue (D159)
+	Slug     string        `json:"slug"`
+	ID       int           `json:"id"`
+	Branch   string        `json:"branch"`
+	Base     bool          `json:"base"`
+	State    string        `json:"state"`
+	Stale    bool          `json:"stale"`
+	Services []service     `json:"services"`
+	Agent    *agent        `json:"agent"`
+	Links    []link        `json:"links"`
+	Tests    *tests        `json:"tests"` // nil: the project has no test task
+	Requests requestsState `json:"requests"`
 	// Processing is its recorded requests waiting to be processed (D266).
 	Processing []string  `json:"processing"`
 	Diff       *diffStat `json:"diff"`   // its branch's committed changes against its base, local git (D237)
@@ -101,11 +101,24 @@ type testRun struct {
 	Commit    string    `json:"commit"` // HEAD at the start, read from git files a container can write
 }
 
-// queueItem is a queued prompt (agentqueue.Item).
-type queueItem struct {
-	ID      int    `json:"id"`
-	Text    string `json:"text"`
-	Request string `json:"request"` // the annotated request it delivers (D259); "" none
+// requestsState is a worktree's requests in the overview (D300).
+type requestsState struct {
+	Waiting int `json:"waiting"`
+	Open    *struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	} `json:"open"`
+	Paused bool `json:"paused"`
+	Start  bool `json:"start"`
+}
+
+// key changes whenever the Requests tab does.
+func (r requestsState) key() string {
+	k := fmt.Sprint(r.Waiting, r.Paused)
+	if r.Open != nil {
+		k += " " + r.Open.ID + r.Open.Status
+	}
+	return k
 }
 
 type service struct {

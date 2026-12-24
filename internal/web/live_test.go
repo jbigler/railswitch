@@ -17,7 +17,8 @@ import (
 // Origin, so a plain browser on 127.0.0.1 gets through. The pages:
 // /p/ftest/settings (Firewall: a log row, an enforce row with "Allow
 // for", a data container), /p/ftest/b (the agent usage chart, and the
-// usage card on its Agent tab), /p/ftest/review, and the office at
+// usage card on its Agent tab, and its Requests tab, /p/ftest/b#requests),
+// /p/ftest/review, and the office at
 // /p/ftest/virtual-office/cyberpunk/#floor/b, whose camera holds still
 // with ?cam=x,y,z&look=x,y,z. The binary embeds static files when it is
 // built: rerun it after an edit.
@@ -37,7 +38,14 @@ func TestLive(t *testing.T) {
 	 {"name":"ftest-b-db","firewall":"firewalled","profiles":["none"],"mode":"enforce","rejected":[{"addr":"9.9.9.9","proto":"udp","port":"53","host":"dns.example"}]}]}`)
 	f.cli.set(usageCmd, ftestUsage()) // the usage views (D187): /p/ftest/b, its Agent tab
 	f.cli.set(reviewKey, reviewJSON)  // /p/ftest/review: chips and flagged notes
-	f.cli.set("--json -C /ws/ftest overview", ftestOverview("jb/b", "up", bRunning))
+	f.cli.set("--json -C /ws/ftest overview", strings.Replace(ftestOverview("jb/b", "up", bRunning), `"links":[{"label":"App","url":"http://b.`,
+		`"requests":{"waiting":2,"open":{"id":"20261224-100000-0001","status":"in_progress"}},"links":[{"label":"App","url":"http://b.`, 1))
+	f.cli.set("--json -C /ws/ftest -w b agent request ls", `{"slug":"b","requests":[
+	 {"id":"20261224-100000-0001","kind":"text","status":"in_progress","text":"Greet in a second language\nPick one that fits.","created_ms":1798106400000},
+	 {"id":"20261224-100100-0002","kind":"issue","status":"waiting","text":"Work on GitHub issue #323: How to implement a sql-tap container\nRead it first.","created_ms":1798106460000},
+	 {"id":"20261224-100200-0003","files":"20261224-100200-0003","kind":"annotated","status":"waiting","text":"Make these match","annotations":2,"bytes":482113,"created_ms":1798106520000},
+	 {"id":"20261224-100300-0004","files":"20261224-100300-0004","kind":"recorded","status":"failed","text":"","duration_ms":48000,"error":"nothing was said and there is no note","bytes":8123456,"created_ms":1798106580000},
+	 {"id":"20261224-090000-0005","kind":"review","status":"done","text":"Address the review threads","created_ms":1798102800000}]}`) // the Requests tab (D300)
 	// Terminals: every kind runs this script, which prints what it was asked
 	// to run and echoes what is typed. Never a shell: this server lets
 	// every request in.

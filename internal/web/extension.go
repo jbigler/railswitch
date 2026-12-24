@@ -37,7 +37,7 @@ const (
 	minExtProtocol = 1
 	// recordingProtocol is the first extension protocol that records.
 	recordingProtocol = 2
-	// extRequestTimeout bounds agent request: it writes and queues.
+	// extRequestTimeout bounds agent request: it writes and may send.
 	extRequestTimeout = 30 * time.Second
 	// extRecordingTimeout bounds agent request --recording: it reads up
 	// to 150 MB from the upload as it arrives.
@@ -292,10 +292,10 @@ func (s *Server) extRequest(w http.ResponseWriter, r *http.Request) {
 			shown = shown[:300] + "…"
 		}
 		log.Printf("dashboard: ext: agent request in %s/%s printed no request: %q", p.Prefix, wt.Slug, out)
-		extError(w, http.StatusBadGateway, "request", fmt.Sprintf("agent request printed no request (it may still be queued: see the Requests tab); it printed: %q", shown))
+		extError(w, http.StatusBadGateway, "request", fmt.Sprintf("agent request printed no request (it may still be in the list: see the Requests tab); it printed: %q", shown))
 		return
 	}
-	wake(s.wakeOV) // the queue changed
+	wake(s.wakeOV) // its requests changed
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"id": res.ID, "status": res.Status, "requests": "http://" + r.Host + worktreePath(p, to) + "#requests"})
 }

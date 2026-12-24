@@ -66,7 +66,7 @@ func (m *Manager) Remove(ctx context.Context, target string, force bool) error {
 	} else {
 		fmt.Fprintf(m.Out, "worktree %s is not registered: no containers to remove\n", w.Slug)
 	}
-	for _, d := range []string{"env", "status", "restore-pending", "create-pending", "whiteboard", "snapshots", "tests", "queue", "attachments", "agent-base"} { // whiteboard: D151, snapshots: D157, tests: D158, queue: D159, attachments: D256
+	for _, d := range []string{"env", "status", "restore-pending", "create-pending", "whiteboard", "snapshots", "tests", "queue", "requests", "attachments", "agent-base"} { // whiteboard: D151, snapshots: D157, tests: D158, queue: D159 (before D300), requests: D300, attachments: D256
 		if err := os.RemoveAll(filepath.Join(m.WS, ".railswitch", d, w.Slug)); err != nil {
 			return err
 		}

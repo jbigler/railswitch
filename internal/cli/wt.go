@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/prs"
 	"github.com/jbigler/railswitch/internal/render"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/safefile"
 	"github.com/jbigler/railswitch/internal/workspace"
 	"github.com/jbigler/railswitch/internal/worktree"
@@ -181,12 +183,19 @@ func wtAdd(ctx context.Context, e *env, args []string) int {
 		if code != 0 {
 			return code
 		}
-		if err := l.AgentPrompt(ctx, slug, "", prompt); err != nil {
+		what, kind := "your prompt", requests.KindText
+		if !*ownPrompt {
+			what, kind = fmt.Sprintf("issue #%d", *issue), requests.KindIssue
+		}
+		r := lifecycle.NewRequest(kind, prompt)
+		why, err := l.StartWork(ctx, slug, r)
+		if err != nil { // out of the list: another try sends it again
+			err = errors.Join(err, requests.Update(l.WS.Root, slug, func(l *requests.List) error { l.Remove(r.ID); return nil }))
 			return e.fail(fmt.Errorf("worktree %s is there, but its agent did not get the prompt: %w", slug, err))
 		}
-		what := "your prompt"
-		if !*ownPrompt {
-			what = fmt.Sprintf("issue #%d", *issue)
+		if why != "" {
+			fmt.Fprintf(e.stdout, "%s waits for the agent in %s as request %s (%s)\n", what, slug, r.ID, why)
+			return 0
 		}
 		fmt.Fprintf(e.stdout, "the agent works on %s in %s: railswitch -w %s agent joins it\n", what, slug, slug)
 		return 0
@@ -263,7 +272,7 @@ func wtLs(ctx context.Context, e *env, args []string) int {
 }
 
 // issuePrompt is the agent's input for GitHub issue n (wt add --issue
-// --agent, agent queue add --issue); title is Printable.
+// --agent, agent request add --issue); title is Printable.
 func issuePrompt(n int, title string) string {
 	return fmt.Sprintf("Work on GitHub issue #%d: %s\nRead it first, with its comments: gh issue view %d --comments. Then plan the change, implement it on this branch and test it.", n, title, n)
 }

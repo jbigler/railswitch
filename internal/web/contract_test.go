@@ -28,7 +28,7 @@ const contractDir = "../../testdata/contract"
 // run every read the dashboard makes, but those in contractSkip.
 var contractPages = []string{
 	"/p/filial", "/p/filial/feat", "/p/filial/feat/tasks", "/p/filial/feat/agent-default",
-	"/p/filial/feat/snapshots", "/p/filial/feat/pr", "/p/filial/feat/queue", "/p/filial/feat/remove", "/p/filial/feat/whiteboard-panel", "/p/filial/feat/database-panel", "/p/filial/feat/requests-panel", "/p/filial/feat/request-timeline?id=20261220-150000-0001",
+	"/p/filial/feat/snapshots", "/p/filial/feat/pr", "/p/filial/feat/new-request", "/p/filial/feat/remove", "/p/filial/feat/whiteboard-panel", "/p/filial/feat/database-panel", "/p/filial/feat/requests-panel", "/p/filial/feat/request-timeline?id=20261220-150000-0001",
 	"/p/filial/orchestrator", "/p/filial/orchestrator/cards", "/p/filial/orchestrator/config",
 	"/p/filial/notes?n=a.md&w=feat&s=a.md", "/p/filial/notes?q=note", "/p/filial/settings", "/p/filial/settings/blocked", "/p/filial/tidy/items", "/p/filial/branches/items",
 	"/p/filial/images", "/p/filial/images/edit/base", "/p/filial/library?ref=redis@1", "/p/filial/library?ref=rails@1",
@@ -102,9 +102,7 @@ var contractSkip = map[string]string{
 // here is not checked.
 var contractAbsent = map[string]string{
 	"agent-ls [].default.":                     "no agent has a default",
-	"agent-request-ls .requests[].error":       "omitempty: the fixture's recording didn't fail",
-	"overview .worktrees[].queue[].request":    "omitempty: no queued item delivers an annotated request",
-	"overview .orchestrator.queue[].request":   "omitempty: as a worktree's",
+	"overview .orchestrator.requests.open.":    "omitempty: as a worktree's",
 	"agent-usage .rows[].removed":              "omitempty: no removed worktree",
 	"containerfile-check .used":                "containerfile write prints no used key; pack file write does",
 	"library-ls .libraries[].pending.":         "no fetch waits for trust",

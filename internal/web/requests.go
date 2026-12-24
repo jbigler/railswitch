@@ -15,17 +15,19 @@ import (
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/jobs"
 	"github.com/jbigler/railswitch/internal/naming"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/safefile"
 )
 
-// The Requests tab (D260, D269): a worktree's annotated and recorded
-// requests, from agent request ls --json, newest first; selected ones
-// deleted as a job. A processed recording plays here with its timeline
+// The Requests tab (D300, D260, D269): a worktree's requests, from agent
+// request ls --json: the one its agent has, the waiting in their order, and
+// the rest, newest first; selected ones deleted as a job. A processed recording plays here with its timeline
 // (agent request show --json); a failed one can be processed again.
 
 // requestsDoc is agent request ls --json.
 type requestsDoc struct {
 	Slug     string          `json:"slug"`
+	Paused   bool            `json:"paused"`
 	Requests []requestRecord `json:"requests"`
 }
 
@@ -35,6 +37,7 @@ type requestRecord struct {
 	CreatedMS   int64  `json:"created_ms"`
 	Status      string `json:"status"`
 	Text        string `json:"text"`
+	Files       string `json:"files"`
 	Annotations int    `json:"annotations"`
 	DurationMS  int64  `json:"duration_ms"`
 	Error       string `json:"error"`
@@ -43,6 +46,9 @@ type requestRecord struct {
 
 // requestDoc is agent request show --json: the fields the tab uses.
 type requestDoc struct {
+	Request struct {
+		Files string `json:"files"`
+	} `json:"request"`
 	Timeline *struct {
 		Narrated bool `json:"narrated"`
 		Entries  []struct {
@@ -76,18 +82,22 @@ func (s *Server) requestsOf(w http.ResponseWriter, r *http.Request) (projectRow,
 }
 
 type requestsView struct {
-	Slug, RmURL, ProcessURL string
-	Error                   string
-	Rows                    []requestRow
-	Queued                  int
-	Orchestrator            bool
-	Size                    string
+	Slug, URL, NewURL string // URL + "/<verb>" is what the forms post to
+	Error             string
+	Open              *requestRow
+	Waiting           []requestRow
+	Rows              []requestRow // recordings not processed, then the finished
+	Paused            bool
+	Orchestrator      bool
+	Size              string
 }
 
 type requestRow struct {
 	ID, When, Status, Line, Text, Size string
+	File                               string // its request.md as the agent sees it; "" without one
+	Pos, Up, Down                      int    // a waiting one's position, and where ↑ and ↓ move it (0: nowhere)
 	Recorded                           bool
-	What                               string   // "2 marked", or a recording's length
+	What                               string   // "2 marked", a recording's length, or where it came from
 	Shots                              []string // the element screenshots' URLs
 	TimelineURL                        string   // a processed recording's player and timeline
 	Failed                             string   // why it failed
@@ -119,38 +129,66 @@ func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	base := worktreePath(p, wt.Slug)
-	v := requestsView{Slug: wt.Slug, Orchestrator: wt.Slug == naming.OrchestratorSlug, RmURL: base + "/requests/rm", ProcessURL: base + "/requests/process"}
+	v := requestsView{Slug: wt.Slug, Orchestrator: wt.Slug == naming.OrchestratorSlug, URL: base + "/requests", NewURL: base + "/new-request"}
 	doc, err := readJSON[requestsDoc](r.Context(), s.c.CLI, "-C", p.Workspace, "-w", wt.Slug, "agent", "request", "ls")
 	if err != nil {
 		v.Error = err.Error()
 	}
+	v.Paused = doc.Paused
 	var total int64
 	for _, rec := range doc.Requests {
 		if !attachments.ValidID(rec.ID) {
 			continue
 		}
-		line, _, _ := strings.Cut(rec.Text, "\n")
-		row := requestRow{
-			ID: rec.ID, Status: rec.Status, Size: byteSize(rec.Bytes),
-			When: time.UnixMilli(rec.CreatedMS).Local().Format("2006-01-02 15:04"),
-			Line: cutRunes(safefile.Printable(line), 80), Text: cutRunes(rec.Text, 3072),
-			What: fmt.Sprintf("%d marked", rec.Annotations),
-		}
-		if rec.Kind == attachments.KindRecorded {
-			s.recordingRow(p, wt.Slug, base, rec, &row)
-		}
-		for i := 1; i <= min(rec.Annotations, attachments.MaxAnnotations); i++ {
-			row.Shots = append(row.Shots, fmt.Sprintf("%s/request-file?id=%s&file=%d.png", base, rec.ID, i))
-		}
-		if rec.Status == attachments.Queued {
-			v.Queued++
-		}
 		total += rec.Bytes
-		v.Rows = append(v.Rows, row)
+		row := s.requestRow(p, wt.Slug, base, rec)
+		switch rec.Status {
+		case requests.Waiting:
+			row.Pos = len(v.Waiting) + 1
+			row.Up = row.Pos - 1
+			if n := len(v.Waiting); n > 0 {
+				v.Waiting[n-1].Down = row.Pos
+			}
+			v.Waiting = append(v.Waiting, row)
+		case requests.InProgress:
+			v.Open = &row
+		default:
+			v.Rows = append(v.Rows, row)
+		}
 	}
 	v.Size = byteSize(total)
 	w.Header().Set("Cache-Control", "no-store")
 	s.html(w, http.StatusOK, "requests-panel", v)
+}
+
+// requestRow is rec as the tab shows it.
+func (s *Server) requestRow(p projectRow, slug, base string, rec requestRecord) requestRow {
+	line, _, _ := strings.Cut(rec.Text, "\n")
+	row := requestRow{
+		ID: rec.ID, Status: strings.ReplaceAll(rec.Status, "_", " "),
+		When: time.UnixMilli(rec.CreatedMS).Local().Format("2006-01-02 15:04"),
+		Line: cutRunes(safefile.Printable(line), 80), Text: rec.Text, // the edit box needs all of it
+		What: requestKinds[rec.Kind],
+	}
+	if !attachments.ValidID(rec.Files) || rec.Bytes == 0 {
+		return row
+	}
+	row.File, row.Size = "~/attachments/"+rec.Files+"/request.md", byteSize(rec.Bytes)
+	if rec.Annotations > 0 {
+		row.What = fmt.Sprintf("%d marked", rec.Annotations)
+	}
+	if rec.DurationMS > 0 || rec.Kind == attachments.KindRecorded {
+		s.recordingRow(p, slug, base, rec, &row)
+	}
+	for i := 1; i <= min(rec.Annotations, attachments.MaxAnnotations); i++ {
+		row.Shots = append(row.Shots, fmt.Sprintf("%s/request-file?id=%s&file=%d.png", base, rec.Files, i))
+	}
+	return row
+}
+
+// requestKinds is what the tab says of a request without files.
+var requestKinds = map[string]string{
+	requests.KindText: "typed", requests.KindIssue: "issue", requests.KindReview: "review threads", requests.KindWork: "orchestrator",
 }
 
 // recordingRow fills row for recorded request rec: its length, why it
@@ -166,10 +204,10 @@ func (s *Server) recordingRow(p projectRow, slug, base string, rec requestRecord
 	}
 	switch rec.Status {
 	case attachments.Failed:
-		row.Failed = cutRunes(safefile.Printable(rec.Error), 500)
+		row.Failed, row.File = cutRunes(safefile.Printable(rec.Error), 500), ""
 	case attachments.Processing:
-		row.Stuck = !s.processing(p.Prefix, slug, rec.ID)
-	case attachments.Queued, attachments.Sent:
+		row.Stuck, row.File = !s.processing(p.Prefix, slug, rec.ID), ""
+	default:
 		row.TimelineURL = fmt.Sprintf("%s/request-timeline?id=%s", base, rec.ID)
 	}
 }
@@ -202,6 +240,7 @@ func (s *Server) requestTimeline(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this request has no timeline", http.StatusNotFound)
 		return
 	}
+	id = doc.Request.Files // where the video and the frames are
 	base := worktreePath(p, wt.Slug)
 	v := timelineView{Video: fmt.Sprintf("%s/request-video?id=%s", base, id), Narrated: doc.Timeline.Narrated}
 	for _, e := range doc.Timeline.Entries {

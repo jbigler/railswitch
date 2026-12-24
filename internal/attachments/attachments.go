@@ -12,7 +12,6 @@ import (
 	"cmp"
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -63,7 +62,10 @@ const (
 // capBytes is Cap, lowered by tests.
 var capBytes = Cap
 
-// Statuses of a request; a recorded one adds Processing and Failed.
+// Statuses of a request's files, which requests.Update keeps: Queued while a
+// request in the worktree's list needs them, Sent once all that had them are
+// finished (makeRoom may remove them). A recorded one adds Processing and
+// Failed, before it joins the list.
 const (
 	Queued = "queued"
 	Sent   = "sent"
@@ -268,7 +270,6 @@ type Record struct {
 	Text        string `json:"text"`
 	Annotations int    `json:"annotations"`
 	Bytes       int64  `json:"bytes"`
-	Queue       int    `json:"queue,omitempty"` // its queue item while queued
 	// Kind is KindAnnotated or KindRecorded; a record written before
 	// recordings has none and reads as annotated.
 	Kind       string `json:"kind"`
@@ -408,7 +409,12 @@ func link(ws, from, to, id string) (Record, error) {
 func NewID(now time.Time) string {
 	b := make([]byte, 2)
 	rand.Read(b)
-	return now.Format("20060102-150405") + "-" + hex.EncodeToString(b)
+	return IDAt(now, uint16(b[0])<<8|uint16(b[1]))
+}
+
+// IDAt is the request id for t that ends in n: the same one for the same two.
+func IDAt(t time.Time, n uint16) string {
+	return fmt.Sprintf("%s-%04x", t.Format("20060102-150405"), n)
 }
 
 // Write stores request c as id in worktree slug's attachments, removing

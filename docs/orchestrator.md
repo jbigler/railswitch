@@ -106,14 +106,15 @@ Two warnings can show on a card. Neither needs another click:
 
 ### Work for an existing worktree
 
-- **Its agent isn't running:** railswitch brings the worktree up, starts
-  the agent and types the text. (The queue alone never starts an agent.)
-- **It is running:** the text joins the worktree's queue (D159), which
-  types it when the agent is idle.
+- **Its agent isn't running:** the text becomes a request of the worktree
+  (`docs/requests.md`), which brings the worktree up, starts the agent and
+  types the text.
+- **It is running:** the request goes when the agent is free and those
+  before it are done.
 - **It ended its turn asking you something:** the proposal can be the
   **answer**. The card shows the question with the answer under it, and
-  approving types it at once, ahead of the queue, which would otherwise
-  wait for the very answer it holds. A permission prompt or a menu still
+  approving types it at once, ahead of the requests that wait, which
+  can't go before it is answered. A permission prompt or a menu still
   needs you in the agent's terminal.
 
 ### Prompts
@@ -127,7 +128,7 @@ pick the skill from the ones it can see.
 The agent gets the text exactly as you approved it, so a card you edit to
 start with `/` runs as a command. That is the only way to run a skill
 marked `disable-model-invocation: true`, which an agent can't see or
-start. A queued text that starts with `/` gets no pull request line
+start. A request that starts with `/` gets no pull request line
 before it (D213), since a command must come first.
 
 ## What it can see and do
@@ -136,7 +137,7 @@ It reads, through railswitch:
 
 - the worktrees: state, branch, pull request, how much has changed;
 - each agent's state, last message and screen;
-- your requests, and the queue of each worktree;
+- the requests of each worktree, and those you sent it;
 - open issues and PRs with their text;
 - the project's notes, read-only at `~/notes`.
 
@@ -285,7 +286,7 @@ branch on screen. Annotated and recorded requests both go there.
 
 - **It gets the request** as a worktree's agent does: the files are in its
   own folder, which it reads at `~/attachments`, and your text and the line
-  that names them are typed when it is idle (D159). Sending one doesn't
+  that names them are typed when it is free (D300). Sending one doesn't
   start it: a request waits until you open its page. One started before
   railswitch had this must be stopped once first; the extension says so.
 - **It names the request** in the proposals it makes from it, one or
@@ -298,13 +299,13 @@ branch on screen. Annotated and recorded requests both go there.
 - **Its page lists** the requests sent to it, under the cards, as a
   worktree's Requests tab does. An issue can't take one along.
 
-In a terminal, `-w orchestrator` names it for the commands about requests
-and the queue: `railswitch -w orchestrator agent request ls`.
+In a terminal, `-w orchestrator` names it for the commands about
+requests: `railswitch -w orchestrator agent request ls`.
 
 ## Worktree agents
 
 Three changes make "waiting for you" more reliable, for the orchestrator
-and for today's queue (D283, D299):
+and for the requests that wait (D283, D299):
 
 - railswitch's instructions tell each agent to end its message with a
   direct question when it needs something from you. An agent is taken to
@@ -312,14 +313,13 @@ and for today's queue (D283, D299):
 - Claude's status hook doesn't report `done` while subagents or a
   workflow still run. It reports `working` until they finish, when Claude
   goes on by itself. Nothing else counts. A background shell doesn't: a
-  dev server never ends, and would hold the queue for good.
+  dev server never ends, and would hold the next request for good.
 - A turn that an API error ended asks "Go on?" (D299), so it waits for you
   instead of looking idle a minute later.
 
-An agent can still stop to ask without a `?`, and the queue's next item is
+An agent can still stop to ask without a `?`, and the next request is
 then typed as if it were your answer. Agents reporting `done` or `needs
-you` for each piece of work closes that gap. It comes with the design in
-which requests replace the queue (`docs/requests.md`).
+you` for each request closes that gap (`docs/requests.md`, not built yet).
 
 ## Commands
 

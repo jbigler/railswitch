@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jbigler/railswitch/internal/agentqueue"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/safefile"
 	"github.com/jbigler/railswitch/internal/tomlfile"
 )
@@ -193,7 +193,7 @@ func Read(ws string) (*File, error) {
 // (0600, atomically) when fn succeeds, without the oldest ended ones past
 // KeepEnded.
 func Update(ws string, fn func(*File) error) error {
-	unlock, _, err := agentqueue.Lock(filepath.Join(Dir(ws), "lock"), false)
+	unlock, _, err := requests.Lock(filepath.Join(Dir(ws), "lock"), false)
 	if err != nil {
 		return err
 	}
@@ -276,7 +276,7 @@ func Create(ws string, p Proposal, replaces int, now time.Time) (Proposal, error
 // another run holds it.
 func TryRun(ws string, id int) (unlock func(), ok bool, err error) {
 	path := filepath.Join(Dir(ws), fmt.Sprintf("run-%d.lock", id))
-	release, ok, err := agentqueue.Lock(path, true)
+	release, ok, err := requests.Lock(path, true)
 	if !ok {
 		return nil, ok, err
 	}

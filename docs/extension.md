@@ -87,11 +87,11 @@ AMO_JWT_SECRET`, which prompt for the value.
    **Clear** drops it. Esc leaves annotate mode and keeps the
    annotations; leaving the page drops them.
 
-**Send** returns as soon as the request is in the worktree's queue: the
-panel says it was added to the agent's queue, with a link to the
-worktree's Requests tab. The dashboard types it into the default agent
-once the agent has been idle a few seconds (D159), busy or not when you
-sent it, and the Requests tab then shows it `sent`. The
+**Send** returns as soon as the request is in the worktree's list
+(`docs/requests.md`): the panel says it was added to the agent's queue,
+with a link to the worktree's Requests tab. The dashboard types it into
+the default agent once the agent is free (D300), busy or not when you
+sent it, and starts an agent that is off (D306). The
 extension opens that link itself, in a new tab: from the app's page the
 dashboard's `SameSite=Strict` cookie would not go with it.
 
@@ -133,11 +133,11 @@ every agent container of the worktree mounts read-only at
 The agent is typed your text, then a blank line and
 `[Annotated request 20261220-153012-a3f9: 2 annotations, details in ~/attachments/20261220-153012-a3f9/request.md]`.
 That stays under `agent send`'s 4 KiB, and it is what the terminal and
-the queue show.
+the Requests tab show.
 
 The attachments of a worktree are capped at 500 MB. Writing a request
-first removes the oldest sent or failed requests until it fits; a
-queued request's files are never removed, so when the queued ones alone
+first removes the oldest finished or failed requests until it fits; a
+waiting or open request's files are never removed, so when those alone
 leave no room, the request is refused. `wt rm` deletes the folder, and
 the Remove dialog says how many requests go with it.
 
@@ -145,32 +145,25 @@ the Remove dialog says how many requests go with it.
 
 - `railswitch agent request` (stdin: the request as JSON, below;
   `--json` prints `{"id", "status"}`): checks the request, writes its
-  attachments, adds its message to the worktree's queue for the default
-  agent (with `--orchestrator`, for the project's orchestrator; `-w` is
-  then only the page's worktree), then runs the queue once (`agent queue next`), so it is typed
-  at once when the queue's rules allow: the default agent runs and has
-  been idle for 5 seconds. A non-default agent that runs never gets it.
-  It refuses a request that fails a check, a full queue (D159's 20
-  items), a worktree with no agent configured, and a running default
-  agent started before it had `~/attachments` (a railswitch upgrade: stop
-  the agent and start it again). It never starts an agent.
+  attachments and puts it last in the worktree's requests (with
+  `--orchestrator`, the project's orchestrator's; `-w` is then only the
+  page's worktree). The dashboard delivers it (`agent request next`). It
+  refuses a request that fails a check, one more than 20 waiting, a
+  worktree with no agent configured, and a running default agent started
+  before it had `~/attachments` (a railswitch upgrade: stop the agent and
+  start it again).
 - `railswitch agent request ls` (`--json`, schema in `docs/json.md`):
-  the worktree's requests, newest first: id, time, the first line of the
-  text, number of annotations, size, status and reason.
-- `railswitch agent request rm <id>…`: removes each request's folder
-  and, when queued, its queue item.
+  the worktree's requests: the open one, the waiting in order, then the
+  rest, newest first.
+- `railswitch agent request rm <id>…`: removes requests with their
+  folders. The other commands are in `docs/requests.md`.
 - `railswitch extension path`: writes the embedded extension to
   `~/.local/share/railswitch/extension/` and prints the folder.
 
 The worktree is `-w <slug>` as for other commands. `request` is a
 reserved agent name.
 
-A request is `queued` or `sent`: it becomes `sent` when the queue types
-it, and a delivery that fails leaves it queued for the next try, as any
-queue item. Removing a queued item (`agent queue rm`, `agent queue
-clear` or the dashboard's queue) removes the request and its files too.
-There is no `done`: railswitch can't tell when the agent has acted on a
-request.
+Its states are those of any request (`docs/requests.md`).
 
 ### The request on stdin
 
@@ -222,7 +215,7 @@ extension shows the message.
 - `POST /ext/requests?host=<page host>`: the request JSON. The dashboard
   finds the worktree again (404 for another page), runs `railswitch
   --json -C <ws> -w <slug> agent request` with the body on stdin (it
-  writes and queues, typing nothing, so it takes a moment), and answers `{"id", "status", "requests"}` (the Requests tab's URL), or
+  types nothing, so it takes a moment), and answers `{"id", "status", "requests"}` (the Requests tab's URL), or
   400 with its error. `&to=orchestrator` adds `--orchestrator`, and
   `requests` is then the Orchestrator page. Before sending, the extension refuses a request
   whose JSON is over 32 MiB.
@@ -245,14 +238,11 @@ an older extension can still use leaves the protocol alone.
 
 ## The Requests tab
 
-A worktree whose project has agents has a **Requests** tab, titled
-with the queued count ("Requests · 2 queued"). Requests appear only
-there, not on Overview: an open agent hides Overview's other cards
-(D260). The tab lists `agent request ls`, newest first: time, status,
-the first line of the text, what it holds (`<n> marked`, or a
-recording's length) and size, each row with a
-checkbox, and one in the header that selects them all. **Delete selected** asks first, then runs `agent request rm`
-with the ids as a job. Opening a row shows the whole text and the
+A worktree whose project has agents has a **Requests** tab
+(`docs/requests.md`), and annotated requests are in it among the others.
+Requests appear only there, not on Overview: an open agent hides
+Overview's other cards (D260). Each says what it holds (`<n> marked`, or
+a recording's length). Opening a row shows the whole text and the
 screenshots, which the dashboard serves by exact name from the
 request's folder (`/p/<prefix>/<slug>/request-file?id=<id>&file=<n>.png`
 or `<n>-context.jpg`, only names `agent request` writes, with

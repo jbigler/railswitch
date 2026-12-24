@@ -203,7 +203,7 @@ func (l *L) typeSettled(ctx context.Context, in *render.Instance, name, text str
 		case state == "permission" || state == "question":
 			return fmt.Errorf("agent %s in %s is waiting on you (%s): answer it, then send again", name, slug, state)
 		case state == "working" && now != "":
-			return l.AgentSend(ctx, slug, name, text) // a busy agent queues it; its screen never settles
+			return l.AgentSend(ctx, slug, name, text) // a busy agent holds it itself; its screen never settles
 		case now == "" || now != last:
 			still = 0
 		default:

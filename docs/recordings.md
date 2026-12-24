@@ -104,7 +104,7 @@ worktree's scratch folder (`<ws>/.railswitch/attachments/.<slug>.work/`,
 out of the agents' view), then moves it into the request's folder
 (`<ws>/.railswitch/attachments/<slug>/<id>/`: `request.json`,
 `recording.json` with the checked request, and `upload.webm`) with
-status `processing`, and puts nothing in the queue yet. A folder a
+status `processing`, and puts nothing in the requests list yet. A folder a
 killed upload or run leaves in the scratch folder is removed an hour
 later, by the next recording written or processed, or by `wt rm`.
 
@@ -136,9 +136,10 @@ player seeks (`recording.webm`), finds scene changes (a threshold of
 0.25), and takes the frames (below). Nothing the container writes is
 trusted: the command reads its analysis with size caps, keeps its text
 only once made printable, decodes each frame as a JPEG at most 1280 px
-wide, and checks the video is WebM; then it writes `request.md`, marks the request `queued` and adds it to
-the worktree's agent queue, which types it when the default agent is
-idle (D159), as for an annotated request.
+wide, and checks the video is WebM; then it writes `request.md`, and puts the
+request last in the worktree's requests (D300), which go to the default
+agent one at a time. When 20 wait already it is `failed`, to be processed
+again later.
 
 Only one recording is processed at a time on the machine; another waits
 its turn, shown as "waiting to process". Processing rewrites its output
@@ -212,9 +213,9 @@ requests, and counts against the worktree's 500 MB.
 
 ## On the Requests tab
 
-The same list as annotated requests, its What column a recording's
-length; statuses `processing`, `queued`, `sent` and `failed` (with its
-reason). Opening a processed recording plays the video, which the
+Among the worktree's other requests (`docs/requests.md`), with its
+length. One that is `processing`, or `failed` (with its reason), isn't in
+the order yet. Opening a processed recording plays the video, which the
 dashboard serves by exact name with range requests so it seeks
 (`/p/<prefix>/<slug>/request-video?id=<id>`, only `recording.webm`,
 never a link), and shows the timeline beneath it (`agent request show`)
@@ -223,7 +224,7 @@ video from there. A failed one, or one left processing with no job on it, has **
 `agent request process` again.
 
 Processing is a dashboard job, a **side job** (D270): the worktree's
-`up`, queue delivery and other jobs neither wait for it nor hold it up,
+`up`, the delivery of requests and other jobs neither wait for it nor hold it up,
 since it waits its turn on the machine itself. The overview lists each
 worktree's requests still `processing`; the dashboard starts processing
 each one once, which also picks up those a stopped dashboard left. A run
@@ -235,11 +236,10 @@ lock, then finds the request done and ends.
 - `railswitch agent request --recording`: the request JSON line and the
   video on stdin; `--json` prints `{"id", "status": "processing"}`.
 - `railswitch agent request process <id>`: transcribes and writes the
-  timeline, then queues the request. It refuses a request that isn't
-  recorded or is already `queued` or `sent`.
-- `agent request ls`: each request gains `kind` (`annotated` or
-  `recorded`), `duration_ms` for a recording, and `error` for a failed
-  one; `status` adds `processing` and `failed`.
+  timeline, then puts the request in the list. It refuses a request that
+  isn't recorded or was processed already.
+- `agent request ls`: a recording has `kind` `recorded`, `duration_ms`,
+  and `error` when it failed.
 - `railswitch agent request show <id>`: a request and, for a processed
   recording, its timeline (the Requests tab's player reads it).
 - `railswitch machine transcribe`: builds the transcription image ahead

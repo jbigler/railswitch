@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/lifecycle"
 	"github.com/jbigler/railswitch/internal/proposals"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/sys/systest"
 )
@@ -112,7 +112,7 @@ func TestProposalWorktree(t *testing.T) {
 	if got := v.get(1); got.State != "approved" || got.Step != "start" || got.Worktree != "footer-mobile" || got.Started != 0 {
 		t.Fatalf("after add: %+v", got)
 	}
-	v.agent("footer-mobile", `{"v":1,"state":"working","message":"","ts":1}`)
+	v.agent("footer-mobile", `{"v":1,"state":"idle","message":"","ts":1}`)
 	if code, out, errs := v.run("", "run", "1"); code != 0 {
 		t.Fatalf("start: %d %s%s", code, out, errs)
 	}
@@ -197,9 +197,9 @@ func TestProposalWork(t *testing.T) {
 	if got := work(proposals.Proposal{Text: "then the changelog"}); got.State != "done" {
 		t.Errorf("queued: %+v", got)
 	}
-	q, err := agentqueue.Read(v.ws, "feat")
-	if err != nil || len(q.Items) != 1 || q.Items[0].Text != "then the changelog" || len(v.typed("feat")) != 0 {
-		t.Errorf("queue %+v %v, typed %q", q, err, v.typed("feat"))
+	q, err := requests.Read(v.ws, "feat")
+	if err != nil || len(q.Waiting()) != 1 || q.Requests[0].Text != "then the changelog" || q.Requests[0].Kind != requests.KindWork || len(v.typed("feat")) != 0 {
+		t.Errorf("requests %+v %v, typed %q", q, err, v.typed("feat"))
 	}
 	v.agent("feat", `{"v":1,"state":"done","message":"A or B?","ts":70}`)
 	work(proposals.Proposal{Text: "Option B", Answers: "A or B?", Asked: 70})
@@ -337,9 +337,12 @@ func TestProposalRequest(t *testing.T) {
 			t.Fatalf("exit %d %s%s", code, out, errs)
 		}
 	}
+	for _, slug := range []string{"fix-footer", "feat"} {
+		v.f.On([]string{"podman", "container", "inspect", "--format", "{{range .Mounts}}{{.Destination}}\n{{end}}", "filial-" + slug + "-agent-probe"}, sys.Result{Stdout: []byte("/home/appuser/attachments\n")}, nil)
+	}
 	do(func() (int, string, string) { return v.approve(1) })
 	do(func() (int, string, string) { return v.run("", "run", "1") })
-	v.agent("fix-footer", `{"v":1,"state":"working","message":"","ts":1}`)
+	v.agent("fix-footer", `{"v":1,"state":"idle","message":"","ts":1}`)
 	do(func() (int, string, string) { return v.run("", "run", "1") })
 	if got := v.typed("fix-footer"); !slices.Equal(got, []string{"Fix the footer" + line}) {
 		t.Errorf("typed %q", got)
@@ -348,14 +351,13 @@ func TestProposalRequest(t *testing.T) {
 		t.Error("the first approval: want the files in both")
 	}
 	v.agent("feat", `{"v":1,"state":"working","message":"","ts":1}`)
-	v.f.On([]string{"podman", "container", "inspect", "--format", "{{range .Mounts}}{{.Destination}}\n{{end}}", "filial-feat-agent-probe"}, sys.Result{Stdout: []byte("/home/appuser/attachments\n")}, nil)
 	do(func() (int, string, string) { return v.approve(2) })
 	do(func() (int, string, string) { return v.run("", "run", "2") })
-	q, err := agentqueue.Read(v.ws, "feat")
-	if err != nil || len(q.Items) != 1 || q.Items[0].Request != id || q.Items[0].Text != "Then the header"+line {
-		t.Errorf("feat's queue: %+v %v", q, err)
+	q, err := requests.Read(v.ws, "feat")
+	if err != nil || len(q.Waiting()) != 1 || q.Requests[0].Files != id || q.Requests[0].Text != "Then the header" {
+		t.Errorf("feat's requests: %+v %v", q, err)
 	}
-	if r, err := attachments.Get(v.ws, "feat", id); err != nil || r.Status != attachments.Queued || r.Queue != 1 {
+	if r, err := attachments.Get(v.ws, "feat", id); err != nil || r.Status != attachments.Queued {
 		t.Errorf("feat's request: %+v %v", r, err)
 	}
 	if !has("feat") || has("orchestrator") {

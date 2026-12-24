@@ -331,7 +331,7 @@ func TestOrchestratorConfig(t *testing.T) {
 }
 
 // D282: a request from a worktree's app can go to the orchestrator, whose
-// page lists it; its queue and recordings are worked off as a worktree's.
+// page lists it; its requests and recordings are worked off as a worktree's.
 func TestRequestToOrchestrator(t *testing.T) {
 	f := orchFixture(t, "", "")
 	f.s.c.Data = t.TempDir()
@@ -340,7 +340,7 @@ func TestRequestToOrchestrator(t *testing.T) {
 	if w := f.do(extReq("GET", "/ext/hello?host=b.ftest.localhost", tok, moz, "")); !strings.Contains(w.Body.String(), `"orchestrator":{"name":"bot","state":"idle"}`) {
 		t.Errorf("hello: %s", w.Body)
 	}
-	f.cli.set("--json -C /ws/ftest -w b agent request --orchestrator", `{"id":"`+id+`","status":"queued"}`)
+	f.cli.set("--json -C /ws/ftest -w b agent request --orchestrator", `{"id":"`+id+`","status":"waiting"}`)
 	if w := f.do(extReq("POST", "/ext/requests?host=b.ftest.localhost&to=orchestrator", tok, moz, `{"v":1}`)); w.Code != 200 || !strings.Contains(w.Body.String(), `/p/ftest/orchestrator#requests"`) {
 		t.Errorf("request: %d %s", w.Code, w.Body)
 	}
@@ -352,13 +352,13 @@ func TestRequestToOrchestrator(t *testing.T) {
 	if w := f.do(req("GET", "/p/ftest/orchestrator/requests-panel", nil)); w.Code != 200 || strings.Contains(w.Body.String(), "Requests") {
 		t.Errorf("no requests: %d %s", w.Code, w.Body)
 	}
-	f.cli.set("--json -C /ws/ftest -w orchestrator agent request ls", `{"slug":"orchestrator","requests":[{"id":"`+id+`","created_ms":1,"status":"queued","text":"Make it blue","annotations":1}]}`)
+	f.cli.set("--json -C /ws/ftest -w orchestrator agent request ls", `{"slug":"orchestrator","requests":[{"id":"`+id+`","files":"`+id+`","bytes":9,"created_ms":1,"status":"waiting","text":"Make it blue","annotations":1}]}`)
 	if w := f.do(req("GET", "/p/ftest/orchestrator/requests-panel", nil)); w.Code != 200 || !strings.Contains(w.Body.String(), "/p/ftest/orchestrator/request-file?id="+id+"&amp;file=1.png") {
 		t.Errorf("its requests: %d %s", w.Code, w.Body)
 	}
 
 	var ov overview
-	js := fmt.Sprintf(`{"prefix":"ftest","workspace":"/ws/ftest","worktrees":[],"orchestrator":{"agent":"bot","running":true,"state":"idle","ts":%d,"queue":[{"id":1,"text":"x"}],"processing":["%s"]}}`, f.clock.Now().Unix()-60, id)
+	js := fmt.Sprintf(`{"prefix":"ftest","workspace":"/ws/ftest","worktrees":[],"orchestrator":{"agent":"bot","running":true,"state":"idle","ts":%d,"requests":{"waiting":1},"processing":["%s"]}}`, f.clock.Now().Unix()-60, id)
 	if err := json.Unmarshal([]byte(js), &ov); err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +368,7 @@ func TestRequestToOrchestrator(t *testing.T) {
 		got = append(got, strings.Join(a, " "))
 	}
 	slices.Sort(got)
-	if want := []string{testExe + " -C /ws/ftest -w orchestrator agent queue next", testExe + " -C /ws/ftest -w orchestrator agent request process " + id}; !slices.Equal(got, want) {
+	if want := []string{testExe + " -C /ws/ftest -w orchestrator agent request next", testExe + " -C /ws/ftest -w orchestrator agent request process " + id}; !slices.Equal(got, want) {
 		t.Errorf("ran %q, want %q", got, want)
 	}
 }

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jbigler/railswitch/internal/agentqueue"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/sys"
 )
 
@@ -52,10 +52,10 @@ func TestQueueHold(t *testing.T) {
 	}
 }
 
-// D159: next types the first item through AgentPrompt and removes it; a
-// second next before the agent reports again holds; a failed delivery
-// keeps the item; permission holds.
-func TestQueueNext(t *testing.T) {
+// D300: next types the first waiting request through AgentPrompt; it is open
+// until the agent is free again, then done, and the next goes. A failed
+// delivery keeps it waiting; a permission prompt and a pause hold.
+func TestRequestNext(t *testing.T) {
 	old := settle
 	t.Cleanup(func() { settle = old })
 	settle.Every, settle.Max = time.Millisecond, time.Second
@@ -78,64 +78,112 @@ func TestQueueNext(t *testing.T) {
 	}
 	sent := func() int { return count(e.calls(), "podman exec "+probeCtr+" tmux -L agent set-buffer") }
 	ws := e.l.WS.Root
-	if it, why, err := e.l.QueueNext(ctx, "feat", nil); err != nil || it != nil || !strings.Contains(why, "empty") {
-		t.Fatalf("empty queue: %v %q %v", it, why, err)
+	list := func() *requests.List {
+		t.Helper()
+		l, err := requests.Read(ws, "feat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l
 	}
-	for _, text := range []string{"first", "second"} {
-		if _, err := agentqueue.Add(ws, "feat", text, time.Now()); err != nil {
+	change := func(fn func(*requests.List)) {
+		t.Helper()
+		if err := requests.Update(ws, "feat", func(l *requests.List) error { fn(l); return nil }); err != nil {
 			t.Fatal(err)
 		}
 	}
+	held := func(name, want string, n int) {
+		t.Helper()
+		if r, why, err := e.l.RequestNext(ctx, "feat", nil); err != nil || r != nil || !strings.Contains(why, want) || sent() != n {
+			t.Fatalf("%s: %v %q %v, sent %d; want %q and %d", name, r, why, err, sent(), want, n)
+		}
+	}
+	held("empty", "no request waits", 0)
+	for _, text := range []string{"first", "/review 7", "third"} {
+		if err := e.l.SendRequest(ctx, "feat", NewRequest(requests.KindText, text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if list().Start {
+		t.Error("a running agent is to be started")
+	}
 	old10 := time.Now().Add(-10 * time.Second).Unix()
 	status("idle", old10)
-	it, why, err := e.l.QueueNext(ctx, "feat", func(context.Context) string { return "PR-LEAD" })
+	change(func(l *requests.List) { l.Paused = true })
+	held("paused", "paused", 0)
+	change(func(l *requests.List) { l.Paused = false })
+	lead := func(context.Context) string { return "PR-LEAD" }
+	r, why, err := e.l.RequestNext(ctx, "feat", lead)
+	if err != nil || r == nil || r.Text != "first" || sent() != 1 {
+		t.Fatalf("idle: %+v %q %v, sent %d", r, why, err, sent())
+	}
 	if !strings.Contains(fmt.Sprint(e.calls()), "-- PR-LEAD\n\nfirst]") {
-		t.Error("the lead was not typed before the item")
+		t.Error("the lead was not typed before the request")
 	}
-	if err != nil || it == nil || it.Text != "first" || sent() != 1 {
-		t.Fatalf("idle: %+v %q %v, sent %d", it, why, err, sent())
-	}
-	q, _ := agentqueue.Read(ws, "feat")
-	if len(q.Items) != 1 || q.Items[0].Text != "second" || q.Delivered < old10 {
-		t.Fatalf("after delivery: %+v", q)
+	if l := list(); l.Open() == nil || l.Open().Text != "first" || l.Open().Sent == 0 || len(l.Waiting()) != 2 || l.Delivered < old10 {
+		t.Fatalf("after delivery: %+v", l)
 	}
 	// the status still is the one delivered on: never typed twice
-	if it, why, err := e.l.QueueNext(ctx, "feat", nil); err != nil || it != nil || !strings.Contains(why, "not reported") || sent() != 1 {
-		t.Fatalf("again: %v %q %v, sent %d", it, why, err, sent())
-	}
+	held("again", "not reported", 1)
 	// D276: a / command comes first in its message, so it gets no lead
-	if err := agentqueue.Update(ws, "feat", func(q *agentqueue.Queue) error { q.Delivered, q.Items[0].Text = 0, "/review 7"; return nil }); err != nil {
-		t.Fatal(err)
-	}
-	if _, why, err := e.l.QueueNext(ctx, "feat", func(context.Context) string { return "PR-LEAD" }); err != nil || !strings.Contains(fmt.Sprint(e.calls()), "-- /review 7]") {
+	change(func(l *requests.List) { l.Delivered = 0 })
+	if _, why, err := e.l.RequestNext(ctx, "feat", lead); err != nil || !strings.Contains(fmt.Sprint(e.calls()), "-- /review 7]") {
 		t.Fatalf("a command: %q %v; want it typed alone", why, err)
 	}
-	if _, err := agentqueue.Add(ws, "feat", "second", time.Now()); err != nil {
-		t.Fatal(err)
+	if l := list(); l.Requests[0].Status != requests.Done || l.Requests[0].Ended == 0 || l.Open().Text != "/review 7" {
+		t.Fatalf("the first is not done: %+v", l)
 	}
 	status("permission", time.Now().Add(time.Minute).Unix())
-	if it, why, err := e.l.QueueNext(ctx, "feat", nil); err != nil || it != nil || !strings.Contains(why, "permission") || sent() != 2 {
-		t.Fatalf("permission: %v %q %v, sent %d", it, why, err, sent())
-	}
-	// a delivery that fails keeps its item
+	held("permission", "permission", 2)
+	// a delivery that fails keeps its request
 	e.f.On([]string{"podman", "exec", probeCtr, "tmux", "-L", "agent", "set-buffer"}, sys.Result{ExitCode: 1}, fmt.Errorf("podman: %w (exit 1)", sys.ErrExit))
-	if err := agentqueue.Update(ws, "feat", func(q *agentqueue.Queue) error { q.Delivered = 0; return nil }); err != nil {
-		t.Fatal(err)
-	}
+	change(func(l *requests.List) { l.Delivered = 0 })
 	status("done", old10)
-	if _, _, err := e.l.QueueNext(ctx, "feat", nil); err == nil {
+	if _, _, err := e.l.RequestNext(ctx, "feat", nil); err == nil {
 		t.Fatal("failed delivery: no error")
 	}
-	if q, _ := agentqueue.Read(ws, "feat"); len(q.Items) != 1 || q.Items[0].Text != "second" {
-		t.Fatalf("failed delivery dropped the item: %+v", q)
+	if l := list(); l.Open() != nil || len(l.Waiting()) != 1 {
+		t.Fatalf("failed delivery: %+v", l)
 	}
 	// another delivery running: a hold, nothing typed
-	unlock, ok, err := agentqueue.TryDeliver(ws, "feat")
+	unlock, ok, err := requests.TryDeliver(ws, "feat")
 	if err != nil || !ok {
 		t.Fatal(ok, err)
 	}
 	defer unlock()
-	if it, why, err := e.l.QueueNext(ctx, "feat", nil); err != nil || it != nil || !strings.Contains(why, "another delivery") {
-		t.Fatalf("racing: %v %q %v", it, why, err)
+	held("racing", "another delivery", 3)
+}
+
+// D306: a request sent while the agent is off starts it, once; a list that
+// only waits doesn't.
+func TestRequestStarts(t *testing.T) {
+	e := setup(t)
+	e.editProject(t, func(s string) string {
+		return strings.Replace(s, "use = \"local:probe@1\"\nrun = \"service\"", "use = \"local:probe@1\"\nrun = \"service\"\ndefault = true", 1)
+	})
+	ws := e.l.WS.Root
+	if err := e.l.SendRequest(ctx, "feat", NewRequest(requests.KindText, "go")); err != nil {
+		t.Fatal(err)
+	}
+	l, err := requests.Read(ws, "feat")
+	if err != nil || !l.Start {
+		t.Fatalf("%+v %v; want Start", l, err)
+	}
+	// the start fails here (no unit runs): it was tried, and isn't again
+	if r, _, err := e.l.RequestNext(ctx, "feat", nil); err == nil || r != nil {
+		t.Fatalf("start: %+v %v; want its error", r, err)
+	}
+	n := len(e.calls())
+	r, why, err := e.l.RequestNext(ctx, "feat", nil)
+	if err != nil || r != nil || !strings.Contains(why, "not running") {
+		t.Fatalf("second try: %+v %q %v", r, why, err)
+	}
+	for _, c := range e.calls()[n:] {
+		if strings.Contains(fmt.Sprint(c), "systemctl --user start") {
+			t.Errorf("started again: %v", c)
+		}
+	}
+	if l, _ = requests.Read(ws, "feat"); len(l.Waiting()) != 1 {
+		t.Errorf("the request is gone: %+v", l)
 	}
 }

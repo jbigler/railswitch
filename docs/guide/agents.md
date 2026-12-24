@@ -106,17 +106,20 @@ railswitch wt add --issue 42 --agent --prompt < prompt.md        # instead of th
 The limits are `send`'s, and the agent must run as a service. A prompt
 that can't be typed is refused before anything is made.
 
-To line up work for later, queue it: the dashboard types each item into
-the worktree's agent once it has been idle a few seconds, one at a time,
-never while it works or waits on you (D159). Claude counts as working
-while its subagents run, and as waiting on you when its last message ends
-in `?` (D283).
+To line up work for later, send it as a request: the worktree's agent gets
+them one at a time, each once it has been free a few seconds, never while
+it works or waits on you. Sending one starts an agent that is off. Claude
+counts as working while its subagents run, and as waiting on you when its
+last message ends in `?` (D283).
 
 ```bash
-railswitch agent queue add "then update the changelog"
-railswitch agent queue add --issue 42     # as wt add --issue --agent words it
-railswitch agent queue ls                 # rm <id> and clear edit it
+railswitch agent request add "then update the changelog"
+railswitch agent request add --issue 42   # as wt add --issue --agent words it
+railswitch agent request ls               # move, edit and rm change it; pause and resume hold it
 ```
+
+The dashboard's **Requests** tab shows the same list, and `pr agent` adds
+review threads to it. `docs/requests.md` has the details.
 
 - **Several terminals at once.** Run `railswitch agent` in as many
   terminals as you like: each shows the same agent, live, and each can
@@ -218,8 +221,8 @@ railswitch browser extension in your own Firefox, Zen or Chrome:
 
 The default agent gets your text and a line pointing at
 `~/attachments/<id>/request.md`, which holds each annotation's
-screenshots, HTML and styles. A busy agent gets it when it is idle (the
-worktree's queue). The worktree's **Requests** tab lists what you sent.
+screenshots, HTML and styles. A busy agent gets it when it is free, as
+any request. The worktree's **Requests** tab lists them.
 An agent started before railswitch had this needs a restart to see
 `~/attachments`. `docs/extension.md` has the details.
 

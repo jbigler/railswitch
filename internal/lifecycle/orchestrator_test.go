@@ -16,6 +16,7 @@ import (
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/pack"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/unithash"
 )
@@ -361,13 +362,13 @@ func TestOrchestratorRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec, err := e.l.AgentRequest(ctx, "feat", "orchestrator", requestJSON(t, in.Values["worktree.host"]))
-	if err != nil || rec.Status != attachments.Queued {
+	if err != nil || rec.Status != requests.Waiting {
 		t.Fatalf("%+v %v", rec, err)
 	}
 	if recs, _ := attachments.List(e.ws, "feat"); len(recs) != 0 {
 		t.Errorf("the page's worktree has it: %+v", recs)
 	}
-	if it, why, err := e.l.QueueNext(ctx, "orchestrator", nil); it != nil || err != nil || !strings.Contains(why, "is not running") {
+	if it, why, err := e.l.RequestNext(ctx, "orchestrator", nil); it != nil || err != nil || !strings.Contains(why, "is not running") {
 		t.Fatalf("stopped: %v %q %v", it, why, err)
 	}
 	mounts := []string{"podman", "container", "inspect", "--format", "{{range .Mounts}}{{.Destination}}\n{{end}}", orchCtr}
@@ -385,13 +386,13 @@ func TestOrchestratorRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.reset()
-	if it, why, err := e.l.QueueNext(ctx, "orchestrator", nil); it == nil || err != nil {
+	if it, why, err := e.l.RequestNext(ctx, "orchestrator", nil); it == nil || err != nil {
 		t.Fatalf("idle: %q %v", why, err)
 	}
 	if !strings.Contains(fmt.Sprint(e.calls()), "Make it blue\n\n[Annotated request "+rec.ID) || count(e.calls(), "systemctl --user start") != 0 {
 		t.Errorf("not typed, or something was started:\n%s", dump(e.calls()))
 	}
-	if r, err := attachments.Get(e.ws, "orchestrator", rec.ID); err != nil || r.Status != attachments.Sent {
-		t.Errorf("after delivery: %+v %v", r, err)
+	if l, err := requests.Read(e.ws, "orchestrator"); err != nil || l.Start || l.Open() == nil || l.Open().ID != rec.ID {
+		t.Errorf("after delivery: %+v %v", l, err)
 	}
 }

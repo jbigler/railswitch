@@ -156,6 +156,7 @@ type fwLAN struct {
 type fwRefused struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
+	Open  bool   `json:"open"` // allowed since: the container reaches it now
 }
 
 // fwRejected is one address the firewall rejected (enforce) or would
@@ -165,11 +166,13 @@ type fwRejected struct {
 	Proto string `json:"proto"`
 	Port  string `json:"port"`
 	Host  string `json:"host"`
+	Open  bool   `json:"open"` // allowed since: the container reaches it now
 }
 
 // fwShowJSON runs firewall.sh show with FW_FORMAT=tsv and prints its C
 // (container), R (rejected), N (refused name) and L (LAN exception) lines
-// as one JSON document.
+// as one JSON document. R and N end with "open" or "" (D316); a firewall.sh
+// rendered before that prints one field less.
 func (e *env) fwShowJSON(ctx context.Context, script string, env, rest []string) int {
 	var out bytes.Buffer
 	_, err := e.run.Run(ctx, sys.Cmd{
@@ -194,20 +197,20 @@ func (e *env) fwShowJSON(ctx context.Context, script string, env, rest []string)
 			}
 			byName[c.Name] = len(doc.Containers)
 			doc.Containers = append(doc.Containers, c)
-		case f[0] == "R" && len(f) == 6:
+		case f[0] == "R" && (len(f) == 6 || len(f) == 7):
 			if i, ok := byName[f[1]]; ok {
-				doc.Containers[i].Rejected = append(doc.Containers[i].Rejected, fwRejected{Addr: f[2], Proto: f[3], Port: f[4], Host: f[5]})
+				doc.Containers[i].Rejected = append(doc.Containers[i].Rejected, fwRejected{Addr: f[2], Proto: f[3], Port: f[4], Host: f[5], Open: len(f) == 7 && f[6] == "open"})
 			}
 		case f[0] == "L" && len(f) == 5:
 			if i, ok := byName[f[1]]; ok {
 				doc.Containers[i].LAN = append(doc.Containers[i].LAN, fwLAN{Addr: f[2], Port: f[3], Host: f[4]})
 			}
-		case f[0] == "N" && len(f) == 4:
+		case f[0] == "N" && (len(f) == 4 || len(f) == 5):
 			// The name came from a lookup in the container: firewall.sh passes
 			// only host names, and this checks again.
 			n, err := strconv.Atoi(f[3])
 			if i, ok := byName[f[1]]; ok && err == nil && n > 0 && config.CheckAllowHost(f[2]) == nil && !strings.ContainsAny(f[2], "/:") {
-				doc.Containers[i].Refused = append(doc.Containers[i].Refused, fwRefused{Name: f[2], Count: n})
+				doc.Containers[i].Refused = append(doc.Containers[i].Refused, fwRefused{Name: f[2], Count: n, Open: len(f) == 5 && f[4] == "open"})
 			}
 		}
 	}

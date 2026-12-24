@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"slices"
@@ -8,13 +9,14 @@ import (
 
 	"github.com/jbigler/railswitch/internal/config"
 	"github.com/jbigler/railswitch/internal/jobs"
+	"github.com/jbigler/railswitch/internal/naming"
 )
 
-// The Settings page's "Would be blocked" (D119): `fw show --json` for the
+// The Settings page's blocked list (D119, D316): `fw show --json` for the
 // project, loaded after the page (it inspects every container and resolves
-// each address). A rejected address that resolves to a host can be staged
-// into the allow list of the container's profile, or, in a container under
-// enforce, allowed in it at once for a while (D184).
+// each address). A blocked host can be staged into the allow list of the
+// containers it was seen in, or opened in the ones under enforce until they
+// restart (D184).
 
 // fwDoc is `fw show --json`.
 type fwDoc struct {
@@ -28,10 +30,12 @@ type fwDoc struct {
 			Proto string `json:"proto"`
 			Port  string `json:"port"`
 			Host  string `json:"host"`
+			Open  bool   `json:"open"`
 		} `json:"rejected"`
 		Refused []struct {
 			Name  string `json:"name"`
 			Count int    `json:"count"`
+			Open  bool   `json:"open"`
 		} `json:"refused"`
 		LAN []struct {
 			Addr string `json:"addr"`
@@ -42,45 +46,92 @@ type fwDoc struct {
 }
 
 type fwBlockedView struct {
-	Prefix string
-	Error  string
-	Title  string           // "Blocked", or what it would be under enforce
-	Count  int              // the rows a host can be allowed for
-	Groups []fwBlockedGroup // one per container with rows
-	None   []string         // containers with no hook (fw show's "NO FIREWALL")
-	LAN    []string         // "<container>: <addr> tcp/<port> (<host>)", config.toml [[lan]] (D196)
+	URL   string // reads this list again
+	Error string
+	Title string          // "Blocked", or what it would be under enforce
+	Count int             // the hosts to decide on
+	Lists []fwBlockedList // one per allow list with rows
+	Rest  []*fwBlockedRow // what no allow list is for
+	None  []string        // containers with no hook (fw show's "NO FIREWALL")
+	LAN   []string        // "<container>: <addr> tcp/<port> (<host>)", config.toml [[lan]] (D196)
 }
 
-// fwBlockedGroup is a container's rows, the most refused first.
-type fwBlockedGroup struct {
-	Container, Mode string
-	Profile         string // the list its hosts are allowed in; "": none can (a data container)
-	Rows            []fwBlockedRow
+// Look is how much the Firewall heading says to look at: the hosts to
+// decide on, and each container without a firewall.
+func (v fwBlockedView) Look() int { return v.Count + len(v.None) }
+
+// fwBlockedList is the rows whose host would go in one allow list, the most
+// tried first.
+type fwBlockedList struct {
+	Prof, Note string
+	Rows       []*fwBlockedRow
 }
 
+// fwBlockedRow is one host (or an address with no name) that containers of
+// one allow list were blocked from.
 type fwBlockedRow struct {
-	Addr, Host, Profile string
-	Reason              string // what was blocked: the refused lookup, or the connection
-	Count               int    // a refused name's lookups; 0 for an address
-	Slug, Service       string // the worktree service the container runs; "": none (e.g. exec's)
-	// Own: one of the project's own *.<prefix>.localhost names, which no
-	// allow list is for.
-	Own bool
+	Host, Addr string
+	Prof       string // the list it can go in; "": none
+	Why        string // why there is nothing to allow; "": there is
+	Listed     bool   // in the project's list already: a container needs a restart to have it
+	Reasons    []string
+	Count      int // a refused name's lookups; 0 for an address
+	Seen       []fwSeen
 }
 
-// Tries is how often a refused name was looked up, as the row says it.
-func (r fwBlockedRow) Tries() string {
-	switch r.Count {
-	case 0:
-		return ""
-	case 1:
-		return "1 try"
+// fwSeen is a container the row was seen in.
+type fwSeen struct {
+	Name string // "<worktree> · <service>", else the container's name
+	Mode string
+	Open bool   // it reaches the host by now
+	Live string // the route that opens it until a restart; "": none (e.g. exec's, or not under enforce)
+}
+
+// lookupRefused is the reason of a name the DNS filter refused (D195).
+const lookupRefused = "DNS lookup refused"
+
+// Reason says what was blocked: the refused lookup and how often it was
+// tried, the connections.
+func (r *fwBlockedRow) Reason() string {
+	out := slices.Clone(r.Reasons)
+	if i := slices.Index(out, lookupRefused); i >= 0 {
+		out[i] += " (" + count(r.Count, "try", "tries") + ")"
 	}
-	return fmt.Sprintf("%d tries", r.Count)
+	return strings.Join(out, ", ")
 }
 
-// CanList reports whether the row's host can go into an allow list.
-func (r fwBlockedRow) CanList() bool { return r.Host != "" && r.Profile != "" && !r.Own }
+// In names the containers the row was seen in.
+func (r *fwBlockedRow) In() string {
+	return r.names(func(fwSeen) bool { return true })
+}
+
+// Open names the containers that reach the host by now; Shut the others.
+func (r *fwBlockedRow) Open() string { return r.names(func(s fwSeen) bool { return s.Open }) }
+func (r *fwBlockedRow) Shut() string { return r.names(func(s fwSeen) bool { return !s.Open }) }
+
+func (r *fwBlockedRow) names(is func(fwSeen) bool) string {
+	var out []string
+	for _, s := range r.Seen {
+		if is(s) {
+			out = append(out, s.Name)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+// Live is the routes that open the host where it is still shut.
+func (r *fwBlockedRow) Live() string {
+	var out []string
+	for _, s := range r.Seen {
+		if !s.Open && s.Live != "" {
+			out = append(out, s.Live)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// CanList reports whether the host can still go into an allow list.
+func (r *fwBlockedRow) CanList() bool { return r.Why == "" && !r.Listed }
 
 // liveFor is a live allow's choices: the form value, and fw allow's --for
 // ("": until the container restarts).
@@ -118,13 +169,17 @@ func (s *Server) fwAllowLive(w http.ResponseWriter, r *http.Request) {
 	}
 	s.start(w, r, jobs.Spec{
 		Project: p.Prefix, Slug: wt.Slug, Label: label, Dir: p.Workspace,
-		Argv: append(argv, svc, host),
+		Argv: append(argv, svc, host), OnProject: true,
 	}, nil, worktreePath(p, wt.Slug))
 }
 
-// allowProfile is the editable allow list of a container with profiles.
+// allowProfile is the editable allow list of a container with profiles; ""
+// for none: a data container's, and the orchestrator's, whose hosts are its
+// package's alone.
 func allowProfile(profiles []string) string {
 	switch {
+	case slices.Contains(profiles, "agent-"+naming.OrchestratorSlug):
+		return ""
 	case slices.Contains(profiles, "app"):
 		return "app"
 	case slices.Contains(profiles, "deps"):
@@ -140,13 +195,14 @@ func (s *Server) settingsBlocked(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	v := fwBlockedView{Prefix: p.Prefix}
+	v := fwBlockedView{URL: settingsURL(p.Prefix) + "/blocked"}
 	doc, err := readJSON[fwDoc](r.Context(), s.c.CLI, "-C", p.Workspace, "fw", "show")
 	if err != nil {
 		v.Error = err.Error()
 	}
-	// A container's worktree and service, by its exact name: for the live
-	// allow. Without the overview the rows still offer the list.
+	// A container's worktree and service, by its exact name: its name on the
+	// page, and the live allow. Without the overview the rows still offer
+	// the list.
 	owner := map[string][2]string{}
 	if ov, err := s.overviewOf(r.Context(), p.Prefix, p.Workspace); err == nil {
 		for _, wt := range ov.Worktrees {
@@ -157,41 +213,88 @@ func (s *Server) settingsBlocked(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	name := func(container string) string {
+		if o, ok := owner[container]; ok {
+			return o[0] + " · " + o[1]
+		}
+		return container
+	}
+	// Without the project's lists a host in one is offered again; the
+	// preview then refuses it.
+	show, _ := readProjectShow(r.Context(), s.c.CLI, p.Workspace)
 	own := "." + p.Prefix + ".localhost"
 	enforce, other := false, false
+	rows, order := map[[2]string]*fwBlockedRow{}, []*fwBlockedRow{}
 	for _, c := range doc.Containers {
 		if c.Firewall == "none" {
-			v.None = append(v.None, c.Name)
+			v.None = append(v.None, name(c.Name))
 		}
 		for _, l := range c.LAN {
 			v.LAN = append(v.LAN, fmt.Sprintf("%s: %s tcp/%s (%s)", c.Name, l.Addr, l.Port, l.Host))
 		}
-		g := fwBlockedGroup{Container: c.Name, Mode: c.Mode, Profile: allowProfile(c.Profiles)}
-		add := func(row fwBlockedRow) {
-			row.Profile = g.Profile
-			row.Own = strings.HasSuffix("."+row.Host, own)
+		prof := allowProfile(c.Profiles)
+		add := func(host, addr, reason string, tries int, open bool) {
+			key := [2]string{prof, cmp.Or(host, addr)}
+			row := rows[key]
+			if row == nil {
+				row = &fwBlockedRow{Host: host, Addr: addr, Prof: prof, Listed: host != "" && slices.Contains(show.Firewall.Allow[prof], host)}
+				switch {
+				case strings.HasSuffix("."+host, own):
+					row.Prof, row.Why = "", "this project's own service"
+				case slices.Contains(c.Profiles, "agent-"+naming.OrchestratorSlug):
+					row.Why = "the orchestrator's hosts come from its agent's package"
+				case prof == "":
+					row.Why = "a data container"
+				case host == "":
+					row.Why = "no host name: add the host by hand"
+				}
+				rows[key], order = row, append(order, row)
+			}
+			if !slices.Contains(row.Reasons, reason) {
+				row.Reasons = append(row.Reasons, reason)
+			}
+			row.Count += tries
+			seen := fwSeen{Name: name(c.Name), Mode: c.Mode, Open: open}
 			if o, ok := owner[c.Name]; ok && c.Mode == "enforce" {
-				row.Slug, row.Service = o[0], o[1]
+				seen.Live = "/p/" + p.Prefix + "/" + o[0] + "/fw-allow/" + o[1]
 			}
-			if row.CanList() {
-				v.Count++
+			// A host refused by name and at an address is open once both are.
+			if i := slices.IndexFunc(row.Seen, func(x fwSeen) bool { return x.Name == seen.Name }); i >= 0 {
+				row.Seen[i].Open = row.Seen[i].Open && open
+			} else {
+				row.Seen = append(row.Seen, seen)
 			}
-			g.Rows = append(g.Rows, row)
+			enforce, other = enforce || c.Mode == "enforce", other || c.Mode != "enforce"
 		}
 		// A name its DNS filter refused (D195): no address, but a host to
 		// allow like any other.
 		for _, x := range c.Refused {
-			add(fwBlockedRow{Host: x.Name, Reason: "DNS lookup refused", Count: x.Count})
+			add(x.Name, "", lookupRefused, x.Count, x.Open)
 		}
 		for _, x := range c.Rejected {
-			add(fwBlockedRow{Addr: x.Addr, Host: x.Host, Reason: "connection to " + strings.TrimSpace(x.Addr+" "+x.Proto+"/"+x.Port)})
+			add(x.Host, x.Addr, "connection to "+strings.TrimSpace(x.Addr+" "+x.Proto+"/"+x.Port), 0, x.Open)
 		}
-		if len(g.Rows) == 0 {
-			continue
+	}
+	slices.SortStableFunc(order, func(a, b *fwBlockedRow) int { return b.Count - a.Count })
+	for _, prof := range config.FirewallProfiles {
+		l := fwBlockedList{Prof: prof, Note: fwProfileNotes[prof]}
+		for _, row := range order {
+			if row.Prof != prof || row.Listed && row.Shut() == "" {
+				continue // listed and open everywhere: settled
+			}
+			l.Rows = append(l.Rows, row)
+			if row.CanList() && row.Shut() != "" {
+				v.Count++
+			}
 		}
-		slices.SortStableFunc(g.Rows, func(a, b fwBlockedRow) int { return b.Count - a.Count })
-		enforce, other = enforce || c.Mode == "enforce", other || c.Mode != "enforce"
-		v.Groups = append(v.Groups, g)
+		if len(l.Rows) > 0 {
+			v.Lists = append(v.Lists, l)
+		}
+	}
+	for _, row := range order {
+		if row.Prof == "" {
+			v.Rest = append(v.Rest, row)
+		}
 	}
 	switch {
 	case enforce && other:

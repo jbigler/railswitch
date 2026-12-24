@@ -184,8 +184,9 @@ agent's own firewall is only as strong as the app's.
 
 - `railswitch fw show [service] [--json]`: every container's profiles and
   mode, and what was blocked (or, in log mode, would have been), with the
-  host each address resolves to, and the names its DNS filter refused
-  (D195; docs/json.md).
+  host each address resolves to, the names its DNS filter refused
+  (D195; docs/json.md), and which of them the container reaches by now
+  ("open now", D316).
 - `railswitch fw allow [--for <duration>] <service> <host>…`: allow a
   host in a running container until it restarts. With `--for` (`30m`,
   `2h`, at most `168h`) the kernel drops the allow when the time is up,
@@ -194,14 +195,14 @@ agent's own firewall is only as strong as the app's.
   above). A container started before D179 has no set for timed
   allows: restart it first.
 - Settings, Firewall tab (docs/dashboard.md): the mode, each list, and
-  "Blocked, or would be under enforce" with, per resolved host, "Allow
+  "Blocked, or would be under enforce" with, per host and list, "Allow
   permanently" (staged and applied like any other Settings edit:
   `firewall.mode`, `firewall.allow.add`, `firewall.allow.remove`,
-  docs/json.md; a container gets it from its next start) and, in a
-  container under enforce that runs a worktree's service, "Allow until
-  restart": `fw allow` in the running container, now (D184). There,
+  docs/json.md; a container gets it from its next start) and, for the
+  containers under enforce that asked and run a worktree's service, "Allow
+  until restart": `fw allow` in those running containers, now (D184).
   "Allow permanently" runs that live allow too, so it works at once
-  (D243).
+  (D243); undoing the staged change doesn't close it, a restart does.
 
 ## Sharing
 

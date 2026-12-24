@@ -78,6 +78,9 @@ type Spec struct {
 	// project-level jobs, and holds them up, but not its worktrees' jobs
 	// (adding a worktree while others start, D289).
 	Beside bool
+	// OnProject: a worktree's job started from a page of the project
+	// (Settings opens a blocked host, D316), which lists it too.
+	OnProject bool
 }
 
 // blocks reports whether running job o keeps s from starting: they are of

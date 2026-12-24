@@ -133,8 +133,6 @@ tr.sel td{background:var(--sel)}
 .msg{margin-top:4px;padding:6px 8px;background:var(--bg2);border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}
 .actions{display:flex;flex-wrap:wrap;align-items:center}
 .actions form,.job-hd form{display:inline;margin-left:6px}
-.fw-live{display:inline-flex;align-items:center;gap:4px}
-.fw-live .ln{margin:0}
 .gap{width:14px}
 .actions.top{margin:8px 0 2px}
 
@@ -793,19 +791,23 @@ body[data-tab=jobs] .wt .jobs .none{display:block}
 .adds .card{margin:0}
 @media (min-width:1600px){
 .sheet{max-width:none}
+/* A row opens beside the list here, so no arrow says that it unfolds. */
+.fold-hd .i{display:none}
+.fold-hd{padding-left:18px}
+.pkgs .fold-hd{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) 60px}
+.tpls .fold-hd{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,.6fr)}
 /* Beside its rows when one is open. The rows count is any above the
    longest list: spare ones are empty, and the last takes the height left. */
 .folds:has(.fold-body:not([hidden])){display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-rows:repeat(200,max-content) 1fr;gap:0 24px;align-items:start}
 .folds:has(.fold-body:not([hidden])){
 .fold:not([hidden]){display:contents}
 :is(.fold-h,a.fold-hd){grid-column:1;margin-bottom:6px;border-radius:14px;background:var(--card)}
-.fold-hd{grid-template-columns:20px minmax(0,1fr) auto;border-radius:14px}
+.fold-hd{grid-template-columns:minmax(0,1fr) auto;border-radius:14px}
 .fold-hd:hover{background:var(--sel)}
 .fold-hd:is([aria-expanded=true],[aria-current]){background:var(--bar)}
-.fold-hd .i{transform:rotate(-90deg)}
-:is(.fold-sum,.fold-kind){grid-column:2;grid-row:2;font-size:14px}
+:is(.fold-sum,.fold-kind){grid-column:1;grid-row:2;font-size:14px}
 .fold-src{display:none}
-.badge,.fold-used{grid-column:3;grid-row:1}
+.badge,.fold-used{grid-column:2;grid-row:1}
 .fold-body:not([hidden]){grid-column:2;grid-row:1/-1;border-radius:14px;background:var(--card)}
 }
 }
@@ -834,6 +836,7 @@ body[data-tab=jobs] .wt .jobs .none{display:block}
 .stage-bar .ln.main{background:#23212b;color:#fff}
 .stage-bar .ln:not(:disabled):hover{background:#f3f1f7}
 .stage-bar .ln.main:not(:disabled):hover{background:#45414f}
+.stage-note{flex-basis:100%;margin:0;font-size:14px}
 .stage-tog:disabled{cursor:default}
 .stage-tog:disabled .i{display:none}
 .stage-body .install-review{border-top:0}
@@ -872,16 +875,23 @@ details.more summary{cursor:pointer;color:var(--blue);font-weight:700}
 .add-row input:placeholder-shown{background:var(--bg);border-style:dashed}
 .fw-hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:14px}
 .fw-hd h3{margin:0}
-.fw-hd .muted{flex:1;min-width:12rem;font-size:13px}
 .fw-hd .ln{margin:0}
 /* A section sizes to itself, not the window: beside the list of sections
    a wide window can still give it little room (#306). */
 .spanel{container:spanel/inline-size}
-/* The blocked list (D243): a group per container, then a row per host: the
-   host, a muted line under it saying what was blocked, the buttons right. */
+/* The blocked list (D243, D316): a group per allow list, then a row per
+   host: the host, muted lines under it saying what was blocked and where,
+   the buttons right. */
+.fw-none{margin:12px 0 14px;padding:10px 14px;border:2px solid var(--yellow);border-radius:12px;overflow-wrap:anywhere}
+.fw-jump{margin:8px 0 0}
+.fwhost td.mono{overflow-wrap:anywhere}
+.fw-state{display:block;color:var(--text)}
+.fw-state[hidden]{display:none}
 .fw-grp-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin-top:14px;padding:8px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:6px 6px 0 0}
-.fw-grp-hd .mono{font-size:13px;font-weight:700;overflow-wrap:anywhere}
-.fw-grp-hd .muted{font-size:13px}
+.fw-grp-hd h4{margin:0;font-size:14px}
+.fw-grp-hd p{flex-basis:100%;margin:2px 0 0}
+.fw-rest{margin-top:14px}
+.fw-rest .fw-list{margin-top:8px;border-top:1px solid var(--border);border-radius:6px}
 .fw-list{list-style:none;margin:0;padding:0;border:1px solid var(--border);border-top:0;border-radius:0 0 6px 6px}
 .fw-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px}
 .fw-row+.fw-row{border-top:1px solid var(--sel)}
@@ -893,16 +903,13 @@ details.more summary{cursor:pointer;color:var(--blue);font-weight:700}
 .fw-acts{display:flex;gap:4px;align-items:center;justify-content:flex-end}
 .fw-acts .ln{margin:0;white-space:nowrap}
 .fw-why{color:var(--muted);font-size:13px;font-style:italic;text-align:right;max-width:18rem}
-.fw-next{color:var(--muted);font-size:12px;margin-right:4px}
 /* Blocked beside allowed where both have room. */
-@container spanel (min-width:76rem){.fw-two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 32px;align-items:start}}
+@container spanel (min-width:76rem){.fw-jump{display:none}.fw-two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 32px;align-items:start}}
 .fw-staged{display:inline-flex;align-items:center;gap:6px}
 .fw-staged[hidden]{display:none}
 /* A medium pane stacks a row's buttons at one width; a narrow one puts them under the host. */
 @container spanel (max-width:40rem){
 .fw-acts{flex-direction:column;align-items:stretch;width:max-content;justify-self:end;gap:6px}
-.fw-acts .fw-live .ln{width:100%}
-.fw-acts .fw-next{order:2;text-align:center;margin:0;font-size:11px}
 .fw-why{max-width:10rem}
 }
 @container spanel (max-width:26rem){

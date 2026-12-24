@@ -472,7 +472,8 @@ heading says in a few words what the section holds ("web@1 and 2
 options", "Enforce, 1 allowed host", "1 of 2 not set"), in yellow when it
 needs you. Clicking a heading opens the section under it and closes the
 one that was open; clicking it again closes it. From 1600 px the headings
-stand on the left and the open section beside them. The page opens on the
+stand on the left, without the arrow that says a row unfolds, and the
+open section beside them. The page opens on the
 section its address names (`#tasks`, `#firewall`; `#hooks` and
 `#agent-setup` open Commands, `#tool-start` Pack), else the one last open
 in this browser tab, else Pack. Each section starts with a one-line note;
@@ -512,30 +513,40 @@ link you removed, have **Undo** there too.
   `firewall.allow.add`, `firewall.allow.remove`).
   The blocked list loads after the page from
   `GET /p/<prefix>/settings/blocked` (`railswitch --json fw show`) and
-  its count shows on the Firewall heading ("2 to look at"). It is titled "Blocked", "Would be
-  blocked under enforce" or "Blocked, or would be under enforce" by the
-  containers' modes, and has one group per container (its name, its
-  mode, the list its hosts go to), the most refused name first. A row
-  shows the host (or the address, when it has no host) and, under it,
-  what was blocked: "DNS lookup refused · <n> tries" for a name the
-  container's DNS filter refused (D195), "connection to <address>
-  <proto>/<port>" for a rejected address. A row with a host, in a
-  container with a list, has two buttons (D243). **Allow until
-  restart** opens it now in that running container only:
-  `POST /p/<prefix>/<slug>/fw-allow/<service>` (`host`, `for=restart`)
-  runs `railswitch fw allow <service> <host>` as a job. Only a
-  container under enforce that runs a worktree's service has it.
+  its count shows on the Firewall heading ("2 to look at"): the hosts to
+  decide on, and each container without a firewall. Such a container (no
+  hook ran for it) is named first, in a box above the list. The list is
+  titled "Blocked", "Would be blocked under enforce" or "Blocked, or would
+  be under enforce" by the containers' modes. It has one group per allow
+  list, which says whom that list lets out, and one row per host however
+  many containers asked for it (D316), the most tried first. Under the
+  host the row says what was blocked, "DNS lookup refused (<n> tries)" for
+  a name a container's DNS filter refused (D195), "connection to <address>
+  <proto>/<port>" for a rejected address, and in which containers
+  ("b · web"). It has two buttons (D243). **Allow until restart** opens the
+  host now, only in the containers it was seen in:
+  `POST /p/<prefix>/<slug>/fw-allow/<service>` (`host`, `for=restart`) runs
+  `railswitch fw allow <service> <host>` as a job, one container after
+  another, and the list is read again after the last. Only a container
+  under enforce that runs a worktree's service can be opened.
   **Allow permanently** stages `firewall.allow.add` (every container on
-  that list gets it from its next start) and, where the row has the
-  live allow, runs it too, so the host works now without a restart.
-  Where it has none, the button says "from its next start". Ticking
-  rows and pressing **Allow selected** does the same for each. The
-  dashboard offers no timed allow: a refused name can't be timed (the
-  DNS filter would still refuse it), and `railswitch fw allow --for`
-  keeps it for addresses. The route still takes `for=10m` and `1h`. One of the project's
-  own names (`*.<prefix>.localhost`) is marked "this project's own
-  service" and has no button. A data container has nothing to allow; a
-  container with no hook is named.
+  that list gets it from its next start) and opens the host now too, where
+  it can. Undo takes the staged edit back, not what is open. Ticking rows
+  and pressing **Allow selected permanently** does the same for each.
+  A row says what is already so: "Open now in b · web, until it restarts",
+  or "On the app list already, but not open yet in …" for a container that
+  started before the host was listed; that one has no Allow permanently.
+  A host listed and open everywhere has no row.
+  The `agent` group warns that an agent picks the names it looks up, and
+  its **Allow until restart** is the stronger button. An address with no
+  name has to be added by hand. What no list is for is folded under the
+  groups: the project's own names (`*.<prefix>.localhost`), a data
+  container's hosts, and the orchestrator's, which come from its agent's
+  package. The dashboard offers no timed allow: a refused name can't be
+  timed (the DNS filter would still refuse it), and `railswitch fw allow
+  --for` keeps it for addresses. The route still takes `for=10m` and `1h`.
+  Where the two lists aren't side by side, a link above the blocked one
+  goes to the allowed hosts.
 - **Commands** holds the hooks and the agent setup. **App hooks**
   (D126): a box per `[hooks]` list (`deps`, `start`, `create`),
   one command per line, in order; blank lines are dropped. Leaving a
@@ -643,6 +654,7 @@ something is staged)
   |---|---|
   | No data affected (green) | nothing is lost and the app's env is the same |
   | Check before applying (yellow) | no data is lost, but an env variable the app gets is gone or changes |
+  | Opens network access (yellow) | no data is lost, but containers can reach more: a host allowed, or enforce turned to log or off; the reasons say which containers (D316) |
   | Data not carried over (red) | a worktree's volume is no longer mounted (left behind) or starts empty; the reasons say which, and suggest `railswitch db dump` first when a database goes |
   | Blocked (red) | the edit can't be placed or the edited project doesn't load, validate, resolve or render; the error says why |
 
@@ -650,7 +662,9 @@ something is staged)
   running worktrees keep their containers until restarted.
 - "Restart the N affected running worktrees now" (off; shown only when a
   running worktree's units change) restarts them after the write, one at
-  a time.
+  a time. With a firewall change staged the bar says that running
+  containers keep their firewall until then, and that an on-demand agent
+  isn't restarted.
 - "Apply N changes" is off while any change is blocked. "See the
   project.toml diff" shows the whole change.
 - **Install review:** when the edits install a library package

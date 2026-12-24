@@ -293,6 +293,26 @@ func TestPreviewEnvCheckAndRestart(t *testing.T) {
 	}
 }
 
+// An edit that lets containers out says so (D316), never "no data affected".
+func TestPreviewNetwork(t *testing.T) {
+	p := preview(t, filialEnv(t, nil),
+		Edit{Op: "firewall.mode", Value: "enforce"},
+		Edit{Op: "firewall.allow.add", Key: "agent", Value: "api.example.com"},
+		Edit{Op: "firewall.allow.remove", Key: "agent", Value: "api.example.com"},
+		Edit{Op: "firewall.mode", Value: "off"},
+		Edit{Op: "firewall.mode", Value: "log"},
+	)
+	for i, want := range []string{"", "every agent and nvim can reach api.example.com, in every worktree", "", "the app, its workers, dependency installs and nvim can reach any host; agents stay enforced", ""} {
+		r, impact := p.Edits[i], ImpactNetwork
+		if want == "" {
+			impact = ImpactNone
+		}
+		if r.Impact != impact || strings.Join(r.Reasons, "|") != want {
+			t.Errorf("edit %d: %+v, want %s %q", i, r, impact, want)
+		}
+	}
+}
+
 func TestPreviewBlocked(t *testing.T) {
 	e := filialEnv(t, nil)
 	p := preview(t, e,

@@ -19,12 +19,14 @@ import (
 	"github.com/jbigler/railswitch/internal/workspace"
 )
 
-// Impact is what an edit does to the project's data (the page's label).
+// Impact is what an edit does to the project's data, or what it lets out
+// (the page's label).
 type Impact string
 
 const (
 	ImpactNone    Impact = "none"    // No data affected
 	ImpactCheck   Impact = "check"   // Check before applying: the app's env changes
+	ImpactNetwork Impact = "network" // Opens network access: a host allowed, or the firewall relaxed (D316)
 	ImpactData    Impact = "data"    // Data not carried over: a volume is left behind
 	ImpactBlocked Impact = "blocked" // the edit can't be placed, or the result does not render
 )
@@ -258,11 +260,13 @@ func (e Env) judge(prev *rendered, text string, files map[string][]byte) (EditRe
 	if err != nil {
 		return blocked(err)
 	}
-	env := envReasons(prev, next)
-	r := EditResult{Impact: ImpactNone, Reasons: append(append([]string{}, data...), env...)}
+	env, network := envReasons(prev, next), networkReasons(prev, next)
+	r := EditResult{Impact: ImpactNone, Reasons: append([]string{}, slices.Concat(data, network, env)...)}
 	switch {
 	case len(data) > 0:
 		r.Impact = ImpactData
+	case len(network) > 0:
+		r.Impact = ImpactNetwork
 	case len(env) > 0:
 		r.Impact = ImpactCheck
 	}
@@ -363,6 +367,28 @@ func envReasons(cur, next *rendered) []string {
 				reasons = appendNew(reasons, v.Name+" is no longer given to "+app)
 			case val != v.Value:
 				reasons = appendNew(reasons, v.Name+" changes for "+app)
+			}
+		}
+	}
+	return reasons
+}
+
+// fwWho are the containers each allow list lets out.
+var fwWho = map[string]string{"app": "the app and its workers", "deps": "dependency installs and nvim", "agent": "every agent and nvim"}
+
+// networkReasons name what next lets out that cur doesn't: each host new in
+// an allow list, and a firewall mode that blocks less.
+func networkReasons(cur, next *rendered) []string {
+	was, now := cur.ws.Project, next.ws.Project
+	var reasons []string
+	from, to := render.FirewallMode(was, cur.ws.Stack), render.FirewallMode(now, next.ws.Stack)
+	if from == "enforce" && to != from {
+		reasons = append(reasons, "the app, its workers, dependency installs and nvim can reach any host; agents stay enforced")
+	}
+	for _, prof := range config.FirewallProfiles {
+		for _, h := range now.Firewall.Allow[prof] {
+			if !slices.Contains(was.Firewall.Allow[prof], h) {
+				reasons = append(reasons, fwWho[prof]+" can reach "+h+", in every worktree")
 			}
 		}
 	}

@@ -33,7 +33,7 @@ var completionFiles = map[string]string{
 // offers both for its first word.
 var completionSubs = map[string][]string{
 	"agent":               {"add", "default", "ls", "request", "screen", "send", "setup", "stop", "update", "usage"},
-	"agent request":       {"add", "again", "answer", "cancel", "done", "edit", "ls", "move", "next", "pause", "process", "resume", "rm", "show"},
+	"agent request":       {"add", "again", "answer", "cancel", "done", "edit", "follow-up", "ls", "move", "next", "pause", "process", "resume", "rm", "show"},
 	"agent default":       {"apply", "changes", "promote", "rm"},
 	"containerfile":       {"eject", "list", "new", "show", "write"},
 	"dashboard":           {"colors", "serve"},
@@ -80,7 +80,7 @@ var completionFlags = map[string][]string{
 	"":                         {"-C=", "-w=", "--json"},
 	"agent":                    {"--new-term", "--no-token", "--watch"},
 	"agent add":                {"--run=", "--use="},
-	"agent request add":        {"--issue="},
+	"agent request add":        {"--follow-up", "--issue="},
 	"agent request":            {"--orchestrator", "--recording"},
 	"agent default apply":      {"--all"},
 	"agent default changes":    {"--shared"},

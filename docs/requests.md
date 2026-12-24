@@ -162,6 +162,8 @@ that turn ends.
   interrupt the open one.
 - **Send again**, on a `no report` or finished request, closes it if it is
   open and puts a copy first in the list.
+- **Follow up**, on a waiting or open request, tells the orchestrator when it
+  is done or needs you (`docs/orchestrator.md`, Follow-ups).
 
 Pressing Esc in the terminal stops the agent but not the request. It stays
 `in progress`, with no time limit, until you type, mark it done or cancel
@@ -187,7 +189,7 @@ worktree.
   proposals. railswitch draws them, so they show when the orchestrator is
   off.
 - Nothing wakes it when a request finishes, unless you marked that one
-  **Follow up** (`docs/orchestrator.md`, Follow-ups; designed, not built yet).
+  **Follow up** (`docs/orchestrator.md`, Follow-ups).
 
 Requests sent **to** the orchestrator need no report. It has no shell, and
 what comes of them are proposals, which you approve. Its next one goes when
@@ -196,13 +198,14 @@ it is free, and one is `done` when its turn ends.
 ## Commands
 
 - `railswitch agent request` (stdin: an annotated or recorded request, as
-  the extension sends it) and `agent request add [--issue <n>] [<text>…]`
-  (else the text on stdin).
+  the extension sends it) and `agent request add [--issue <n>]
+  [--follow-up] [<text>…]` (else the text on stdin).
 - `agent request ls`, `agent request show <id>`.
 - `agent request edit <id>` (the text on stdin), `move <id> <position>`,
   `rm <id>…`.
 - `agent request answer <id>` (the answer on stdin), `done <id>`,
   `cancel <id>`, `again <id>`.
+- `agent request follow-up <id> on|off`.
 - `agent request pause` and `resume`.
 - `agent request next`: delivers the next one when it may go. The dashboard
   runs it.

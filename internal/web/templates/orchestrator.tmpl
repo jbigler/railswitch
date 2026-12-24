@@ -70,9 +70,11 @@ the one the server takes. */}}
 {{end}}{{if $c.Open}}{{if eq $c.Kind "issue"}}<label class="lbl">Title <input name="title" value="{{$c.Title}}" required></label>
 {{end}}<label class="lbl">{{if eq $c.Kind "issue"}}Description{{else if $c.Answers}}Your answer{{else}}Prompt{{end}} <textarea name="text" rows="3">
 {{$c.Text}}</textarea></label>
-{{else}}{{with $c.Title}}<b>{{.}}</b>
+{{if $c.CanFollowUp}}<input type="hidden" name="follow_up" value=""><label class="check"><input type="checkbox" name="follow_up" value="1"{{if $c.FollowUp}} checked{{end}}> Follow up: tell the orchestrator when it is done or needs you</label>
+{{end}}{{else}}{{with $c.Title}}<b>{{.}}</b>
 {{end}}<div class="ptext">{{$c.Text}}</div>
-<p class="muted">{{$c.Now}}…{{if and $c.Started $c.OnWorktree}} Its output, and Cancel, are under Jobs on <a href="/p/{{.Prefix}}/{{$c.Worktree}}">its page</a>.{{end}}</p>
+{{if $c.FollowUp}}<p class="muted">Follow up: the orchestrator is told when it is done or needs you.</p>
+{{end}}<p class="muted">{{$c.Now}}…{{if and $c.Started $c.OnWorktree}} Its output, and Cancel, are under Jobs on <a href="/p/{{.Prefix}}/{{$c.Worktree}}">its page</a>.{{end}}</p>
 {{end}}<p class="red perr" role="status"{{if not $c.Error}} hidden{{end}}>{{$c.Error}}</p>
 <div class="btns start">{{if $c.Open}}<button class="ln main" formaction="{{.URL}}/approve">{{$c.Go}}</button>{{end}}{{if not $c.Started}}<button class="ln dim" formaction="{{.URL}}/cancel" formnovalidate>Cancel</button>{{end}}</div>
 </form>{{end}}

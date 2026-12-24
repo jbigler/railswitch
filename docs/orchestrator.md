@@ -1,8 +1,5 @@
 # The orchestrator
 
-Status: built, except [Follow-ups](#follow-ups), which are designed, not built
-yet.
-
 The **orchestrator** is an agent you type to on a project's page to hand
 out work: "the footer's broken on mobile, fix it in its own worktree",
 "make a worktree for PR 322 and run our PR review skill", "tell
@@ -38,7 +35,8 @@ RailSwitch  [shop]  Worktrees  Orchestrator ·2  Branches  Images  …
 - **Right:** a card per waiting proposal, then the recent ones with what
   came of them, each linking to its worktree or issue.
 - **`·2`** in the header, on every page, counts the waiting proposals.
-  There is no browser notification: you have just asked for them.
+  There is no browser notification, as you have just asked for them, except
+  for those made during a [follow-up](#follow-ups).
 
 Opening the page starts the orchestrator when it isn't running; nothing
 runs before that. It keeps running when you leave the page, until **Stop**
@@ -49,7 +47,7 @@ what is no longer true. `up` never starts it, and stopping a worktree
 never stops it.
 
 It acts when you type to it, and when a request you marked **Follow up** is
-done or stuck ([Follow-ups](#follow-ups), not built yet). It doesn't watch
+done or stuck ([Follow-ups](#follow-ups)). It doesn't watch
 the worktrees, or go on by itself when any other one finishes.
 
 ## Proposals
@@ -217,7 +215,7 @@ start. The page says so when nothing in the container is connected. A
 change to its `settings.json` doesn't end the connection.
 
 Tools that read: `overview`, `agent_screen`, `issues`, `issue`,
-`pull_requests`, `pull_request`, `requests`, `proposals`. Each returns
+`pull_requests`, `pull_request`, `requests`, `request`, `proposals`. Each returns
 what the matching `railswitch --json` command prints. Tools that write
 only proposals: `propose_worktree`, `propose_work`, `propose_issue` (each
 can name the waiting proposal it replaces, and the first two the request
@@ -317,8 +315,6 @@ requests: `railswitch -w orchestrator agent request ls`.
 
 ## Follow-ups
 
-**Not built yet.**
-
 A request marked **Follow up** wakes the orchestrator when it finishes or
 gets stuck, so that it can propose what comes next: "start issue 12, and
 when it's done, propose a worktree that reviews it". Without the mark
@@ -336,6 +332,9 @@ orchestrator is typed nothing.
   belongs to a request that has its own.
 - **On a request:** the Requests tab has the tick in **New request**, and on
   the open and the waiting ones. **Send again** keeps it.
+
+In a terminal: `agent request add --follow-up` and `agent request follow-up
+<id> on|off`.
 
 The request shows "follow up" until the orchestrator was told that it is
 done, then when it was told.
@@ -363,9 +362,15 @@ that one. It waits:
 - while a proposal waits for you: more cards would pile up unread;
 - while the orchestrator asks you something;
 - until nobody has typed in its terminal for two minutes, so that it doesn't
-  land in your sentence;
+  land in your sentence. Turning the wheel in it or opening the page counts
+  as typing; a resize doesn't;
 - while its requests are paused. **Pause** on its page is the switch that
   turns follow-ups off.
+
+A sentence left half typed for longer isn't sent with it: railswitch first
+presses the key with which the agent puts it aside (`stash` in its package,
+D324), and the agent brings it back afterwards. An agent whose package names
+no such key gets the follow-up after your words.
 
 It never starts the orchestrator. While that is off, the changes wait until
 you open its page. The page says that a follow-up waits, and for what.
@@ -457,7 +462,7 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
   the matching command checks it, refused with invisible characters
   (D290), escaped on the page and passed through `safefile.Printable`
   before a terminal shows it.
-- **A follow-up carries no agent's text** (not built yet), only names and
+- **A follow-up carries no agent's text**, only names and
   ids. The orchestrator still reads the agent's summary when it looks the
   request up, now without you there, so a tricked agent can get a bad card
   made. It runs only when you approve it, and each round of proposal, work
@@ -495,18 +500,8 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
   systemd.)
 - Several worktrees that start together and need the same new image: each
   may build it.
-
-## To check while building
-
-For [Follow-ups](#follow-ups):
-
-- That tmux's `client_activity` is when someone last typed, for the
-  dashboard's terminal and for `railswitch orchestrator`. Seen in tmux 3.8a
-  on 2026-12-24: typing changes it, output and what railswitch types don't.
-  Whether a wheel turn, a resize or a terminal joining does is open.
-- What happens to a text left half typed in the orchestrator's input box
-  for longer than two minutes: a delivery is pasted after it and sent with
-  it. If the screen can't show that the box is empty, hold until it was sent.
-- What a follow-up costs with a real orchestrator, in a new conversation and
-  in a long one, and whether it keeps to the requests it was named.
-- Whether one minute, two minutes and 10 minutes are the right lengths.
+- Follow-ups with a real orchestrator: what one costs in a new conversation
+  and in a long one, whether it keeps to the requests it was named, and
+  whether one minute, two minutes and 10 minutes are the right lengths.
+- A text you stashed yourself before a follow-up came: with an empty input
+  box the same key brings it back, so it would go with the follow-up.

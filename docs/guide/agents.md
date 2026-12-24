@@ -114,6 +114,7 @@ last message ends in `?` (D283).
 ```bash
 railswitch agent request add "then update the changelog"
 railswitch agent request add --issue 42   # as wt add --issue --agent words it
+railswitch agent request add --follow-up "fix the flaky test"   # then the orchestrator proposes what comes next
 railswitch agent request ls               # move, edit and rm change it; pause and resume hold it
 ```
 
@@ -470,6 +471,12 @@ railswitch proposal run 3                        # what the dashboard does by it
 You can also send it a page from your browser: in the extension, pick
 **the orchestrator** under **Send to**. What it proposes from that takes
 your screenshots or recording along to the worktree's agent.
+
+It acts when you type to it. To have it go on after a piece of work, tick
+**Follow up** on a proposal's card or a request: when that request is done or
+needs you, the orchestrator is told, and proposes what comes next. A browser
+notification says so. It is told only while it runs and is free, and at most
+every 10 minutes; **Pause** on its page holds follow-ups back.
 
 It has its own skills, instructions and settings, one set for all your
 projects. Ask it for a skill, or pick a theme in it, then save that from

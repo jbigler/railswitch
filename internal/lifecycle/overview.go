@@ -236,6 +236,7 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 		ov.Template = &OverviewTemplate{Ref: rec.Ref, SHA256: rec.SHA256}
 		ov.TemplateUpdate = template.Check(rec, l.WS.Dirs, l.WS.Catalog.Libraries).Changed()
 	}
+	var orch *AgentRow
 	if o := m.Orchestrator; o != nil {
 		s := &o.Services[0]
 		_, run := hashes[containerOf(o, naming.OrchestratorSlug, s.ID)]
@@ -247,7 +248,7 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 		a := agentRows(o, in, nil)[0]
 		a.Running = run
 		ov.Orchestrator = &OverviewOrchestrator{Agent: a.Name, Running: run, Tools: n != "" && n != "0", State: a.State, Reply: a.Reply, TS: a.TS}
-		ov.Orchestrator.Requests, ov.Orchestrator.Processing = l.agentWaiting(naming.OrchestratorSlug, &a)
+		orch = &a
 	}
 	ov.Proposals = []OverviewProposal{}
 	if f, err := proposals.Read(l.WS.Root); err == nil { // a broken file: proposal ls says why
@@ -267,6 +268,7 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 			diffs = l.worktreeDiffs(ctx, m.Prefix, gitDir, m.Inputs.Project.Project.BaseBranch, wts)
 		}
 	}
+	var told []change
 	for _, w := range wts {
 		in, err := m.Instance(w)
 		if err != nil {
@@ -332,8 +334,17 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 		if i := slices.IndexFunc(rows, func(r AgentRow) bool { return r.Name == ov.DefaultAgent }); i >= 0 {
 			def = &rows[i]
 		}
-		ow.Requests, ow.Processing = l.agentWaiting(w.Slug, def)
+		var ch []change
+		ow.Requests, ow.Processing, ch = l.agentWaiting(w.Slug, def)
+		told = append(told, ch...)
 		ov.Worktrees = append(ov.Worktrees, ow)
+	}
+	if o := ov.Orchestrator; o != nil {
+		o.Requests, o.Processing, _ = l.agentWaiting(naming.OrchestratorSlug, orch)
+		if len(told) > 0 {
+			o.Requests.FollowUp = l.overviewFollowUp(ctx, orch, told)
+			o.Requests.Next = o.Requests.Next || o.Requests.FollowUp.Hold == ""
+		}
 	}
 	// The dashboard's poll is the usage history's sampler (D162); a sample
 	// that can't be recorded is lost, never the overview's error.
@@ -347,15 +358,40 @@ type OverviewRequests struct {
 	Open    *requests.Request `json:"open"` // the one its agent has; nil: none
 	Paused  bool              `json:"paused"`
 	Next    bool              `json:"next"` // agent request next would move them on now
+	// FollowUp is the orchestrator's follow-up that waits; nil: none.
+	FollowUp *OverviewFollowUp `json:"follow_up,omitempty"`
+}
+
+// OverviewFollowUp is a follow-up not written yet: how many requests it is
+// on so far, and what it waits for ("": it goes now).
+type OverviewFollowUp struct {
+	Requests int    `json:"requests"`
+	Hold     string `json:"hold"`
+}
+
+// overviewFollowUp is the follow-up on told for the orchestrator's agent a.
+func (l *L) overviewFollowUp(ctx context.Context, a *AgentRow, told []change) *OverviewFollowUp {
+	list, err := requests.Read(l.WS.Root, naming.OrchestratorSlug)
+	hold := ""
+	if err == nil {
+		hold, err = l.followUpHold(ctx, list, a, told, time.Now())
+	}
+	if err != nil {
+		hold = safefile.Printable(err.Error())
+	}
+	return &OverviewFollowUp{Requests: len(told), Hold: hold}
 }
 
 // agentWaiting is worktree slug's requests, and its recorded ones waiting to
-// be processed, oldest first; never nil.
-func (l *L) agentWaiting(slug string, a *AgentRow) (OverviewRequests, []string) {
+// be processed, oldest first (never nil), and what it has to tell the
+// orchestrator.
+func (l *L) agentWaiting(slug string, a *AgentRow) (OverviewRequests, []string, []change) {
 	var or OverviewRequests
+	var told []change
 	processing := []string{}
 	if list, err := requests.Read(l.WS.Root, slug); err == nil { // a broken one: agent request ls says why
 		or = OverviewRequests{Waiting: len(list.Waiting()), Open: list.Open(), Paused: list.Paused, Next: RequestsDue(list, a, time.Now())}
+		told = toTell(slug, list, a)
 		if or.Open != nil {
 			*or.Open = RequestShown(*or.Open, a)
 		}
@@ -367,7 +403,7 @@ func (l *L) agentWaiting(slug string, a *AgentRow) (OverviewRequests, []string) 
 			}
 		}
 	}
-	return or, processing
+	return or, processing, told
 }
 
 // chooseAgent is a worktree's agent for the overview: the running one,

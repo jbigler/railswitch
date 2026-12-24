@@ -110,6 +110,7 @@ type proposal struct {
 	Base      string   `json:"base"`
 	Answers   string   `json:"answers"`
 	Request   string   `json:"request"`
+	FollowUp  bool     `json:"follow_up"`
 	Title     string   `json:"title"`
 	Text      string   `json:"text"`
 	Warnings  []string `json:"warnings"`
@@ -189,6 +190,10 @@ func (p proposal) Did() string {
 
 // Open reports whether p waits for the user: its card can be edited.
 func (p proposal) Open() bool { return p.State == "waiting" || p.Error != "" }
+
+// CanFollowUp reports whether p has the Follow up tick: an answer belongs to
+// a request that has its own (D321).
+func (p proposal) CanFollowUp() bool { return p.Kind != "issue" && p.Answers == "" }
 
 // NewBranch reports whether the branch's name can still be changed.
 func (p proposal) NewBranch() bool { return p.Kind == "worktree" && p.Base != "" && p.Worktree == "" }
@@ -331,11 +336,14 @@ func (s *Server) proposalApprove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	edit := map[string]string{}
+	edit := map[string]any{}
 	for _, k := range []string{"branch", "title", "text"} {
 		if r.PostForm.Has(k) { // an emptied one is refused, not left out
 			edit[k] = r.PostForm.Get(k)
 		}
+	}
+	if ticks := r.PostForm["follow_up"]; len(ticks) > 0 { // the card has the tick: "" is always sent, "1" with it
+		edit["follow_up"] = slices.Contains(ticks, "1")
 	}
 	in, err := json.Marshal(edit)
 	if err != nil {

@@ -82,6 +82,9 @@ type Proposal struct {
 	// Request is the request, sent to the orchestrator from the browser,
 	// that it was made from ("": none): its files go with the text (D282).
 	Request string `json:"request"`
+	// FollowUp marks the request that comes of it: the orchestrator is told
+	// when that is done or waits for the user (D321).
+	FollowUp bool `json:"follow_up"`
 	// Warnings show on the card; they don't stop an approval.
 	Warnings []string `json:"warnings"`
 
@@ -105,7 +108,7 @@ type Proposal struct {
 func (p Proposal) Hash() string {
 	shown := Proposal{
 		ID: p.ID, Kind: p.Kind, FromIssue: p.FromIssue, FromPR: p.FromPR, Branch: p.Branch, Base: p.Base,
-		Worktree: p.Worktree, Answers: p.Answers, Asked: p.Asked, Title: p.Title, Text: p.Text, Request: p.Request, Warnings: p.Warnings,
+		Worktree: p.Worktree, Answers: p.Answers, Asked: p.Asked, Title: p.Title, Text: p.Text, Request: p.Request, FollowUp: p.FollowUp, Warnings: p.Warnings,
 	}
 	if p.Kind == Worktree {
 		shown.Worktree = "" // what came of it, not what was proposed
@@ -117,6 +120,10 @@ func (p Proposal) Hash() string {
 	sum := sha256.Sum256(data)
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
+
+// Waits reports whether p waits for the user: to approve it, or to try
+// again what failed.
+func (p Proposal) Waits() bool { return p.Ended == 0 && (p.State == Waiting || p.Error != "") }
 
 // FirstStep is what approving p runs first.
 func (p Proposal) FirstStep() string {

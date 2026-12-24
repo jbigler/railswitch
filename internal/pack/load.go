@@ -984,7 +984,7 @@ func (l *loader) checkAgent(dir string, a *Agent) bool {
 	if p := a.Memory.Path; p != "" && (!configPathRe.MatchString(p) || !fs.ValidPath(p) || p == "." || slices.Contains(a.Config.Paths, p)) {
 		l.add(file, "memory.path: %q is not a path inside the home outside config.paths", p)
 	}
-	for _, k := range []string{a.Session.Interrupt, a.Session.Clear} {
+	for _, k := range []string{a.Session.Interrupt, a.Session.Clear, a.Session.Stash} {
 		if k != "" && !sessionKeyRe.MatchString(k) {
 			l.add(file, "session: %q is not a key (Escape, C-c)", k)
 		}

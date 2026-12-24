@@ -156,9 +156,10 @@ saved = ".claude/plugins/.marketplaces"
 only = ".claude-plugin"
 was = "claude_plugins_marketplaces"
 
-[session]                     # Cancel on a request (D305)
+[session]                     # Cancel on a request (D305), and a follow-up (D324)
 interrupt = "Escape"
 clear = "C-c"                 # Escape puts a text not answered yet back in the input box
+stash = "C-s"                 # what was half typed comes back after the next prompt
 
 [env]
 DISABLE_AUTOUPDATER = "1"

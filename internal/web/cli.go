@@ -110,16 +110,23 @@ type requestsState struct {
 	Open    *openRequest `json:"open"`
 	Paused  bool         `json:"paused"`
 	Next    bool         `json:"next"` // agent request next would move them on
+	// FollowUp is the orchestrator's follow-up that waits (D322).
+	FollowUp *struct {
+		Requests int    `json:"requests"`
+		Hold     string `json:"hold"`
+	} `json:"follow_up"`
 }
 
 type openRequest struct {
 	ID          string   `json:"id"`
+	Kind        string   `json:"kind"`
 	Status      string   `json:"status"`
 	Text        string   `json:"text"`
 	Summary     string   `json:"summary"`
 	Suggestions []string `json:"suggestions"`
 	Reports     bool     `json:"reports"`
 	Judged      int64    `json:"judged"`
+	FollowUp    bool     `json:"follow_up"`
 }
 
 // asks reports whether r waits for the user.
@@ -144,7 +151,10 @@ func (r requestsState) Asks() bool { return r.Open != nil && r.Open.asks() }
 func (r requestsState) key() string {
 	k := fmt.Sprint(r.Waiting, r.Paused)
 	if r.Open != nil {
-		k += fmt.Sprint(" ", r.Open.ID, r.Open.Status, r.Open.Judged, r.Open.Summary)
+		k += fmt.Sprint(" ", r.Open.ID, r.Open.Status, r.Open.Judged, r.Open.Summary, r.Open.FollowUp)
+	}
+	if r.FollowUp != nil {
+		k += fmt.Sprint(" ", *r.FollowUp)
 	}
 	return k
 }

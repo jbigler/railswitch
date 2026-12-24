@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/lifecycle"
@@ -21,7 +22,7 @@ import (
 )
 
 const agentRequestUsage = `usage: railswitch [--json] agent request [--recording] [--orchestrator] (the request on stdin)
-       railswitch agent request add [--issue <n>] [<text>...] (else the text on stdin)
+       railswitch agent request add [--issue <n>] [--follow-up] [<text>...] (else the text on stdin)
        railswitch [--json] agent request ls
        railswitch [--json] agent request show <id>
        railswitch agent request edit <id> (the text on stdin)
@@ -29,6 +30,7 @@ const agentRequestUsage = `usage: railswitch [--json] agent request [--recording
        railswitch agent request rm <id>...
        railswitch agent request answer <id> (the answer on stdin)
        railswitch agent request done | cancel | again <id>
+       railswitch agent request follow-up <id> on | off
        railswitch agent request pause | resume | next
        railswitch [--json] agent request process <id>`
 
@@ -120,12 +122,12 @@ func requestRows(ws, slug string) (*requests.List, []requestRow, error) {
 // process.
 func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 	sub := ""
-	if len(args) > 0 && slices.Contains([]string{"add", "again", "answer", "cancel", "done", "edit", "ls", "move", "next", "pause", "process", "resume", "rm", "show"}, args[0]) {
+	if len(args) > 0 && slices.Contains([]string{"add", "again", "answer", "cancel", "done", "edit", "follow-up", "ls", "move", "next", "pause", "process", "resume", "rm", "show"}, args[0]) {
 		sub, args = args[0], args[1:]
 	}
 	var fs *flag.FlagSet
 	var recording, orchestrator *bool
-	issue := new(int)
+	issue, followUp := new(int), new(bool)
 	switch sub {
 	case "":
 		fs = e.flags("agent request")
@@ -134,6 +136,7 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 	case "add":
 		fs = e.flags("agent request add")
 		issue = fs.Int("issue", 0, "send GitHub issue `n` as wt add --issue --agent words it")
+		followUp = fs.Bool("follow-up", false, "tell the project's orchestrator when it is done or needs you")
 	default:
 		fs = e.flags("agent request " + sub)
 	}
@@ -156,8 +159,8 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 		if len(pos) != 1 {
 			return e.usageErr("%s", agentRequestUsage)
 		}
-	case "move":
-		if len(pos) != 2 {
+	case "move", "follow-up":
+		if len(pos) != 2 || sub == "follow-up" && pos[1] != "on" && pos[1] != "off" {
 			return e.usageErr("%s", agentRequestUsage)
 		}
 		ids = pos[:1]
@@ -221,6 +224,7 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 			kind = requests.KindIssue
 		}
 		r := lifecycle.NewRequest(kind, text)
+		r.FollowUp = *followUp
 		if err := l.SendRequest(ctx, slug, r); err != nil {
 			return e.fail(err)
 		}
@@ -268,6 +272,15 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 			return e.fail(err)
 		}
 		fmt.Fprintf(e.stdout, "moved request %s\n", pos[0])
+	case "follow-up":
+		if err := l.MarkRequest(ctx, slug, pos[0], pos[1] == "on"); err != nil {
+			return e.fail(err)
+		}
+		if pos[1] == "on" {
+			fmt.Fprintf(e.stdout, "the orchestrator is told when request %s is done or needs you\n", pos[0])
+		} else {
+			fmt.Fprintf(e.stdout, "the orchestrator isn't told of request %s\n", pos[0])
+		}
 	case "pause", "resume":
 		if err := requests.Update(ws, slug, func(l *requests.List) error { l.Paused = sub == "pause"; return nil }); err != nil {
 			return e.fail(err)
@@ -320,7 +333,7 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 					what = attachments.Clock(r.DurationMS)
 				}
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Kind, statusWords(r.Status), what, bytes, safefile.Printable(first))
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Kind, statusWords(r.Status)+followUpWords(r.Request), what, bytes, safefile.Printable(first))
 		}
 		if err := tw.Flush(); err != nil {
 			return e.fail(err)
@@ -342,7 +355,7 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 			return e.writeJSON(doc)
 		}
 		r := doc.Request
-		fmt.Fprintf(e.stdout, "%s  %s  %s", r.ID, r.Kind, statusWords(r.Status))
+		fmt.Fprintf(e.stdout, "%s  %s  %s", r.ID, r.Kind, statusWords(r.Status)+followUpWords(r.Request))
 		if r.Bytes > 0 {
 			fmt.Fprintf(e.stdout, "  %s", size(r.Bytes))
 		}
@@ -409,6 +422,17 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 
 // statusWords is status for a person.
 func statusWords(status string) string { return strings.ReplaceAll(status, "_", " ") }
+
+// followUpWords is what r's status says of its follow-up, "" for none.
+func followUpWords(r requests.Request) string {
+	switch {
+	case r.FollowUp:
+		return ", follow up"
+	case r.Told != 0:
+		return ", orchestrator told " + time.UnixMilli(r.Told).Format("Jan 2 15:04")
+	}
+	return ""
+}
 
 // showRequest is request id with its timeline when it has one.
 func showRequest(ws, slug, id string) (requestDoc, error) {

@@ -11,18 +11,22 @@ import (
 )
 
 // newRequestView is the New request dialog (D300).
-type newRequestView struct{ Slug, AddURL string }
+type newRequestView struct {
+	Slug, AddURL string
+	FollowUp     bool // the project has an orchestrator to tell
+}
 
 func (s *Server) newRequestDialog(w http.ResponseWriter, r *http.Request) {
 	p, wt, ok := s.lookup(w, r)
 	if !ok {
 		return
 	}
-	s.html(w, http.StatusOK, "newrequest", newRequestView{Slug: wt.Slug, AddURL: worktreePath(p, wt.Slug) + "/requests/add"})
+	ov, err := s.overviewOf(r.Context(), p.Prefix, p.Workspace)
+	s.html(w, http.StatusOK, "newrequest", newRequestView{Slug: wt.Slug, AddURL: worktreePath(p, wt.Slug) + "/requests/add", FollowUp: err == nil && ov.Orchestrator != nil})
 }
 
 // requestsAction runs agent request
-// add|edit|move|pause|resume|answer|done|cancel|again as a job; a text goes
+// add|edit|move|follow-up|pause|resume|answer|done|cancel|again as a job; a text goes
 // on its stdin, an issue by number.
 func (s *Server) requestsAction(w http.ResponseWriter, r *http.Request) {
 	p, wt, ok := s.requestsOf(w, r)
@@ -39,6 +43,9 @@ func (s *Server) requestsAction(w http.ResponseWriter, r *http.Request) {
 	switch verb {
 	case "add":
 		label = "send a request"
+		if r.PostFormValue("follow_up") != "" {
+			argv = append(argv, "--follow-up")
+		}
 		if n := r.PostFormValue("issue"); n != "" {
 			i, err := strconv.Atoi(strings.TrimPrefix(n, "#"))
 			if err != nil || i <= 0 || i > 1e9 {
@@ -52,7 +59,7 @@ func (s *Server) requestsAction(w http.ResponseWriter, r *http.Request) {
 		if stdin, ok = requestText(w, r); !ok {
 			return
 		}
-	case "edit", "move", "answer", "done", "cancel", "again":
+	case "edit", "move", "follow-up", "answer", "done", "cancel", "again":
 		if !attachments.ValidID(id) {
 			http.Error(w, "no such request", http.StatusBadRequest)
 			return
@@ -66,6 +73,16 @@ func (s *Server) requestsAction(w http.ResponseWriter, r *http.Request) {
 			if stdin, ok = requestText(w, r); !ok {
 				return
 			}
+			break
+		}
+		if verb == "follow-up" {
+			on := r.PostFormValue("on")
+			if on != "on" && on != "off" {
+				http.Error(w, "on or off", http.StatusBadRequest)
+				return
+			}
+			argv = append(argv, on)
+			label = "follow up " + on + " for request " + id
 			break
 		}
 		if verb != "move" {

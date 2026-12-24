@@ -475,6 +475,9 @@ type AgentSession struct {
 	Interrupt string `toml:"interrupt"`
 	// Clear empties its input box, "" when an interrupt leaves nothing there.
 	Clear string `toml:"clear"`
+	// Stash puts a half-typed text aside, and the agent brings it back after
+	// the next input; "" when it has no such key (D324).
+	Stash string `toml:"stash"`
 }
 
 // AgentMemory is where the agent keeps its own memory files in its home

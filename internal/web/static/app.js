@@ -2551,7 +2551,8 @@ async function startOrchestrator() {
 
 const cardOf = (c) => ({
   id: c.dataset.id, sig: c.dataset.sig, clicked: c.dataset.clicked || "",
-  text: $$("[name=branch], [name=title], [name=text]", c).map((f) => f.value.replace(/\n$/, "")).join("\0"), // as the CLI keeps an edit
+  text: $$("[name=branch], [name=title], [name=text]", c).map((f) => f.value.replace(/\n$/, "")).join("\0") + // as the CLI keeps an edit
+    "\0" + !!$("[name=follow_up]:checked", c),
 });
 
 async function loadCards() {

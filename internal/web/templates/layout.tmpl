@@ -42,6 +42,7 @@ Strip, Banner and Projects. */}}
 <html lang="en">
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-sel="{{.Sel}}" data-sort="{{.Sort}}" data-days="{{.Days}}" data-pane="{{.Pane}}">
+<a class="skip" href="#detail" data-skip>Skip to the worktree</a>
 {{template "top" .}}
 <main class="wall wt">
 <section class="left" aria-label="Worktrees">
@@ -49,7 +50,7 @@ Strip, Banner and Projects. */}}
 {{template "list" .List}}
 <button type="button" class="unfold" data-list="show" title="Terminals keep running">{{icon "logs"}}Show the list</button>
 {{template "usage" .Usage}}
-<div class="note">↑↓ moves through worktrees · P switches project · : command palette</div>
+<div class="note keys"><span><kbd>↑</kbd> <kbd>↓</kbd> pick a worktree</span> <span><kbd>a</kbd> its app</span> <span><kbd>s</kbd> shell</span> <span><kbd>g</kbd> agent</span> <span><kbd>t</kbd> run its tests</span> <span><kbd>P</kbd> projects</span> <span><kbd>:</kbd> all commands</span></div>
 </section>
 <section class="pane">
 <a class="back" href="{{.ListURL}}">← worktrees</a>

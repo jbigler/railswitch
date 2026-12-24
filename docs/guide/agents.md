@@ -64,7 +64,7 @@ starts the rest of the worktree without it until then. For on demand, set
 `[agents.claude] run = "on-demand"`. One agent runs at a time per
 worktree. Agents start from the terminal; the dashboard shows when one is
 waiting on you: a permission prompt, a question, a finished reply (`N
-need input`).
+need input`, which opens a list of them).
 
 ```toml
 [agents.claude]

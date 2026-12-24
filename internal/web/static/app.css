@@ -478,7 +478,11 @@ body[data-pane=list] :is(.grid,.wall)>.pane,body[data-pane=detail]:not([data-fol
 /* The worktree page (D170): menus, a grouped list, the detail's head,
    tabs and cards. Scoped to .wt: other pages share the jobs section. */
 .need-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px 0 8px;border-radius:14px;background:#ffc914;font-size:14px}
-.hd .need-chip{color:#23212b}
+.hd .need-chip{color:#23212b;text-decoration:none;cursor:pointer}
+.hd .need-chip:hover{background:#ffd75a}
+/* First in the page, seen only while it has the focus. */
+.skip{position:absolute;left:16px;top:-60px;z-index:40;padding:9px 16px;border-radius:19px;background:var(--text);color:var(--bg);font-weight:600}
+.skip:focus{top:10px}
 .menu{position:relative;display:inline-block}
 .menu>summary{list-style:none;cursor:pointer}
 .menu>summary::-webkit-details-marker{display:none}
@@ -736,6 +740,9 @@ body[data-fold] .wall>.pane{border-radius:0 14px 14px 14px;padding-bottom:14px}
 .job-out summary{cursor:pointer;font-size:12px;padding:2px 0}
 /* Overview shows every card; another tab only its own. */
 body:where(:not([data-tab]),[data-tab=overview]) .wt [data-panel=tests]{display:none} /* they have their own tabs; the head's pills say the rest */
+@media (min-width:1600px){body:is(:not([data-tab]),[data-tab=overview]) .wt [data-panel=tests]:not([data-never]){display:block}} /* room for the last run (D317) */
+.req-line{margin:0;font-weight:600}
+.keys{display:flex;flex-wrap:wrap;gap:4px 14px}
 body:where([data-tab]:not([data-tab=overview])) .wt [data-panel]{display:none} /* :where keeps it below the rules that show a tab's card */
 body[data-tab=agent] .wt [data-panel=agent],body[data-tab=tests] .wt [data-panel=tests],body[data-tab=jobs] .wt [data-panel=jobs]{display:block;grid-column:1/-1}
 body[data-tab=jobs] .wt .jobs .none{display:block}

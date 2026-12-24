@@ -2,7 +2,7 @@
 // only swaps them in from the event stream, and drives keys, dialogs,
 // notifications, the palette filter and the colour preview. A module
 // (strict); its page-free logic is logic.js, tested by `node --test`.
-import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termFront, termCloses, termFont, termFontKey, termID, settingsTab, noteFileName, cardPlan } from "./logic.js";
+import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termFront, termCloses, termFont, termFontKey, termID, settingsTab, noteFileName, cardPlan, controlKey, tidyQuestion } from "./logic.js";
 
 const body = document.body;
 const prefix = body.dataset.prefix;
@@ -114,6 +114,8 @@ function swap(id, html) {
     if (job) scroll[job.id] = o.scrollTop + o.clientHeight >= o.scrollHeight - 4 ? null : o.scrollTop;
   });
   const across = el.scrollLeft; // the list as tabs
+  const at = document.activeElement;
+  const focused = el.contains(at) ? controlKey(at) : "";
   el.replaceWith(next);
   next.scrollLeft = across;
   $$("details[data-keep]", next).forEach((d) => {
@@ -124,6 +126,7 @@ function swap(id, html) {
     const top = job ? scroll[job.id] : null;
     o.scrollTop = top == null ? o.scrollHeight : top;
   });
+  if (focused) $$("a, button, summary, input", next).find((x) => controlKey(x) === focused)?.focus({ preventScroll: true });
   afterSwap(id);
 }
 
@@ -294,6 +297,29 @@ async function loadPanel() {
   if (panelShown !== want) return; // another is shown by now
   if ($(".req-panel", box)?.dataset.slug === slug && panelBusy(box)) return;
   box.innerHTML = html;
+  focusAnswer();
+}
+
+// goWait shows where slug waits for the user: its Requests tab, with the
+// answer box focused, or its Agent tab (D317).
+let answerWanted = ""; // the worktree whose answer box takes the focus once it shows
+function goWait(slug, tab) {
+  if (slug === $("#detail")?.dataset.slug) {
+    body.dataset.pane = "detail";
+    showTab(tab);
+  } else {
+    keepTab(slug, tab);
+    select(slug, true);
+  }
+  answerWanted = tab === "requests" ? slug : "";
+  focusAnswer();
+}
+function focusAnswer() {
+  if (!answerWanted || panelShown !== "requests " + answerWanted) return;
+  const box = $(`#reqpanel .req-panel[data-slug="${CSS.escape(answerWanted)}"] .req-answer textarea`);
+  if (!box) return;
+  answerWanted = "";
+  box.focus();
 }
 
 // The list's filter: a worktree shows while its name or branch holds the
@@ -342,6 +368,7 @@ function select(slug, push) {
   body.dataset.sel = slug;
   focusOn = push ? slug : null;
   openIn = null; // another worktree was picked first
+  answerWanted = "";
   hideToast(); // a "Running" toast is about the worktree left: its job is not in the next list
   // A click opens the detail (a narrow window shows one pane); ↑↓ doesn't.
   if (push) body.dataset.pane = "detail";
@@ -404,6 +431,19 @@ document.addEventListener("click", (e) => {
       $(hide ? "[data-list=show]" : "[data-list=hide]")?.focus();
     } else showTab("overview");
     return;
+  }
+  if (t.closest("[data-skip]")) {
+    e.preventDefault(); // a #hash of its own would reload the page (popstate)
+    $(".d-acts :is(a, button:not(:disabled), summary)")?.focus();
+    return;
+  }
+  if (t.closest("#palette [data-opens]")) $("#palette").close(); // the line then does what the same button does
+  // What waits for you, in the header, on a row, in the head or the palette;
+  // a page without the list follows the header's link.
+  const wait = t.closest("[data-wait]");
+  if (wait && $("#list") && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    e.preventDefault();
+    return goWait(wait.dataset.wait, wait.dataset.waitTab);
   }
   const goTab = t.closest("[data-goto-tab]");
   if (goTab) {
@@ -885,6 +925,17 @@ function termTabs(nav, terms, front) {
   }));
 }
 
+// The keys that act on the worktree picked in the list (D317): each presses
+// its row's own button, which is there at every width, hidden or not.
+const rowKeys = { a: "app link", s: "shell", g: "agent", t: "test task" };
+function rowKey(key) {
+  const row = $("#list tr.sel");
+  const btn = $(`[data-key="${key}"]`, row);
+  if (btn) return btn.click();
+  const off = row.classList.contains("off") && (key === "a" || key === "t");
+  toast(off ? row.dataset.slug + " is stopped: start it first." : row.dataset.slug + " has no " + rowKeys[key] + ".", true);
+}
+
 document.addEventListener("keydown", (e) => {
   const d = $("dialog[open]");
   if (d && d.id === "palette") return paletteKey(e);
@@ -895,12 +946,24 @@ document.addEventListener("keydown", (e) => {
     if (a) location.href = a.href;
     return;
   }
-  if (e.key === "Escape") hideToast();
+  if (e.key === "Escape") {
+    hideToast();
+    const menu = !d && $("details.menu[open]");
+    if (menu) {
+      menu.open = false;
+      $("summary", menu).focus();
+    }
+  }
   if (e.key === "Enter" && e.target.closest(".pcard input")) e.preventDefault(); // approving takes the button
   if (d || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select")) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    // Without a list, and on a control outside it, they scroll as usual.
+    if (!$("#list") || (e.target.closest("a, button, summary, .menu") && !e.target.closest("#list [data-row]"))) return;
     e.preventDefault();
     move(e.key === "ArrowDown" ? 1 : -1);
+  } else if (rowKeys[e.key] && !e.repeat && $("#list tr.sel")) {
+    e.preventDefault();
+    rowKey(e.key);
   } else if (e.key === "P" || e.key === "p") {
     e.preventDefault();
     openDialog("switcher");
@@ -1036,7 +1099,7 @@ function paletteKey(e) {
     if (i < 0) return;
     const f = $("#palette form");
     const it = $(".pal-task", items[i]);
-    if (it.tagName === "A") return void (location.href = it.href);
+    if (it.tagName === "A" || it.hasAttribute("data-opens")) return it.click();
     if (it.hasAttribute("data-action")) return post(f, new URLSearchParams(), it.formAction);
     runPaletteTask(it, e.shiftKey);
   }
@@ -2069,7 +2132,9 @@ if (view === "images" || view === "library" || view === "editor" || view === "ma
     }
     if (!f.matches("form[data-job]")) return;
     e.preventDefault();
-    if (f.dataset.confirm && !confirm(f.dataset.confirm)) return;
+    const gone = $$("input[data-gone]:checked", f).map((x) => x.dataset.gone);
+    const ask = gone.length ? tidyQuestion(gone) : f.dataset.confirm;
+    if (ask && !confirm(ask)) return;
     const next = jobNext(f);
     startJob(f.action, new URLSearchParams(new FormData(f, e.submitter)), (state) => {
       if (state !== "ok") return toast("It did not finish: " + state + ". The output is below.", true);
@@ -2616,6 +2681,7 @@ async function postCard(f, by) {
   // once; the hash then goes, so a reload keeps the tab you moved to.
   const hashTab = location.hash.slice(1);
   if (hashTab && $(`#detail [data-tab="${CSS.escape(hashTab)}"]`)) {
+    if (hashTab === "requests") answerWanted = $("#detail").dataset.slug;
     showTab(hashTab);
     history.replaceState(null, "", location.pathname + location.search);
   } else showTab();

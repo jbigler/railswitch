@@ -158,14 +158,17 @@ checkboxes wrap under its command together, and an add row wraps.
   browser's `localStorage`), `Orchestrator`, `Branches`, `Notes`, `Office`
   (the Virtual Office) and the **Setup** menu: `Settings`, `Library`,
   `Images` and `Tidy`. The page shown is a filled button; one from the
-  menu puts its name on the menu's button. On the right: `N need input`,
+  menu puts its name on the menu's button. On the right: `N need input`
+  (D317: a menu of the worktrees whose agent waits on you, this project's
+  first, or with one a link to it; each opens where the answer goes, the
+  Requests tab for a request and else the Agent tab),
   `N of 8 open` (the terminals running, below), `GitHub` (the project's
   repository, `overview`'s `repo_url`; absent when the repo isn't on
   GitHub, #253), the **Help** menu (`Docs`, `Report issue`) and the
   **Machine** menu: `Settings` (the Machine page), `Checks`, `Logs`
   (Dozzle at `http://logs.localhost/`), `Notifications` until the browser
   permission is decided, and `Colours` (dashboard colours). A menu closes
-  on a click outside it or on one of its items. The tab title is
+  on a click outside it, on one of its items or with Esc. The tab title is
   `(N) RailSwitch`, N counting agents in permission, question or
   waiting-for-reply across all projects.
 - **Banner** (under the header): a project's read errors ("Status
@@ -199,10 +202,10 @@ checkboxes wrap under its command together, and an add row wraps.
     back. The browser remembers it, for every project.
   - **Narrower** the worktree shown stands open at the top (Detail, below)
     and the others are full rows under it, without its own.
-  - The rows are in three groups under their headings: **Needs you** (its
-    agent needs permission, asks a question or waits for a reply, its
-    request needs you or ended without a report, or the worktree failed),
-    **Running** (up or partial) and **Stopped**, each sorted by the column
+  - The rows are in four groups under their headings: **Needs you** (its
+    agent needs permission, asks a question or waits for a reply, or its
+    request needs you or ended without a report: what the header counts),
+    **Failed**, **Running** (up or partial) and **Stopped**, each sorted by the column
     picked. A row that changes group resends the list. A running
     worktree's name has a filled dot, a stopped one's a ring.
   - **Colour** (D310): each worktree has one, from its ID, so it keeps it
@@ -229,7 +232,8 @@ checkboxes wrap under its command together, and an add row wraps.
     **Start** while it is stopped; **Shell**; **Agent**, filled and
     **Reply** while it waits on you; and **⋯**: Run tests, Restart, Stop,
     the PR page, `Down…` and `Remove…`. Shell and Agent show the worktree
-    and open its terminal there.
+    and open its terminal there. When it is a request that needs you, Reply
+    opens the Requests tab with the answer box focused instead (D317).
 - **Agent usage** (under the list, D162, D187): "Agent usage · <N>
   days: <total>" and a **7 / 14 / 30** switch, then one bar per day
   stacked by worktree. It counts new tokens (input and cache writes) and
@@ -289,6 +293,8 @@ checkboxes wrap under its command together, and an add row wraps.
     (with a `test` task), Database (with a data service), Whiteboard,
     Terminals and Jobs. Overview shows every card, each its own height; another tab only
     its own, full width.
+    The Tests card is on the Overview only from 1600 px, once a run
+    exists (D317).
     Each worktree remembers its own tab while the browser tab is open
     (`sessionStorage`; a reload or a project switch keeps it, closing the
     browser tab forgets it). A worktree not yet shown opens on Overview,
@@ -328,6 +334,11 @@ checkboxes wrap under its command together, and an add row wraps.
     tooltip, D161.
     A stopped worktree's services fold into one line, "9 services,
     stopped", that opens the list.
+  - **The open request** (Overview only, under Services, D317): its first
+    line, and while it needs you what the agent said, a button per
+    suggested answer that sends it, and **Write your own answer…**, which
+    opens the Requests tab. The card holds no text box, since a live update
+    redraws it.
   - **Stack** (Overview only; with a gh stack; full width, under
     Services): **PR page**; the worktree's own PR is in the head.
     When its branch is in a gh stack (`stack ls`, read with the PRs,
@@ -775,7 +786,8 @@ states and sizes every image, which can take many seconds.
   (uncommitted changes or untracked files) and an **unmerged** branch
   (its upstream gone or its PR closed, its commits on no other branch)
   you tick yourself. A branch shows no size.
-- **Remove selected** runs one project-level job, `railswitch tidy --rm
+- **Remove selected** asks first, naming each ticked item and what goes
+  with it (D317), then runs one project-level job, `railswitch tidy --rm
   <id>...`, which reads the list again and removes only what is still on
   it: a worktree by `wt rm`'s path, an image by `podman rmi <name>`.
   Ticking a dirty worktree needs "Discard their changes" too (the server
@@ -1258,11 +1270,13 @@ the list's groups order by state, D170). The sort orders each group.
 
 | Key | Does |
 |---|---|
-| ↑ / ↓ | move the selection; the URL follows |
+| ↑ / ↓ | on the worktree page: move the selection; the URL follows. On a button, a link or an open menu, and on every other page, they scroll |
+| `a` `s` `g` `t` | the worktree selected: open its app, a shell, its agent (or the question it waits on), run its tests (D317). Each presses its row's own button |
+| Tab, first | **Skip to the worktree**: past the header and the list to the worktree's buttons |
 | `P` | the project switcher: projects with worktree, running and ◆ counts; typing filters projects and every project's worktrees |
 | `1`–`9` | in the switcher (filter empty): jump to that project |
 | `:` | the command palette (any project page; the worktree list's hint says so) |
-| Esc | close a dialog or a message |
+| Esc | close a dialog, a menu or a message |
 | Enter | in the palette: run the highlighted line (a task in a terminal panel or as a job, as "in a terminal panel" says) |
 | Shift+Enter | in the palette: run the task in a desktop window (`task --new-term`) |
 
@@ -1551,14 +1565,16 @@ Every action is a job (below).
   approve). Typed text goes to `gh` on stdin, never in its arguments.
 - **Command palette** (`:`, D155; `/p/<prefix>/<slug>/tasks`, or
   `/p/<prefix>/palette` on a page with no worktree selected): one list,
-  filtered as you type, each line with its kind: the selected worktree's
+  filtered as you type, each line with its kind: what the selected
+  worktree **opens** (its app, a shell, the request that needs you, its
+  agent, nvim and its other links, D317), its
   **tasks** (`railswitch --json task ls`), its **actions** (the Actions
   buttons of its detail, posting to the same URLs), the project's
   **worktrees** and its **pages** (worktrees, images, tidy, library, settings,
   notes, office, machine settings). The filter is fuzzy: its letters in
   order, spaces ignored, so `pgset` finds "page settings"; the best match
   is first (letters that start words or run together), ties in the list's
-  order. A typed kind word (`task`, `action`, `worktree`, `page`) filters
+  order. A typed kind word (`open`, `task`, `action`, `worktree`, `page`) filters
   to that kind. Tasks keep the
   "args" field, split like a shell (quotes and backslash, no expansion),
   and "in a terminal panel", ticked unless this browser last unticked it

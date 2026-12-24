@@ -543,6 +543,7 @@ func title(need int) string {
 type headerView struct {
 	Prefix          string
 	Need            int
+	Waiting         []waitItem  // the Need worktrees, the page's project's first
 	Terms, TermsMax int         // terminals running across the dashboard, and the most there can be (D205)
 	RepoURL         string      // the project's repository on GitHub (#253); "": none
 	Orch            *orchHeader // the Orchestrator page's link; nil: the project has none
@@ -567,6 +568,25 @@ type switchWT struct {
 type stripView struct{ Items []stripItem }
 
 type stripItem struct{ Text, URL string }
+
+// waitItem is a worktree that needs input, in the header's chip (D317): Tab
+// is where the answer goes; Slug is set for one of the page's own project,
+// which the worktree page shows without loading again.
+type waitItem struct{ Text, URL, Slug, Tab string }
+
+// newWait is wt's, which is of kind; other names the project of one that
+// isn't the page's.
+func newWait(prefix string, wt worktree, kind string, other bool) waitItem {
+	v := waitItem{Text: wt.Slug + " " + notePhrases[kind], Slug: wt.Slug, Tab: "agent"}
+	if wt.Requests.Asks() {
+		v.Tab = "requests"
+	}
+	v.URL = "/p/" + prefix + "/" + wt.Slug + "#" + v.Tab
+	if other {
+		v.Text, v.Slug = prefix+" / "+v.Text, ""
+	}
+	return v
+}
 
 // bannerView is the project's banner: Review links the review page while
 // a package update waits; Signers are its signer warnings.
@@ -599,25 +619,28 @@ type listView struct {
 	RefreshURL string
 }
 
-// listGroup is one heading of the list: the worktrees that need you (an
-// agent waits on you, or the worktree failed), the running ones, the rest.
+// listGroup is one heading of the list: the worktrees whose agent waits on
+// you (the header counts the same ones, D317), the failed, the running, the
+// rest.
 type listGroup struct {
 	Name string
 	Rows []rowView
 }
 
-var groupNames = []string{"Needs you", "Running", "Stopped"}
+var groupNames = []string{"Needs you", "Failed", "Running", "Stopped"}
 
 // listGroups puts rows under groupNames, keeping their order.
 func listGroups(rows []rowView) []listGroup {
 	by := make([][]rowView, len(groupNames))
 	for _, r := range rows {
-		i := 2
+		i := 3
 		switch {
-		case r.Need != "" || r.state == "failed":
+		case r.Need != "":
 			i = 0
-		case r.state == "up" || r.state == "partial":
+		case r.state == "failed":
 			i = 1
+		case r.state == "up" || r.state == "partial":
+			i = 2
 		}
 		by[i] = append(by[i], r)
 	}
@@ -847,7 +870,8 @@ type detailView struct {
 	DownURL                           string
 	PRPageURL                         string        // the worktree's PR page (D152)
 	AgentDefaultURL                   string        // the worktree agent config dialog (D284)
-	Requests                          requestsState // its list (D300), for the tab and the Agent tab's line
+	Requests                          requestsState // its list (D300), for the tab, the Agent tab's line and the open one's card
+	AnswerURL                         string        // POST id=, text=: answers the open request
 	SnapshotsURL                      string        // the database snapshots dialog (D157); "" without a data service
 	Stacked                           *stackedView
 	SwitchURL                         string // with Stacked: posts a branch to check out
@@ -1011,6 +1035,7 @@ func newDetail(prefix string, r row, repo string) detailView {
 		StateGlyph: stateGlyph(wt.State), StateText: stateText(wt), StateClass: stateClass(wt.State),
 		TasksURL: path + "/tasks", PRPageURL: path + "/pr", AgentDefaultURL: path + "/agent-default", Stale: wt.Stale,
 		Stacked: newStacked(r, repo), Tests: newTests(wt.Tests, r.Now), TaskURL: path + "/task",
+		AnswerURL: path + "/requests/answer",
 	}
 	v.Stopped = wt.State == "stopped"
 	if k := wt.kind(); needsInput(k) {
@@ -1262,6 +1287,38 @@ type tasksView struct {
 	SettingsURL               string // the palette's "new task" goes to its Tasks card
 	Tasks                     []task
 	Actions, Worktrees, Pages []actionView
+	Opens                     []openView
+}
+
+// openView is a palette line that opens a part of the worktree (D317): a
+// terminal (Term, its label Name, on Tab), a tab (Tab alone) or a page (URL).
+type openView struct {
+	Label, URL, Term, Name, Tab string
+	Agent                       bool
+}
+
+// newOpens is what d's buttons open, in their order.
+func newOpens(d detailView) []openView {
+	var out []openView
+	if !d.Stopped && d.AppURL != "" {
+		out = append(out, openView{Label: "app", URL: d.AppURL})
+	}
+	if t := d.Term("shell"); t != nil {
+		out = append(out, openView{Label: "shell", Term: t.URL, Name: "shell", Tab: "terminals"})
+	}
+	if d.Requests.Asks() {
+		out = append(out, openView{Label: "reply to its request", Tab: "requests"})
+	}
+	if a := d.AgentTerm(); a != nil {
+		out = append(out, openView{Label: "agent " + a.Name, Term: a.URL, Name: a.Name, Tab: "agent", Agent: true})
+	}
+	if t := d.Term("nvim"); t != nil {
+		out = append(out, openView{Label: "nvim", Term: t.URL, Name: "nvim", Tab: "terminals"})
+	}
+	for _, l := range d.Also() {
+		out = append(out, openView{Label: l.Label, URL: l.URL})
+	}
+	return out
 }
 
 // colorTokens are the editable tokens, in the editor's order.

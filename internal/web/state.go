@@ -1089,6 +1089,7 @@ func (s *Server) pageData(prefix, sel string, k sortKey, days int) pageView {
 	}
 	var strip stripView
 	var projects projectsView
+	var waiting, elsewhere []waitItem
 	for i, pj := range s.projects {
 		p := s.state[pj.Prefix]
 		item := switchItem{Prefix: pj.Prefix, URL: "/p/" + pj.Prefix, Worktrees: pj.Worktrees, Current: pj.Prefix == prefix}
@@ -1109,7 +1110,10 @@ func (s *Server) pageData(prefix, sel string, k sortKey, days int) pageView {
 					continue
 				}
 				item.Need++
-				if pj.Prefix != prefix {
+				if pj.Prefix == prefix {
+					waiting = append(waiting, newWait(prefix, wt, kind, false))
+				} else {
+					elsewhere = append(elsewhere, newWait(pj.Prefix, wt, kind, true))
 					strip.Items = append(strip.Items, stripItem{Text: fmt.Sprintf("◆ %s / %s · %s", pj.Prefix, wt.Slug, notePhrases[kind]), URL: wv.URL})
 				}
 			}
@@ -1142,7 +1146,7 @@ func (s *Server) pageData(prefix, sel string, k sortKey, days int) pageView {
 	}
 	pv := pageView{
 		Title: title(need), Prefix: prefix, Sel: sel, Sort: k.String(), Days: days,
-		Header: headerView{Prefix: prefix, Need: need, Terms: s.ttyOpen(), TermsMax: ttyMax, RepoURL: repoURL, Orch: orch}, Projects: projects, Strip: strip, Banner: banner,
+		Header: headerView{Prefix: prefix, Need: need, Waiting: append(waiting, elsewhere...), Terms: s.ttyOpen(), TermsMax: ttyMax, RepoURL: repoURL, Orch: orch}, Projects: projects, Strip: strip, Banner: banner,
 		Detail: detailView{Empty: true},
 		Jobs:   newJobs(s.c.Jobs.Jobs(prefix, ""), rows, sel),
 	}

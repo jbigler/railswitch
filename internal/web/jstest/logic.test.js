@@ -3,7 +3,7 @@
 // Outside static/ so the binary doesn't carry them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termFront, termCloses, termFont, termID, settingsTab, noteFileName, webLink, linkOpens, ctrlMouse, cardPlan } from "../static/logic.js";
+import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termFront, termCloses, termFont, termID, settingsTab, noteFileName, webLink, linkOpens, ctrlMouse, cardPlan, controlKey, tidyQuestion } from "../static/logic.js";
 
 test("settingsTab: the hash wins, then the kept tab, then the first", () => {
   const tabs = ["pack", "firewall", "commands", "tasks"];
@@ -13,6 +13,27 @@ test("settingsTab: the hash wins, then the kept tab, then the first", () => {
   assert.equal(settingsTab("template", "firewall", tabs), "firewall", "a hash that is no tab");
   assert.equal(settingsTab("", "gone", tabs), "pack");
   assert.equal(settingsTab("import", "", ["packages", "add"]), "add", "the Library's Import link");
+});
+
+test("controlKey: the same control after a redraw, though its count changed", () => {
+  const el = (over) => ({
+    tagName: "BUTTON", dataset: {}, name: "", value: "", textContent: "", attrs: {}, action: null, id: "detail", ...over,
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    closest(s) { return s === "form" ? this.action && { getAttribute: () => this.action } : { id: this.id }; },
+  });
+  const tab = (textContent, key = "requests") => controlKey(el({ dataset: { tab: key }, textContent }));
+  assert.equal(tab("Requests · 2 waiting"), tab("Requests · 1 waiting"));
+  assert.notEqual(tab("Tests", "tests"), tab("Tests"));
+  const start = (id) => controlKey(el({ textContent: "Start", action: "/up", id }));
+  assert.equal(start("row-a"), start("row-a"));
+  assert.notEqual(start("row-a"), start("row-b"), "another row's");
+});
+
+test("tidyQuestion names what goes, and cuts a long list", () => {
+  assert.equal(tidyQuestion(["branch x"]), "Remove this? It can't be undone.\n\n• branch x");
+  const many = tidyQuestion(Array.from({ length: 17 }, (_, i) => "image " + i));
+  assert.match(many, /^Remove these 17\?/);
+  assert.match(many, /• image 14\n• and 2 more$/);
 });
 
 test("fuzzy matches letters in order, spaces ignored", () => {

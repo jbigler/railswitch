@@ -35,6 +35,8 @@ func TestTidyPage(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	body = w.Body.String()
+	// Each box holds what the question before Remove selected says (D317).
+	contains(t, "tidy items", body, `data-gone="worktree b: its checkout, containers and volumes (any database too)"`, `data-gone="branch spike and its unmerged commits"`, `data-gone="branch jb/done"`)
 	contains(t, "tidy items", body, `<div id="tidy-body">`, `action="/p/ftest/tidy"`, "gh: not logged in",
 		`name="id" value="wt:ftest/b" checked`, "PR #7 merged", "1.0 kB",
 		`name="dirty" value="wt:ftest/c" aria-label`, `name="id" value="wt:ftest/d" aria-label`, "stopped over 14 days", "idle since 2026-01-06 (last commit)", "≥ 0 B", ">dirty<",

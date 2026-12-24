@@ -189,7 +189,7 @@ func TestDetailFragment(t *testing.T) {
 	}
 	// The app has its button; the rest are the head's Also open line, which
 	// leaves out the PR and Logs: the head and the services have those.
-	if !strings.Contains(html, `rel="noopener"><svg class="i i-open"`) {
+	if !strings.Contains(html, `title="The app (a)" aria-keyshortcuts="a"><svg class="i i-open"`) {
 		t.Errorf("no App button:\n%s", html)
 	}
 	ai := strings.Index(html, `<nav class="also"`)
@@ -589,8 +589,8 @@ func TestDetailTerminals(t *testing.T) {
 	}
 }
 
-// TestListGroups (D170): Needs you holds an agent waiting on you (even in
-// a stopped stack) and a failed stack, Running an up or partial one,
+// TestListGroups (D170, D317): Needs you holds an agent waiting on you (even
+// in a stopped stack), Failed a failed stack, Running an up or partial one,
 // Stopped the rest; each group keeps the rows' order, an empty one goes.
 func TestListGroups(t *testing.T) {
 	rows := []row{
@@ -608,7 +608,7 @@ func TestListGroups(t *testing.T) {
 			got = append(got, r.Slug)
 		}
 	}
-	want := []string{"Needs you:", "d-failed", "e-waits", "f-up-asks", "Running:", "a-up", "c-partial", "Stopped:", "b-stopped"}
+	want := []string{"Needs you:", "e-waits", "f-up-asks", "Failed:", "d-failed", "Running:", "a-up", "c-partial", "Stopped:", "b-stopped"}
 	if !slices.Equal(got, want) {
 		t.Errorf("groups %q, want %q", got, want)
 	}
@@ -811,7 +811,7 @@ func TestRowActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	contains(t, "running", html, `title="Open feat-login's app"><svg class="i i-open"`, "● Running</div>", `data-term="/p/ftest/tty/feat-login/shell"`, `class="ln main" data-term="/p/ftest/tty/feat-login/agent?agent=bot"`, "</svg>Reply</button>",
+	contains(t, "running", html, `title="Open feat-login's app"><svg class="i i-open"`, "● Running</div>", `data-term="/p/ftest/tty/feat-login/shell"`, `class="ln main" data-key="g" data-term="/p/ftest/tty/feat-login/agent?agent=bot"`, "</svg>Reply</button>",
 		`action="/p/ftest/feat-login/act/restart"`, `action="/p/ftest/feat-login/act/stop"`, `href="/p/ftest/feat-login/down" data-dialog="down"`)
 	html, _ = render("row", newRow("ftest", fixtureRow("stopped", false, nil), "", parseSort("name")))
 	contains(t, "stopped", html, ` off"`, `action="/p/ftest/feat-login/act/up" data-post><button class="ln" title="Start feat-login"><svg`, "○ Stopped</div>")

@@ -147,7 +147,7 @@ func TestRequestNeedsYou(t *testing.T) {
 	if got := notes("done", at); len(got) != 0 {
 		t.Errorf("notified before the request was judged: %q", got)
 	}
-	needs := `{"id":"` + reqID + `","status":"needs_you","summary":"Which one?","reports":true}`
+	needs := `{"id":"` + reqID + `","status":"needs_you","text":"Greet <all>\nmore","summary":"Which one?","suggestions":["This one"],"reports":true}`
 	if got := notes("done", needs); !slices.Equal(got, []string{"ftest / b needs you: Which one?"}) {
 		t.Errorf("notified %q", got)
 	}
@@ -156,6 +156,16 @@ func TestRequestNeedsYou(t *testing.T) {
 	}
 	html := f.do(req("GET", "/p/ftest/b", nil)).Body.String()
 	for _, want := range []string{"Requests · needs you", "Agent · needs you", "</svg>Needs you</div>", "Needs you", "request: Which one?"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	// Reply, on its row and in the head, opens the question, not the terminal
+	// (D317); the header's chip goes there, and the Overview shows it.
+	if n := strings.Count(html, `data-wait="b" data-wait-tab="requests"`); n != 4 { // the chip, the row, the head, "Write your own answer"
+		t.Errorf("%d controls go to the question, want 4", n)
+	}
+	for _, want := range []string{`href="/p/ftest/b#requests" data-wait="b"`, "1 needs input", `<p class="req-line">Greet &lt;all&gt;</p>`, `<form method="post" action="/p/ftest/b/requests/answer" class="req-suggest"`, `name="text" value="This one"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("page lacks %q", want)
 		}

@@ -200,7 +200,7 @@ const orchestratorHow = `These tools show the Rails project %[1]s, whose work ha
 
 Which tool:
 - propose_worktree for work without a worktree: from an issue, a pull request, an existing branch, or a new branch (made from %[2]s).
-- propose_work for a worktree in overview: its agent gets the text now, or when it is idle. If its last message asks the user something and the user gave you the answer, set answer.
+- propose_work for a worktree in overview: its agent gets the text now, or when it is idle. If it asks the user something (its request needs_you or no_report, or its last message) and the user gave you the answer, set answer. Suggested answers are that agent's: say so, and give your own view only when asked. Only the user marks a request done.
 - propose_issue to file something for later.
 - To change a waiting proposal, propose again with replaces.
 Look first (overview, proposals, issue, pull_request), so you don't propose a second worktree for the same thing.
@@ -253,9 +253,9 @@ func (e *env) orchestratorTools(ws string) []mcp.Tool {
 		}}
 	}
 	return []mcp.Tool{
-		read("overview", "Every worktree: its branch, state, how much has changed, its agent's state and last message, and its open and waiting requests.", cmdOverview),
+		read("overview", "Every worktree: its branch, state, how much has changed, its agent's state and last message, how many requests wait, and its open request: needs_you comes with what the agent needs (summary) and the answers it suggests.", cmdOverview),
 		of("agent_screen", "What a worktree's agent shows on its screen now.", cmdAgent, "screen"),
-		of("requests", "The requests the user handed to a worktree's agent: the one it has, those that wait and the finished ones.", cmdAgent, "request", "ls"),
+		of("requests", "The requests the user handed to a worktree's agent: the one it has, those that wait and the finished ones, each with its status and the agent's summary.", cmdAgent, "request", "ls"),
 		read("issues", "The project's open GitHub issues.", cmdIssue, "ls"),
 		{Name: "issue", Description: "One GitHub issue with its text and comments.", Schema: byNumber, ReadOnly: true,
 			Call: func(ctx context.Context, raw json.RawMessage) (string, error) {
@@ -278,8 +278,8 @@ func (e *env) orchestratorTools(ws string) []mcp.Tool {
 		{Name: "propose_worktree", Description: "Propose a new worktree whose agent starts on a prompt. Give exactly one of issue, pull_request and branch; a branch that doesn't exist is made.",
 			Schema: `{"type":"object","properties":{"issue":{"type":"integer","minimum":1},"pull_request":{"type":"integer","minimum":1},"branch":{"type":"string","description":"an existing branch, or a short name for a new one, such as fix-footer-mobile"},"prompt":{"type":"string","description":"the agent's first prompt, in plain sentences, at most 4096 bytes"},"request":{"type":"string","description":"the id of the request from the human's browser this comes from: its files go to that agent too"},"replaces":{"type":"integer","minimum":1,"description":"the waiting proposal this one takes the place of"}},"required":["prompt"],"additionalProperties":false}`,
 			Call:   func(ctx context.Context, raw json.RawMessage) (string, error) { return e.proposeWorktree(ctx, ws, raw) }},
-		{Name: "propose_work", Description: "Propose a text for the agent of a worktree that exists: work, or the answer to what its last message asks.",
-			Schema: `{"type":"object","properties":{"worktree":{"type":"string","description":"its slug, as overview gives it"},"text":{"type":"string","description":"what the agent gets, in plain sentences, at most 4096 bytes"},"answer":{"type":"boolean","description":"the text answers the question the agent's last message asks: it is typed at once, ahead of the queue"},"request":{"type":"string","description":"the id of the request from the human's browser this comes from: its files go to that agent too"},"replaces":{"type":"integer","minimum":1,"description":"the waiting proposal this one takes the place of"}},"required":["worktree","text"],"additionalProperties":false}`,
+		{Name: "propose_work", Description: "Propose a text for the agent of a worktree that exists: work, or the answer to what it asks the user.",
+			Schema: `{"type":"object","properties":{"worktree":{"type":"string","description":"its slug, as overview gives it"},"text":{"type":"string","description":"what the agent gets, in plain sentences, at most 4096 bytes"},"answer":{"type":"boolean","description":"the text answers what its open request needs, or the question its last message asks: it is typed at once, ahead of the requests that wait"},"request":{"type":"string","description":"the id of the request from the human's browser this comes from: its files go to that agent too"},"replaces":{"type":"integer","minimum":1,"description":"the waiting proposal this one takes the place of"}},"required":["worktree","text"],"additionalProperties":false}`,
 			Call:   func(ctx context.Context, raw json.RawMessage) (string, error) { return e.proposeWork(ctx, ws, raw) }},
 		{Name: "propose_issue", Description: "Propose a new GitHub issue.",
 			Schema: `{"type":"object","properties":{"title":{"type":"string"},"description":{"type":"string","description":"Markdown"},"replaces":{"type":"integer","minimum":1,"description":"the waiting proposal this one takes the place of"}},"required":["title","description"],"additionalProperties":false}`,
@@ -432,14 +432,17 @@ func (e *env) proposeWork(ctx context.Context, ws string, raw json.RawMessage) (
 	if err != nil {
 		return "", err
 	}
-	asks := row != nil && row.Running && row.Reply
+	message, _, asks, err := l.Asks(a.Worktree, row)
+	if err != nil {
+		return "", err
+	}
 	switch {
 	case a.Answer && !asks:
 		return "", fmt.Errorf("the agent in %s isn't waiting for an answer: leave out answer, or see agent_screen", a.Worktree)
 	case a.Answer:
-		p.Answers, p.Asked = row.Message, row.TS
+		p.Answers, p.Asked = message, row.TS
 	case asks:
-		p.Warnings = append(p.Warnings, "Its agent is asking you something: this waits in the queue until you answer.")
+		p.Warnings = append(p.Warnings, "Its agent needs something from you: this waits until you have answered.")
 	}
 	return e.propose(ctx, ws, p, a.Replaces)
 }

@@ -1694,6 +1694,13 @@ ones included.
   and where it is until you click it (D290): new ones come below it, and
   one whose proposal was replaced or withdrawn says so, with **Dismiss**.
   Approved ones are listed under **Under way**, below those that wait.
+  The requests of the project's worktrees that need you, or ended without a
+  report, have cards there as well (D307), drawn from the overview; the
+  header's **·N** doesn't count them, **need input** does. Their buttons are
+  the Requests tab's and post to `…/orchestrator/request/<slug>/<verb>`
+  (`answer`, `done`, `cancel`, `again`), which runs the command at once, not
+  as a job: a refusal shows on the card. What the agent asks next is a new
+  card.
 - **Start**, **Send**, **Open the issue** and **Try again** post the card's
   hash and fields to `…/orchestrator/approve`, which runs `proposal approve
   <id> --hash <h> --edit` with the fields on stdin; **Cancel** posts to

@@ -1,6 +1,7 @@
 package lifecycle
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -111,7 +112,7 @@ func RequestsDue(list *requests.List, a *AgentRow, now time.Time) bool {
 // RequestShown is open request r as it is now: its agent may be at work on
 // it again, on what the user typed in its terminal.
 func RequestShown(r requests.Request, a *AgentRow) requests.Request {
-	if (r.Status == requests.NeedsYou || r.Status == requests.NoReport) && a != nil && a.Running && a.TS > r.Judged &&
+	if r.Asks() && a != nil && a.Running && a.TS > r.Judged &&
 		slices.Contains([]string{"working", "permission", "question"}, a.State) {
 		r.Status, r.Summary, r.Suggestions = requests.InProgress, "", nil
 	}
@@ -356,17 +357,36 @@ func (l *L) CheckPromptAgent(ctx context.Context) error {
 	return err
 }
 
-// CheckAnswer reports whether worktree slug's agent still waits for the
-// answer to the message its turn ended with at asked (its status's ts).
-func (l *L) CheckAnswer(ctx context.Context, slug string, asked int64) error {
-	a, err := l.DefaultAgentRow(ctx, slug)
-	switch {
-	case err != nil:
-		return err
-	case a == nil || !a.Running || !a.Reply || a.TS != asked:
-		return fmt.Errorf("the agent in %s has moved on from the question this answers", slug)
+// Asks is what worktree slug's agent a waits for the user to answer, its
+// turn over: what its open request needs, whose id it gives too (D301), or
+// the question its last message ends with. ok is false when it is neither.
+func (l *L) Asks(slug string, a *AgentRow) (text, request string, ok bool, err error) {
+	if a == nil || off(a) {
+		return "", "", false, nil
 	}
-	return nil
+	list, err := requests.Read(l.WS.Root, slug)
+	if err != nil {
+		return "", "", false, err
+	}
+	if o := list.Open(); o != nil && o.Asks() && o.Judged == a.TS {
+		return cmp.Or(o.Summary, a.Message), o.ID, true, nil
+	}
+	return a.Message, "", a.Reply, nil
+}
+
+// CheckAnswer is the id of the open request ("" for none) that an answer
+// typed into worktree slug's agent now is for; an error when the agent's
+// turn didn't end at asked (its status's ts) or it waits for no answer.
+func (l *L) CheckAnswer(ctx context.Context, slug string, asked int64) (request string, err error) {
+	a, err := l.DefaultAgentRow(ctx, slug)
+	if err != nil {
+		return "", err
+	}
+	_, request, ok, err := l.Asks(slug, a)
+	if err == nil && (!ok || a.TS != asked) {
+		err = fmt.Errorf("the agent in %s has moved on from the question this answers", slug)
+	}
+	return request, err
 }
 
 // AgentWork gives approved work r to worktree slug (D277): typed at once
@@ -379,8 +399,12 @@ func (l *L) AgentWork(ctx context.Context, slug string, r requests.Request, aske
 		if err != nil {
 			return false, err
 		}
-		if err := l.CheckAnswer(ctx, slug, asked); err != nil {
+		id, err := l.CheckAnswer(ctx, slug, asked)
+		if err != nil {
 			return false, err
+		}
+		if id != "" { // the request is in progress again
+			return true, l.AnswerRequest(ctx, slug, id, text)
 		}
 		return true, l.AgentSend(ctx, slug, "", text)
 	}

@@ -35,14 +35,29 @@ doesn't move them. */}}
 {{define "orch-cards"}}<section id="orch-cards" data-url="{{.URL}}/cards" aria-label="Proposals">
 <h2 class="lbl">Waiting for you</h2>
 {{with .Error}}<p class="red">{{.}}</p>
-{{end}}<div class="orch-open">{{range .Open}}{{template "orch-card" .}}{{end}}</div>
-<p class="muted orch-none"{{if .Open}} hidden{{end}}>Nothing. Tell the orchestrator what you want done: "the footer's broken on mobile, fix it in its own worktree".</p>
+{{end}}<div class="orch-open">{{range .Asks}}{{template "orch-ask" .}}{{end}}{{range .Open}}{{template "orch-card" .}}{{end}}</div>
+<p class="muted orch-none"{{if or .Asks .Open}} hidden{{end}}>Nothing. Tell the orchestrator what you want done: "the footer's broken on mobile, fix it in its own worktree".</p>
 <div class="orch-run">{{if .Run}}<h2 class="lbl">Under way</h2>{{end}}{{range .Run}}{{template "orch-card" .}}{{end}}</div>
 <div class="orch-done">{{if .Done}}<h2 class="lbl">Done</h2>
 <ul>
 {{range .Done}}<li><span>{{if eq .State "done"}}✓ {{end}}{{if and (eq .Kind "issue") .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{.What}}</a>{{else if and .Worktree (eq .State "done")}}<a href="/p/{{$.Prefix}}/{{.Worktree}}">{{.What}}</a>{{else}}{{.What}}{{end}}</span><span class="muted">{{.Did}}</span></li>
 {{end}}</ul>{{end}}</div>
 </section>{{end}}
+
+{{/* A worktree's request that needs the user (D307), with the Requests
+tab's buttons. A suggestion comes before the text box: its button's text is
+the one the server takes. */}}
+{{define "orch-ask"}}<form method="post" action="{{.URL}}/answer" class="pcard" autocomplete="off" data-id="{{.ID}}" data-sig="">
+<h3>{{if .NoReport}}No report from{{else}}Needs you:{{end}} <a href="{{.WT}}">{{.Slug}}</a></h3>
+<input type="hidden" name="id" value="{{.Request}}">
+<p class="muted">{{.Line}}</p>
+{{if .NoReport}}<p class="muted">The agent's turn ended without a report.{{if .Summary}} Its last words:{{end}}</p>
+{{end}}{{with .Summary}}<blockquote>{{.}}</blockquote>
+{{end}}{{if .Suggestions}}<div class="req-suggest">{{$c := .}}{{range .Suggestions}}<button class="ln" name="text" value="{{.}}" formaction="{{$c.URL}}/answer" title="Send exactly this to the agent">{{.}}</button>{{end}}</div>
+{{end}}<label class="lbl">Your own answer <textarea name="text" rows="2" maxlength="4096"></textarea></label>
+<p class="red perr" role="status" hidden></p>
+<div class="btns start"><button class="ln main" formaction="{{.URL}}/answer">Send</button>{{if .NoReport}}<button class="ln" formaction="{{.URL}}/again" title="Closes this one and gives the agent a copy next">Send again</button>{{end}}<button class="ln" formaction="{{.URL}}/done" title="Closes it, interrupts nothing, and lets the next one go">Mark done</button><button class="ln dim" formaction="{{.URL}}/cancel" data-confirm="Cancel this request? What it changed stays in the checkout, and the next request goes (Pause first to clean up).">Cancel</button></div>
+</form>{{end}}
 
 {{define "orch-card"}}{{$c := .P}}<form method="post" action="{{.URL}}/approve" class="pcard" autocomplete="off" data-id="{{$c.ID}}" data-sig="{{$c.Sig}}">
 <h3>{{$c.Heading}}</h3>

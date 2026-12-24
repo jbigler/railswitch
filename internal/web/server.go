@@ -124,6 +124,7 @@ func New(c Config) *Server {
 	m.HandleFunc("GET /p/{prefix}/orchestrator/cards", s.orchestratorCards)
 	m.HandleFunc("POST /p/{prefix}/orchestrator/approve", s.proposalApprove)
 	m.HandleFunc("POST /p/{prefix}/orchestrator/cancel", s.proposalCancel)
+	m.HandleFunc("POST /p/{prefix}/orchestrator/request/{slug}/{verb}", s.orchestratorRequest)
 	m.HandleFunc("POST /p/{prefix}/orchestrator/stop", s.orchestratorStop)
 	m.HandleFunc("GET /p/{prefix}/orchestrator/config", s.orchestratorConfig)
 	m.HandleFunc("GET /p/{prefix}/orchestrator/config-unsaved", s.orchestratorUnsaved)

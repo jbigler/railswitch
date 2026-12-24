@@ -950,7 +950,7 @@ a table `ID STATE PROPOSAL ERROR`.
 | `from_issue`, `from_pr` | number | What a new worktree starts from; both 0 for a branch. |
 | `branch`, `base` | string | A new worktree's branch, and the branch it starts from when it is new (`""`: it exists). |
 | `worktree` | string | The worktree the text is for; a new one's name once it is added, `""` before. |
-| `answers`, `asked` | string, number | The agent's message the text answers and its status's `ts`; `""` and 0 for other work. |
+| `answers`, `asked` | string, number | What the agent asked that the text answers (its open request's summary, or its message) and its status's `ts`; `""` and 0 for other work. |
 | `title` | string | A new issue's title. |
 | `text` | string | The prompt, or a new issue's description. |
 | `request` | string | The [request](#agent-request-ls) sent to the orchestrator that it comes from, whose files go to the worktree with the text (D282); `""` for none. |

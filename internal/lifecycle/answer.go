@@ -54,7 +54,7 @@ func (l *L) AnswerRequest(ctx context.Context, slug, id, text string) error {
 	}
 	defer unlock()
 	switch {
-	case r.Status != requests.NeedsYou && r.Status != requests.NoReport:
+	case !r.Asks():
 		return fmt.Errorf("agent request: %s waits for no answer: it is %s", id, strings.ReplaceAll(r.Status, "_", " "))
 	case a == nil || off(a):
 		return fmt.Errorf("agent request: the agent in %s stopped, and a new one knows nothing of this: send the request again", slug)

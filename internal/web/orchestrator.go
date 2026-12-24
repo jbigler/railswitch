@@ -11,8 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/jobs"
 	"github.com/jbigler/railswitch/internal/naming"
+	"github.com/jbigler/railswitch/internal/requests"
+	"github.com/jbigler/railswitch/internal/safefile"
 )
 
 // The Orchestrator page (D280): its agent's terminal, and a card per
@@ -88,6 +91,11 @@ func newOrchHeader(prefix string, ov overview) *orchHeader {
 			h.Waiting++
 		}
 		h.Key += fmt.Sprint(" ", p.ID, p.State, p.key(), len(p.Error))
+	}
+	for _, wt := range ov.Worktrees {
+		if o := wt.Requests.Open; o != nil && o.asks() {
+			h.Key += " " + wt.Slug + wt.Requests.key()
+		}
 	}
 	return h
 }
@@ -208,6 +216,7 @@ type cardsView struct {
 	URL, Prefix  string
 	Error        string
 	Orchestrator orchestrator
+	Asks         []askCard      // the worktrees' requests that need the user
 	Open, Run    []proposalCard // those that wait for the user, and those approved
 	Done         []proposal     // newest first
 }
@@ -217,27 +226,53 @@ type proposalCard struct {
 	URL, Prefix string // the page's, and the project
 }
 
-// orchestratorOf is the request's project and its orchestrator; false when
-// it answered already.
-func (s *Server) orchestratorOf(w http.ResponseWriter, r *http.Request) (projectRow, *orchestrator, bool) {
+// askCard is a worktree's request that needs the user or ended without a
+// report (D307). ID names one turn of it: what the agent asks next is a card
+// of its own, never this one changed under the pointer (D290).
+type askCard struct {
+	ID, Request   string
+	Slug, WT, URL string // URL + "/<verb>" is what the buttons post to
+	Line, Summary string
+	Suggestions   []string
+	NoReport      bool
+}
+
+func askCards(prefix string, wts []worktree) (cards []askCard) {
+	for _, wt := range wts {
+		o := wt.Requests.Open
+		if o == nil || !o.asks() || !attachments.ValidID(o.ID) {
+			continue
+		}
+		line, _, _ := strings.Cut(o.Text, "\n")
+		cards = append(cards, askCard{ID: fmt.Sprint(wt.Slug, " ", o.ID, " ", o.Judged), Request: o.ID,
+			Slug: wt.Slug, WT: "/p/" + prefix + "/" + wt.Slug, URL: orchestratorURL(prefix) + "/request/" + wt.Slug,
+			Line: cutRunes(safefile.Printable(line), 80), Summary: safefile.Printable(o.Summary),
+			Suggestions: o.Suggestions, NoReport: o.Status == requests.NoReport})
+	}
+	return cards
+}
+
+// orchestratorOf is the request's project and its overview, with its
+// orchestrator; false when it answered already.
+func (s *Server) orchestratorOf(w http.ResponseWriter, r *http.Request) (projectRow, overview, bool) {
 	p, _, ok := s.lookup(w, r)
 	if !ok {
-		return p, nil, false
+		return p, overview{}, false
 	}
 	ov, err := s.overviewOf(r.Context(), p.Prefix, p.Workspace)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return p, nil, false
+		return p, ov, false
 	}
-	return p, ov.Orchestrator, true
+	return p, ov, true
 }
 
 func (s *Server) orchestratorPage(w http.ResponseWriter, r *http.Request) {
-	p, o, ok := s.orchestratorOf(w, r)
+	p, ov, ok := s.orchestratorOf(w, r)
 	if !ok {
 		return
 	}
-	if o == nil { // a worktree of that name keeps its page (D288)
+	if ov.Orchestrator == nil { // a worktree of that name keeps its page (D288)
 		r.SetPathValue("slug", naming.OrchestratorSlug)
 		s.page(w, r)
 		return
@@ -247,19 +282,19 @@ func (s *Server) orchestratorPage(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	s.html(w, http.StatusOK, "orchestrator", orchestratorView{Title: "Orchestrator · " + p.Prefix, Prefix: p.Prefix,
 		Header: pv.Header, Projects: pv.Projects, Strip: pv.Strip, Banner: pv.Banner, Jobs: jv,
-		Cards: s.cards(r.Context(), p, *o), TTY: "/p/" + p.Prefix + "/tty/" + naming.OrchestratorSlug + "/agent", StopURL: orchestratorURL(p.Prefix) + "/stop", ConfigURL: orchestratorURL(p.Prefix) + "/config"})
+		Cards: s.cards(r.Context(), p, ov), TTY: "/p/" + p.Prefix + "/tty/" + naming.OrchestratorSlug + "/agent", StopURL: orchestratorURL(p.Prefix) + "/stop", ConfigURL: orchestratorURL(p.Prefix) + "/config"})
 }
 
 func (s *Server) orchestratorCards(w http.ResponseWriter, r *http.Request) {
-	p, o, ok := s.orchestratorOf(w, r)
+	p, ov, ok := s.orchestratorOf(w, r)
 	if !ok {
 		return
 	}
-	if o == nil {
+	if ov.Orchestrator == nil {
 		http.Error(w, "this project has no orchestrator", http.StatusNotFound)
 		return
 	}
-	v := s.cards(r.Context(), p, *o)
+	v := s.cards(r.Context(), p, ov)
 	if v.Error != "" { // not an empty list: the page would take every card for withdrawn
 		http.Error(w, v.Error, http.StatusInternalServerError)
 		return
@@ -267,8 +302,8 @@ func (s *Server) orchestratorCards(w http.ResponseWriter, r *http.Request) {
 	s.html(w, http.StatusOK, "orch-fresh", v)
 }
 
-func (s *Server) cards(ctx context.Context, p projectRow, o orchestrator) cardsView {
-	v := cardsView{URL: orchestratorURL(p.Prefix), Prefix: p.Prefix, Orchestrator: o}
+func (s *Server) cards(ctx context.Context, p projectRow, ov overview) cardsView {
+	v := cardsView{URL: orchestratorURL(p.Prefix), Prefix: p.Prefix, Orchestrator: *ov.Orchestrator, Asks: askCards(p.Prefix, ov.Worktrees)}
 	ls, err := readJSON[struct {
 		Proposals []proposal `json:"proposals"`
 	}](ctx, s.c.CLI, "-C", p.Workspace, "proposal", "ls")
@@ -314,8 +349,7 @@ func (s *Server) proposalCancel(w http.ResponseWriter, r *http.Request) {
 	s.proposalWrite(w, r, nil, "cancel")
 }
 
-// proposalWrite runs `proposal <verb> <id> <flags>` and has the overview,
-// which starts steps and tells the page, read again at once.
+// proposalWrite runs `proposal <verb> <id> <flags>`.
 func (s *Server) proposalWrite(w http.ResponseWriter, r *http.Request, stdin []byte, verb string, flags ...string) {
 	p, ok := s.cyberProject(w, r)
 	if !ok {
@@ -326,8 +360,39 @@ func (s *Server) proposalWrite(w http.ResponseWriter, r *http.Request, stdin []b
 		http.Error(w, "not a proposal", http.StatusBadRequest)
 		return
 	}
-	args := append([]string{"-C", p.Workspace, "proposal", verb, strconv.Itoa(id)}, flags...)
-	_, err = s.c.CLI.RunInput(r.Context(), stdin, args...)
+	s.cardWrite(w, r, p, stdin, append([]string{"proposal", verb, strconv.Itoa(id)}, flags...)...)
+}
+
+// orchestratorRequest is a button of a request's card (D307): the Requests
+// tab's, but run at once, as a proposal's are, so that a refusal shows on the
+// card.
+func (s *Server) orchestratorRequest(w http.ResponseWriter, r *http.Request) {
+	p, wt, ok := s.lookup(w, r)
+	if !ok {
+		return
+	}
+	verb, id := r.PathValue("verb"), r.PostFormValue("id")
+	if !slices.Contains([]string{"answer", "done", "cancel", "again"}, verb) {
+		http.NotFound(w, r)
+		return
+	}
+	if !attachments.ValidID(id) {
+		http.Error(w, "no such request", http.StatusBadRequest)
+		return
+	}
+	var stdin []byte
+	if verb == "answer" {
+		if stdin, ok = requestText(w, r); !ok {
+			return
+		}
+	}
+	s.cardWrite(w, r, p, stdin, "-w", wt.Slug, "agent", "request", verb, id)
+}
+
+// cardWrite runs a card's command in p and has the overview, which starts
+// steps and tells the page, read again at once.
+func (s *Server) cardWrite(w http.ResponseWriter, r *http.Request, p projectRow, stdin []byte, args ...string) {
+	_, err := s.c.CLI.RunInput(r.Context(), stdin, append([]string{"-C", p.Workspace}, args...)...)
 	s.mu.Lock()
 	if st := s.state[p.Prefix]; st != nil {
 		st.ovAt = time.Time{}
@@ -364,16 +429,16 @@ type orchConfigView struct {
 // orchestratorChanges is what the project's orchestrator changed of its
 // config (D297); false when it answered already.
 func (s *Server) orchestratorChanges(w http.ResponseWriter, r *http.Request) (v orchConfigView, ok bool) {
-	p, o, ok := s.orchestratorOf(w, r)
+	p, ov, ok := s.orchestratorOf(w, r)
 	if !ok {
 		return v, false
 	}
-	if o == nil {
+	if ov.Orchestrator == nil {
 		http.Error(w, "this project has no orchestrator", http.StatusNotFound)
 		return v, false
 	}
 	c, err := readJSON[configChanges](r.Context(), s.c.CLI, "-C", p.Workspace, "orchestrator", "config", "changes")
-	return orchConfigView{newAgentDefaultRow("", agentRow{Name: o.Agent, Running: o.Running}, c, err), orchestratorURL(p.Prefix) + "/config"}, true
+	return orchConfigView{newAgentDefaultRow("", agentRow{Name: ov.Orchestrator.Agent, Running: ov.Orchestrator.Running}, c, err), orchestratorURL(p.Prefix) + "/config"}, true
 }
 
 func (s *Server) orchestratorConfig(w http.ResponseWriter, r *http.Request) {

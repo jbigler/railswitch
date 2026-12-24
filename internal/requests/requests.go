@@ -79,6 +79,9 @@ func (r Request) Finished() bool { return r.Status == Done || r.Status == Cancel
 // Open reports whether the agent has r.
 func (r Request) Open() bool { return !r.Finished() && r.Status != Waiting }
 
+// Asks reports whether r, still open, waits for the user.
+func (r Request) Asks() bool { return r.Status == NeedsYou || r.Status == NoReport }
+
 // List is a worktree's list. The waiting requests go in their order in it.
 type List struct {
 	Schema int  `json:"schema"`

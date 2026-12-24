@@ -18,7 +18,7 @@ import (
 // /p/ftest/settings (Firewall: a log row, an enforce row with "Allow
 // for", a data container), /p/ftest/b (the agent usage chart, and the
 // usage card on its Agent tab, and its Requests tab, /p/ftest/b#requests),
-// /p/ftest/review, and the office at
+// /p/ftest/review, /p/ftest/orchestrator, and the office at
 // /p/ftest/virtual-office/cyberpunk/#floor/b, whose camera holds still
 // with ?cam=x,y,z&look=x,y,z. The binary embeds static files when it is
 // built: rerun it after an edit.
@@ -36,10 +36,12 @@ func TestLive(t *testing.T) {
 	 {"name":"ftest-main-web","firewall":"firewalled","profiles":["app"],"mode":"log","rejected":[{"addr":"1.2.3.4","proto":"tcp","port":"443","host":"pay.example.com"}]},
 	 {"name":"ftest-b-web","firewall":"firewalled","profiles":["app"],"mode":"enforce","rejected":[{"addr":"1.2.3.5","proto":"tcp","port":"443","host":"api.stripe.com"}]},
 	 {"name":"ftest-b-db","firewall":"firewalled","profiles":["none"],"mode":"enforce","rejected":[{"addr":"9.9.9.9","proto":"udp","port":"53","host":"dns.example"}]}]}`)
-	f.cli.set(usageCmd, ftestUsage()) // the usage views (D187): /p/ftest/b, its Agent tab
-	f.cli.set(reviewKey, reviewJSON)  // /p/ftest/review: chips and flagged notes
-	f.cli.set("--json -C /ws/ftest overview", strings.Replace(ftestOverview("jb/b", "up", bRunning), `"links":[{"label":"App","url":"http://b.`,
-		`"requests":{"waiting":2,"open":{"id":"20261224-100000-0001","status":"needs_you","summary":"Which second language should greet.py use?"}},"links":[{"label":"App","url":"http://b.`, 1))
+	f.cli.set(usageCmd, ftestUsage())                                                       // the usage views (D187): /p/ftest/b, its Agent tab
+	f.cli.set(reviewKey, reviewJSON)                                                        // /p/ftest/review: chips and flagged notes
+	f.cli.set("--json -C /ws/ftest proposal ls", `{"proposals":[`+cardNew+`,`+cardEnd+`]}`) // /p/ftest/orchestrator
+	f.cli.set("-C /ws/ftest -w b agent request done 20261224-100000-0001", "")
+	f.cli.set("--json -C /ws/ftest overview", strings.Replace(strings.TrimSuffix(ftestOverview("jb/b", "up", bRunning), "}")+`,"orchestrator":{"agent":"bot","running":true,"tools":true,"state":"idle"},"proposals":[{"id":1,"state":"waiting"}]}`, `"links":[{"label":"App","url":"http://b.`,
+		`"requests":{"waiting":2,"open":{"id":"20261224-100000-0001","status":"needs_you","text":"Greet in a second language\nPick one that fits.","summary":"Which second language should greet.py use?","suggestions":["Spanish, most of our users after English","French, the translations already exist"],"reports":true,"judged":75}},"links":[{"label":"App","url":"http://b.`, 1))
 	f.cli.set("--json -C /ws/ftest -w b agent request ls", `{"slug":"b","requests":[
 	 {"id":"20261224-100000-0001","kind":"text","status":"needs_you","text":"Greet in a second language\nPick one that fits.","summary":"Which second language should greet.py use?","suggestions":["Spanish, most of our users after English","French, the translations already exist"],"created_ms":1798106400000},
 	 {"id":"20261224-100100-0002","kind":"issue","status":"waiting","text":"Work on GitHub issue #323: How to implement a sql-tap container\nRead it first.","created_ms":1798106460000},

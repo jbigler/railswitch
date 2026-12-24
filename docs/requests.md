@@ -1,8 +1,5 @@
 # Requests
 
-Status: parts 1 and 2 are built (see Build order). Part 3, what the
-orchestrator adds, is designed, not built yet.
-
 A **request** is a piece of work you hand to a worktree's agent: a page you
 annotated, a recording, an issue, review threads on its pull request, or
 something you typed. A worktree has one list of them. You fill it, leave,
@@ -242,29 +239,3 @@ a report: its request is `done` when it is free, or stops.
   answer with invisible characters is refused (D290), so the button shows
   all that a click sends, and it goes only to the agent that wrote it.
 - Request texts, answers and edits travel on stdin.
-
-## Build order
-
-Each part works without the ones after it.
-
-1. **One list:** the store, the converted queue, the commands that need no
-   report, the tab with its order, **Pause** and **New request**. Until
-   part 2, a request is `done` when the agent is free, as the queue judged
-   it.
-2. **Reports:** `railswitch-report`, sending back, the remaining states,
-   answers, suggestions, **Mark done**, **Cancel**, **Send again** and the
-   notifications.
-3. **The orchestrator:** what it reads, proposed answers and the cards on
-   its page.
-
-## To check while building
-
-Seen on 2026-12-24 with Claude Code 2.1.357 in the agent image: a `Stop`
-hook sends an agent back in the same turn; the hook is told when it already
-did, and Claude Code ends the turn itself after 9 refusals in a row. Haiku
-and Sonnet each reported a finished task and one that needed a decision
-correctly, and since then suggested answers where there was a choice and none
-where there wasn't. Text typed during a turn joins that turn. Still open:
-
-- **Whether a cloud session or a background MCP task wakes Claude** when it
-  ends (also open in `docs/orchestrator.md`).

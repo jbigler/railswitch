@@ -137,7 +137,10 @@ is no longer accepted. What the page shows meanwhile may be stale.
 page shows one pane: `/p/<prefix>` the worktree list, `/p/<prefix>/<slug>`
 that worktree's detail, with `← worktrees` above it back to the list (the
 browser's back button works too). Clicking a worktree opens its detail;
-↑↓ moves the selection without leaving the list. The other pages stack
+↑↓ moves the selection without leaving the list. The header scrolls away
+with the page, so a terminal gets the window's height. A worktree's row is
+a card up to 920 px, and up to 1240 px it leaves out the tests and the
+tokens, which the detail has (D309). The other pages stack
 their two panes; a settings table
 still wider than the window scrolls its pane. A Settings tab fits the
 width of its own pane, not the window, since the side pane takes 340 px
@@ -148,22 +151,23 @@ when it is narrower than 26rem. Tasks and Secrets are lists of the same
 kind of row (D244): a secret's two buttons stack the same way, a task's
 checkboxes wrap under its command together, and an add row wraps.
 
-- **Header** (D170): it stays at the top of the window as the page
-  scrolls (D205). "RailSwitch", then the labelled **project** group:
-  the project button (the prefix, or "choose"; opens the switcher) and,
-  with a project, after a thin divider, `Worktrees` (its page, at the
-  worktree last shown: kept per project in the browser's `localStorage`), `Branches`, `Images`,
-  `Tidy`, `Library`, `Settings`, `Notes` and `Office` (the Virtual Office; the
-  project's pages, below), and `GitHub ↗` (the project's repository,
-  `overview`'s `repo_url`; absent when the repo isn't on GitHub, #253).
-  Then `◆ N need input`. On the
-  right, the **Machine ▾** menu: `Settings` (the Machine page), `Logs ↗`
+- **Header** (D170, D309): it stays at the top of the window as the page
+  scrolls (D205). "RailSwitch", the project button (the prefix, or
+  "Choose"; opens the switcher) and, with a project, its pages:
+  `Worktrees` (at the worktree last shown: kept per project in the
+  browser's `localStorage`), `Orchestrator`, `Branches`, `Notes`, `Office`
+  (the Virtual Office) and the **Setup** menu: `Settings`, `Library`,
+  `Images` and `Tidy`. The page shown is a filled button; one from the
+  menu puts its name on the menu's button. On the right: `N need input`,
+  `N of 8 open` (the terminals running, below), `GitHub` (the project's
+  repository, `overview`'s `repo_url`; absent when the repo isn't on
+  GitHub, #253), the **Help** menu (`Docs`, `Report issue`) and the
+  **Machine** menu: `Settings` (the Machine page), `Checks`, `Logs`
   (Dozzle at `http://logs.localhost/`), `Notifications` until the browser
   permission is decided, and `Colours` (dashboard colours). A menu closes
-  on a click outside it or on one of its items. The link of the
-  page shown is marked. The tab title is `(N) RailSwitch`, N counting
-  agents in permission, question or waiting-for-reply across all
-  projects.
+  on a click outside it or on one of its items. The tab title is
+  `(N) RailSwitch`, N counting agents in permission, question or
+  waiting-for-reply across all projects.
 - **Banner** (under the header): a project's read errors ("Status
   unavailable", "PRs unavailable"); for each name in `overview`'s
   `defaults_changed`, "The default of your own Containerfile.<name>
@@ -180,36 +184,59 @@ checkboxes wrap under its command together, and an add row wraps.
 - **Strip:** one entry, `◆ <project> / <worktree> · <phrase>` (`needs
   permission`, `has a question`, `is waiting for your reply`), for every
   other project's worktree that needs input; click it to go there.
-- **List** (D170): in a wide window it stays under the header and scrolls
-  on its own (D209); the page scrolls the worktree shown beside it. It has a filter field (a worktree shows while its name or
-  branch holds the text; a group with none showing hides; it is the
-  page's, so a live update keeps it), `↻` (Refresh PRs) and `+ New`;
-  the sort bar; then the worktrees in three groups, each headed with
-  its count and left out when empty: **Needs you** (its agent needs
-  permission, asks a question or waits for a reply, its request needs you
-  or ended without a report, or the worktree failed), **Running** (up or partial) and **Stopped** (the rest),
-  each sorted by the sort bar. A row is the worktree's state as a dot (its
-  word the tooltip); the name over the branch (cut short, the full name
-  as its tooltip; `≡ 15/22` in a gh stack) and, under them, `◆ <what the
-  agent waits on>` or the agent's state; on the right the PR (number,
-  checks, each check's newest run only, D251, so a run a concurrency
-  group cancelled doesn't show red; state, review; `no PR`) over the tests (the last run of the
-  `test` task, D158: `✓ passed 5m ago`, `✗ failed 2h ago`, `— never`,
-  with `stale` when HEAD has moved since that run; its exit code, time
-  and commit are the tooltip; `—` alone when the project has no `test`
-  task). A worktree whose running containers were created from older
-  units than the rendered ones (`overview`'s `stale`, after a settings
-  change, say) shows "restart to apply" by its name and in the detail;
-  **Restart** clears it. A row that changes group resends the list.
+- **Worktrees** (the climbing wall, D309): a filter field (a worktree
+  shows while its name or branch holds the text; it is the page's, so a
+  live update keeps it), **Refresh PRs** and **New worktree**; the column
+  heads **Worktree**, **Agent** and **Pull request**, which sort; and a
+  row per worktree.
+  - **From 1600 px** (D313) the list stands beside the worktree shown, on
+    the left, under the header, and scrolls on its own. Its rows are
+    compact, so a dozen and more fit: two lines for a running worktree
+    (name; what its agent does or waits on, and its PR's number and
+    checks), one for a stopped one, and four icon buttons. The one shown
+    is outlined. **Hide** folds the list into a row of tabs over the
+    worktree, which then has the whole width; **Show the list** brings it
+    back. The browser remembers it, for every project.
+  - **Narrower** the worktree shown stands open at the top (Detail, below)
+    and the others are full rows under it, without its own.
+  - The rows are in three groups under their headings: **Needs you** (its
+    agent needs permission, asks a question or waits for a reply, its
+    request needs you or ended without a report, or the worktree failed),
+    **Running** (up or partial) and **Stopped**, each sorted by the column
+    picked. A row that changes group resends the list. A running
+    worktree's name has a filled dot, a stopped one's a ring.
+  - **Colour** (D310): each worktree has one, from its ID, so it keeps it
+    for life; the base worktree's is grey. It is the ground of the row's
+    name and of the open worktree's head, and a pale tint while the
+    worktree is stopped. There are twelve, so a thirteenth worktree can
+    share one.
+    The colour only helps you find a worktree again: its state is always
+    in words. The Colours setting doesn't change them.
+  - **Columns:** the name over the branch (cut short, the full name as
+    its tooltip; `≡ 15/22` in a gh stack); its state (`Running`,
+    `2/3 running`, `Failed`, `Stopped`), what its agent does or waits on,
+    and "restart to apply" when
+    its running containers were created from older units than the rendered
+    ones (`overview`'s `stale`, after a settings change, say); the PR
+    (number, checks, each check's newest run only, D251, so a run a
+    concurrency group cancelled doesn't show red; state, review; `no
+    PR`); the tests (the last run of the `test` task, D158: `✓ passed 5m
+    ago`, `✗ failed 2h ago`, `— never`, with `stale` when HEAD has moved
+    since that run; its exit code, time and commit are the tooltip; `—`
+    alone when the project has no `test` task); and the tokens its agent
+    used in the range of the usage chart below.
+  - **Buttons:** **App** (with a menu of the worktree's other links), or
+    **Start** while it is stopped; **Shell**; **Agent**, filled and
+    **Reply** while it waits on you; and **⋯**: Run tests, Restart, Stop,
+    the PR page, `Down…` and `Remove…`. Shell and Agent show the worktree
+    and open its terminal there.
 - **Agent usage** (under the list, D162, D187): "Agent usage · <N>
   days: <total>" and a **7 / 14 / 30** switch, then one bar per day
   stacked by worktree. It counts new tokens (input and cache writes) and
   output; cache reads, cheap rereads, are left out. The 6 worktrees
-  with the most in the range get a colour each (theme colours that
-  differ in lightness, blue and orange first), the rest share one muted
-  "others" segment whose tooltip lists them. A worktree's colour is its
-  rank over all 30 days, so it stays the same when you switch the range
-  (D212). A removed worktree keeps a
+  with the most in the range have their own colour, the list's (D310; the
+  solid one, stopped or not), the rest share one light grey
+  "others" segment whose tooltip lists them. A removed worktree keeps a
   segment of its own, muted, never linked, named `<name> (removed
   <day>)`. Each other segment links to its worktree's Agent tab; every
   segment's tooltip (SVG `<title>`) is its day, worktree and tokens.
@@ -238,23 +265,26 @@ checkboxes wrap under its command together, and an add row wraps.
   says where its output is; the card goes when it ends ok. `up` refuses an unset
   secret, so a new project with such secrets opens with this card.
 - **Detail** (the selected worktree, D170): a head, tabs and cards.
-  - **Head:** the name, then pills: `⎇ branch` (left out when the branch
-    is the worktree's name) with the branch's committed changes counted
-    with the local git, `(3/+200/−54)`: files, lines added, removed,
-    against the branch under it in its stack or the base branch (D237;
-    `overview`'s `diff`, so unpushed commits count and a branch with no
-    PR has them too), the worktree's state, "restart to apply", the PR
-    line (`PR #2141 ready · checks ✓ · approved (7/+120/−34)`, a link to
-    the PR; the counts GitHub's for the PR as pushed: files muted, added
-    green, removed red, left out when all are 0), and the tests (`✓ tests passed 1h ago`). On the right the actions: the
-    worktree's (start, or restart and stop; the first one filled), **Open
-    app ↗** (the first app link), **Run tests** (`railswitch task test`
-    as a job; only with a `test` task), **Terminal ▾** (below) and **⋯**:
-    PR page, `Down…` and `Remove…` (see Actions). While the worktree is
-    stopped, Open app and Run tests are greyed and do nothing, with
-    "Start the worktree first" as their tooltip (#255); start, the
-    terminals (the agent, nvim and a shell start what they need) and ⋯
-    stay.
+  - **Head,** in the worktree's colour: the name, then `⎇ branch` (left
+    out when the branch is the worktree's name) with the branch's
+    committed changes counted with the local git, `(3/+200/−54)`: files,
+    lines added, removed, against the branch under it in its stack or the
+    base branch (D237; `overview`'s `diff`, so unpushed commits count and
+    a branch with no PR has them too), the worktree's state, "restart to
+    apply", the PR line (`PR #2141 ready · checks ✓ · approved
+    (7/+120/−34)`, a link to the PR; the counts GitHub's for the PR as
+    pushed, left out when all are 0), and the tests (`✓ tests passed 1h
+    ago`). Beside it the actions (D309): **App** (the first app link), or
+    **Start** while the worktree is stopped; **Restart** only while it
+    says "restart to apply"; **Shell**, whose menu has nvim, **Run a
+    task…** (the `:` palette), **Update nvim config** and **Open a desktop
+    window**; **Agent**, or **Reply** while it waits on you; **Test**
+    (`railswitch task test` as a job; only with a `test` task); and **⋯**:
+    Restart, Stop, `Down…` and `Remove…` (see Actions). While the worktree
+    is stopped Test is greyed, with "Start the worktree first" as its
+    tooltip (#255); the terminals stay (the agent, nvim and a shell start
+    what they need). Under them, **Also open**: the project's and the
+    packages' links and **Review app** (Links, below).
   - **Tabs:** Overview, Agent, Tests
     (with a `test` task), Database (with a data service), Whiteboard,
     Terminals and Jobs. Overview shows every card, each its own height; another tab only
@@ -267,12 +297,10 @@ checkboxes wrap under its command together, and an add row wraps.
     count (`2/9`: running of all): one aligned row per service: a glyph, the
     name and a plain state word, `running`, `starting`, `stopping`,
     `reloading`, `busy`, `failed`, `stopped`, `on demand` or `unknown`,
-    in the glyph's colour; the systemd state is the row's tooltip; a
-    running service's actions show while the pointer is on
-    its row or the keyboard is in it (always on a touch screen), a
-    service in any other state shows them always. The actions are small
-    icons, each with a tooltip and an accessible name: ▶ Start, ■ Stop,
-    ↻ Restart, ≣ Logs. A tool (the browser, mail, nvim), the app, a
+    in the glyph's colour; the systemd state is the row's tooltip. Its
+    actions are small icons that always show (D309), each with a tooltip
+    and an accessible name: Start (▶ here), Stop (■), Restart (↻) and Logs
+    (≣). **All logs**, by the heading, opens Dozzle. A tool (the browser, mail, nvim), the app, a
     worker or a data service starts and stops alone (D248): ▶ runs
     `railswitch start <service>` while it isn't running, ■ runs
     `railswitch stop <service>` while it is. ■ asks first when the stop
@@ -298,14 +326,10 @@ checkboxes wrap under its command together, and an add row wraps.
     `railswitch logs deps`, shows the journal in Jobs (D186) and scrolls to it, when the job appears and when it ends (D211); while it runs, a small bar of its memory against its limit,
     amber from 80 %, red from 95 %, with memory, CPU and PIDs in its
     tooltip, D161.
-  - **Links** (Overview only; full width, under Services): the links,
-    all in one style (D208): App first, then the project's and the
-    packages', then PR, **Review app** when `pr ls` finds one (the PR's
-    GitHub deployment) and Logs. A stopped worktree keeps only PR and
-    Review app, and has no card with neither. Its services fold into
-    one line, "9 services, stopped", that opens the list.
+    A stopped worktree's services fold into one line, "9 services,
+    stopped", that opens the list.
   - **Stack** (Overview only; with a gh stack; full width, under
-    Links): **PR page**; the worktree's own PR is the pill in the head.
+    Services): **PR page**; the worktree's own PR is in the head.
     When its branch is in a gh stack (`stack ls`, read with the PRs,
     and alone at once when the worktree's branch changes, see Actions),
     the stack, in gh stack view's words: `◆ Stack #10350` (linked to the
@@ -326,8 +350,8 @@ checkboxes wrap under its command together, and an add row wraps.
     A row per configured agent (D207): its name, `running` with its
     state (idle, working, waiting for reply…) or `stopped`, and its
     buttons. The running one, its row green, has **Open terminal** (its
-    terminal panel on the Agent tab, below, as the Terminal menu's
-    `Agent: <name>` does) and **Stop** (after a confirm, `railswitch
+    terminal panel on the Agent tab, below, as the head's
+    **Agent** button does) and **Stop** (after a confirm, `railswitch
     agent stop <name>` as a job, the name checked against the worktree's
     `agent ls`). A stopped one has **Switch** while another runs, which
     after a confirm stops the running agent and, when that job ends
@@ -406,7 +430,7 @@ checkboxes wrap under its command together, and an add row wraps.
     on each redraw of the detail (#222), and again when a job it started
     ends.
   - Tests and Database show on their own tabs, not on Overview: the
-    head's pills carry the test result and the PR there.
+    head has the test result and the PR there.
   - Agent, Tests and Database come last, side by side: each has its own
     tab too.
   - **Jobs** (full width, below the cards; left out of Overview while
@@ -584,7 +608,7 @@ explanation is behind a disclosure.
   (`config_ref`), each staged as `nvim.set` when it changes; emptied, it
   stages the key's removal. Under them: the repo's host is allowed
   through nvim's firewall; **Update nvim config** in a worktree's
-  Terminal menu takes new commits; a changed repo reaches an existing
+  Shell menu takes new commits; a changed repo reaches an existing
   config only after `railswitch nvim reset-config`. Without `[tools.nvim]`
   the tab says the project has no nvim and links **Edit project.toml**;
   the tab doesn't turn nvim on or off.
@@ -1147,9 +1171,11 @@ breaks the rule above, and a folder that is neither absolute nor under
 
 ## Links
 
-The detail's Links section comes first, in this order:
+The app has a button of its own, on the worktree's row and in its head.
+The rest are the head's **Also open** line and the menu beside the row's
+App, in this order:
 
-1. **App**, the main button: `http://<worktree host>/`.
+1. **App**, the button: `http://<worktree host>/`.
 2. The project's own `[[links]]` from `project.toml`, in file order. They
    apply to every worktree:
 
@@ -1161,12 +1187,14 @@ The detail's Links section comes first, in this order:
 
 3. The packages' links: the pack's, then each option's in slot order, then
    enabled tools', each in file order (VNC, mail previews, routes …).
-4. **PR** (when the branch has one) and **Logs** (Dozzle), in a quieter
-   style.
+4. **Review app**, when `pr ls` finds one (the PR's GitHub deployment).
+
+The PR is a link in the head and in the row, and Dozzle is **All logs** by
+the Services heading.
 
 Placeholders `{worktree.host}`, `{worktree.slug}` and `{branch}` are
-expanded; a URL without a scheme gets `http://`. Links are greyed out
-while the worktree is stopped. All open in a new tab.
+expanded; a URL without a scheme gets `http://`. A stopped worktree shows
+none but Review app. All open in a new tab.
 
 The overview's `links[].group` names where a link comes from: `app`,
 `project` or `pack` (the pack's, options' and tools').
@@ -1184,7 +1212,8 @@ Run `railswitch render` (or `up`) after editing `project.toml`.
 
 ## Sorting
 
-Click a key in the sort bar; clicking the active one reverses it.
+Click a column head of the worktrees (Worktree, Agent or Pull request);
+clicking the active one reverses it.
 
 | Key | Order (ties by name) |
 |---|---|
@@ -1211,17 +1240,28 @@ the list's groups order by state, D170). The sort orders each group.
 
 ## Terminals
 
-The worktree's **Terminal ▾** menu opens a live terminal in the page (D149);
-several can be open at once, and one already open is shown again rather
-than opened twice. A panel belongs to its worktree (D191): it shows only
-while that worktree is shown, and switching to another worktree hides it
-without ending it. A shell, nvim or a task shows on the **Terminals** tab
-(D205), which opens with it and counts the worktree's open ones; no other
-tab shows them. Each worktree's row in the list counts its terminals
-(`▣2`). Removing a worktree closes its panels.
+**Shell** and **Agent**, on a worktree's row and in its head, open a live
+terminal in the page (D149); nvim is in the head's Shell menu. Several can
+be open at once, and one already open is shown again rather than opened
+twice. A panel belongs to its worktree (D191): it shows only while that
+worktree is shown, and switching to another worktree hides it without
+ending it. A shell, nvim or a task shows on the **Terminals** tab (D205),
+which opens with it and counts the worktree's open ones; no other tab
+shows them. Removing a worktree closes its panels.
+
+They share one panel there (D311): its header has a button for each, and
+the one picked fills the panel while the others keep running. Closing one
+shows the one opened before it.
+
+While a terminal shows, the worktrees fold into a row of tabs above it
+(D311; not from 1600 px, where the list stays beside it unless you hid
+it, D313), each in its colour with its name and a mark when it needs you; a
+click shows that worktree; more tabs than fit scroll sideways. The head shrinks to one line, and the filter
+and the usage chart hide, so the terminal gets the window. **Show the
+list** goes back to the Overview tab; the terminal keeps running.
 
 A terminal outlives the page (D205). Its program runs in the dashboard, not
-in the browser tab, until you close its panel (**✕**) or it exits:
+in the browser tab, until you close its panel (**Close**) or it exits:
 opening Settings, Tidy or another project, reloading, or closing the
 browser tab leaves it running, and nothing asks first. The worktree page
 shows the project's terminals again when it loads, each when its worktree
@@ -1234,31 +1274,31 @@ offers **Retry**.
 
 The Virtual Office's desk and agent panels show these same terminals: a
 shell, nvim or agent opened there is the one the worktree page shows, and
-closing an office panel leaves it running. End it with its ✕ on the
-worktree page, or from **▣** in the header.
+closing an office panel leaves it running. End it with **Close** on the
+worktree page, or from **N of 8 open** in the header.
 
 While a page is sent what a terminal printed before, it sends the program
 nothing: the program's earlier questions to the terminal (its size, its
 colours) are in that output, and a second answer would arrive as typing.
 
-An agent's terminal (from the Agent card or the menu) shows the Agent
+An agent's terminal (from the Agent card or button) shows the Agent
 tab first and shows only there. There the worktree's agent terminal
 takes the Agent card's place and the window's height below the tabs,
 until it is closed; the card comes back then. Every worktree can have its
 own agent terminal open at once. While the worktree's nvim runs and
-`[tools.nvim]` sets `config_repo`, the menu has **Update nvim config**
-after the terminals: it asks first (a restart drops unsaved buffers),
+`[tools.nvim]` sets `config_repo`, the Shell menu has **Update nvim
+config**: it asks first (a restart drops unsaved buffers),
 then runs `railswitch nvim update --restart` as a job shown in Jobs, which
 pulls the shared config and restarts this worktree's nvim when the config
 changed (D245, `docs/nvim.md`). The menu
-ends with **Open window ↗**, the `terminal` action below: a window on the
+ends with **Open a desktop window**, the `terminal` action below: a window on the
 desktop, not in the page.
 
-| Button | Runs | When its panel is closed (✕) |
+| Terminal | Runs | When its panel is closed |
 |--------|------|-----------------------|
-| **Agent: <name> ▣**, one per configured agent | `railswitch agent <name>`; with no agent service listed, one entry for the agent the overview shows, else the default. One agent runs per worktree (D62): with another one running, the panel shows its refusal | a service agent keeps running in its session (rejoin with the button or `railswitch agent`); an on-demand agent stops |
-| **nvim ▣** (when the worktree runs nvim) | `railswitch nvim` | nvim keeps running; only this UI goes |
-| **shell ▣** | a login shell in the app container (`railswitch exec`, bash when the image has it, else `sh`) | the shell ends |
+| **Agent**: the running agent, else the default; any other from its row on the Agent card | `railswitch agent <name>`. One agent runs per worktree (D62): with another one running, the panel shows its refusal | a service agent keeps running in its session (rejoin with the button or `railswitch agent`); an on-demand agent stops |
+| **nvim** (when the worktree runs nvim) | `railswitch nvim` | nvim keeps running; only this UI goes |
+| **Shell** | a login shell in the app container (`railswitch exec`, bash when the image has it, else `sh`) | the shell ends |
 | a task from the `:` palette ("in a terminal panel", or marked ▣: `terminal_tasks`, D175) | `railswitch task <name> <args…>`, the name checked against the worktree's tasks and the args split like the job's (`tty/{slug}/task?task=<name>&args=<args>`) | the task is hung up, its container with it |
 
 Each panel is a terminal like any other: keys arrive as you type (slash
@@ -1289,7 +1329,7 @@ older tmux shows the link's text only); an agent already running picks it
 up when its container restarts.
 When the program exits the panel closes (D216): a shell's, an agent's or
 nvim's when it ended well (exit 0), and a shell's you pressed a key in
-whatever its code; the Terminal menu opens it again. A task's panel, an
+whatever its code; its button opens it again. A task's panel, an
 agent's or nvim's that failed, and a shell's that failed before any key
 (it could not start) stay and show `[exited N]` and **Reopen**, so what
 they printed can be read. If the
@@ -1315,15 +1355,15 @@ focus in the list.
 The browser keeps `Ctrl-W`, `Ctrl-T`, `Ctrl-N` and `Ctrl-Tab` for itself.
 A `Ctrl-W` meant for the shell closes the browser tab, and the terminal
 keeps running: open the dashboard again and it is there.
-**maximize** (then **restore**) makes the panel fill the window; Esc
+**Maximize** (then **Restore**) makes the panel fill the window; Esc
 stays in the terminal. To fill the screen as well, use the browser's own
 fullscreen (F11), which Esc doesn't end. The dashboard doesn't use the
 page fullscreen API: Esc always ends it in Firefox.
 
-While any terminal runs, the header shows **▣ N/8** on every page: the
+While any terminal runs, the header shows **N of 8 open** on every page: the
 terminals running across the dashboard, every project's. It opens a list
 of them, each with its project, its worktree (a link to its page) and what
-it runs, and **End**, which ends its program as its panel's ✕ does. A
+it runs, and **End**, which ends its program as its panel's Close does. A
 click anywhere else on a row goes to that terminal: its worktree's page,
 on the Agent tab for an agent and the Terminals tab for any other. A page
 showing that terminal says "this terminal was ended". A program that
@@ -1332,7 +1372,7 @@ has shown its end.
 
 Limits: 8 terminals running at once across the dashboard, hidden ones and
 those no page shows included (the ninth says "8 terminals are running: end
-one from ▣ in the header");
+one from the header's list");
 a peer that stops answering pings for 10 s (a dead `ssh -L` tunnel) is
 dropped, and its terminal keeps running for the next page. A page that
 gets only the end of a long output is first sent the modes the program
@@ -1409,7 +1449,7 @@ Every action is a job (below).
   all the same. A project on no GitHub repo, or a line that would take
   the text past 4096 bytes, gets no line; nor does a text that starts with
   `/`, a command, which must come first (D276).
-- **Open window ↗** (at the end of the Terminal menu) runs `railswitch
+- **Open a desktop window** (at the end of the Shell menu) runs `railswitch
   term`: a new terminal tab or window on the host with your shell in the
   worktree's folder.
 - **nvim** and **agent** (the cyberpunk office's desks) run `railswitch nvim
@@ -1605,7 +1645,7 @@ above an open dialog too.
 The page follows the system's light or dark setting. Each mode has a
 preset and up to eight changed colours.
 
-- Presets: `flexoki` (the default), `paper`, `solar`, `contrast`.
+- Presets: `wall` (the default, D312), `flexoki`, `paper`, `solar`, `contrast`.
 - Editable tokens: `bg`, `bg2`, `text`, `muted`, `accent`, `blue`,
   `green`, `yellow`. `sel`, `border`, `purple` and `red` are fixed by the
   preset.
@@ -1631,6 +1671,8 @@ preset and up to eight changed colours.
   docs/json.md, `dashboard.toml`), so they survive a dashboard restart.
 - The page loads them as `GET /theme.css` (CSS custom properties for both
   modes; the content policy forbids inline styles).
+
+The worktrees' own colours are not among them (D310; Layout, Worktrees).
 
 State colours: worktree up/partial/stopped/failed are green/yellow/muted/red;
 PR draft/ready/merged/closed muted/green/purple/red; review

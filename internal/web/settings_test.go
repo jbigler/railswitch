@@ -630,7 +630,7 @@ func TestStaleMarker(t *testing.T) {
 	body := f.do(req("GET", "/p/ftest/b", nil)).Body.String()
 	row := body[strings.Index(body, `id="row-b"`):]
 	row = row[:strings.Index(row, "</tr>")]
-	if !strings.Contains(row, `<span class="stale">restart to apply</span>`) {
+	if !strings.Contains(row, `<div class="stale">restart to apply</div>`) {
 		t.Errorf("row b: %s", row)
 	}
 	main := body[strings.Index(body, `id="row-main"`):]
@@ -639,10 +639,10 @@ func TestStaleMarker(t *testing.T) {
 		t.Errorf("row main: %s", main)
 	}
 	detail := body[strings.Index(body, `id="detail"`):]
-	if !strings.Contains(detail[:strings.Index(detail, "</section>")], "restart to apply") {
-		t.Error("detail of b has no marker")
+	if d := detail[:strings.Index(detail, "</section>")]; !strings.Contains(d, "restart to apply") || !strings.Contains(d, `apply the new ones"><svg`) {
+		t.Error("detail of b has no marker, or no Restart button beside its menu's")
 	}
-	if body := f.do(req("GET", "/p/ftest/main", nil)).Body.String(); strings.Contains(body[strings.Index(body, `id="detail"`):], "restart to apply") {
+	if body := f.do(req("GET", "/p/ftest/main", nil)).Body.String(); strings.Contains(body[strings.Index(body, `id="detail"`):strings.Index(body, `id="jobs"`)], "restart to apply") {
 		t.Error("detail of main has the marker")
 	}
 }

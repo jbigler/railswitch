@@ -34,7 +34,7 @@ railswitch nvim reset-config     # empty the config volume (asks first)
 
 A running nvim keeps the config it loaded. `--restart` restarts it when the
 update brought new commits, so it loads them; unsaved buffers are lost. The
-dashboard's **Update nvim config**, in a worktree's Terminal menu, runs
+dashboard's **Update nvim config**, in a worktree's Shell menu, runs
 `nvim update --restart`. Other worktrees' nvim pick up the new config the
 next time they restart.
 

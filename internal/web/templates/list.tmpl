@@ -1,25 +1,36 @@
+{{/* The worktrees (D309, D313): a row each, in three groups; its colour is
+the worktree's (D310). In a wide window they stand beside the worktree shown;
+in a narrower one below it, without its own row. Folded, the same rows are
+tabs over it (app.css, body[data-fold], D311). */}}
 {{define "list"}}<div id="list" class="list">
-<div class="tb">Sort <span class="seg">{{range .Sorts}}<a{{if .On}} class="on"{{end}} href="{{.URL}}" data-sort>{{.Label}}{{if .On}}{{if .Rev}} ↑{{else}} ↓{{end}}{{end}}</a>{{end}}</span></div>
 <table>
-<colgroup><col class="c-dot"><col><col class="c-side"></colgroup>
+<colgroup><col class="c-wt"><col class="c-ag"><col class="c-pr"><col class="c-te"><col class="c-tok"><col class="c-act"></colgroup>
+<thead><tr>{{range .Sorts}}<th scope="col"{{if .On}} aria-sort="{{if .Rev}}descending{{else}}ascending{{end}}"{{end}}><a{{if .On}} class="on"{{end}} href="{{.URL}}" data-sort title="Sort by this; again to reverse">{{.Label}}{{if .On}}{{if .Rev}} ↑{{else}} ↓{{end}}{{end}}</a></th>{{end}}<th scope="col">Tests</th><th scope="col" class="num" title="New tokens and output in the last {{.Days}} days">Tokens, {{.Days}} days</th><th scope="col">Open</th></tr></thead>
 {{range .Groups}}<tbody class="grp">
-<tr class="grp-hd"><th colspan="3">{{.Name}} <span class="grp-n">{{len .Rows}}</span></th></tr>
+<tr class="grp-hd"><th colspan="6" scope="rowgroup">{{.Name}} <span class="grp-n">{{len .Rows}}</span></th></tr>
 {{range .Rows}}{{template "row" .}}
 {{end}}</tbody>
 {{end}}</table>
 {{if not .Rows}}<p class="note">No worktrees.</p>{{end}}
 </div>{{end}}
 
-{{/* A worktree: its state as a dot, the name over its branch (and
-what its agent waits on), the PR over the tests on the right. */}}
-{{define "row"}}<tr id="{{.ID}}"{{if .Sel}} class="sel"{{end}} data-slug="{{.Slug}}" data-filter="{{.Slug}} {{.Branch}}">
-<td class="dot {{.StateClass}}" title="worktree {{.StateText}}"><span aria-label="worktree {{.StateText}}">{{.StateGlyph}}</span></td>
-<td class="wt-cell"><a href="{{.URL}}" data-row>{{.Slug}}</a>{{if .Base}} <span class="muted">(base)</span>{{end}}{{if .Stale}} <span class="stale">restart to apply</span>{{end}}
-<div class="br mono"><span class="trunc" title="{{.Branch}}">{{.Branch}}</span>{{with .Stacked}} <span class="stacked" title="position in its gh stack">≡ {{.}}</span>{{end}}</div>
-{{if .Need}}<div class="need" title="{{.AgentTitle}}">◆ {{.AgentText}}</div>{{else if .AgentTitle}}<div class="{{.AgentClass}} sub" title="{{.AgentTitle}}">{{.AgentGlyph}} agent {{.AgentText}}</div>{{end}}</td>
-<td class="side"><div{{with .PR}} title="{{.Title}}"{{end}}>{{with .PR}}<a class="pr" href="{{.URL}}" target="_blank" rel="noopener">#{{.Number}}</a>{{if .Glyph}} <span class="{{.ChecksClass}}">{{.Glyph}}</span>{{end}} <span class="{{.StateClass}}">{{.State}}</span>{{if .Review}} · <span class="{{.ReviewClass}}">{{.Review}}</span>{{end}}{{else}}<span class="muted">no PR</span>{{end}}</div>
-<div class="tests">{{with .Tests}}<span class="{{.Class}}" title="{{.Title}}">{{.Glyph}} {{.Text}}</span>{{if .Stale}} <span class="stale">stale</span>{{end}}{{else}}<span class="muted">—</span>{{end}}</div></td>
+{{define "row"}}<tr id="{{.ID}}" class="{{.Colour}}{{if .D.Stopped}} off{{end}}{{if .Sel}} sel{{end}}" data-slug="{{.Slug}}" data-filter="{{.Slug}} {{.Branch}}">
+<td class="wt-cell" title="worktree {{.StateText}}"><span class="wt-dot" aria-hidden="true"></span>{{if .Need}}<span class="wt-need" title="{{.AgentTitle}}">{{icon "need"}}</span>{{end}}<a href="{{.URL}}" data-row>{{.Slug}}</a>{{if .Base}} <span class="wt-base">(base)</span>{{end}}
+<div class="br mono"><span class="trunc" title="{{.Branch}}">{{.Branch}}</span>{{with .Stacked}} <span class="stacked" title="position in its gh stack">≡ {{.}}</span>{{end}}</div></td>
+<td class="ag"><div class="wt-st {{.StateClass}}">{{.StateGlyph}} {{cap .StateText}}</div>{{if .Need}}<div class="need" title="{{.AgentTitle}}">{{icon "need"}}{{cap .AgentText}}</div>{{else if .AgentTitle}}<div class="{{.AgentClass}} sub" title="{{.AgentTitle}}">Agent {{.AgentText}}</div>{{else if not .D.Stopped}}<div class="muted">No agent running</div>{{end}}{{if .Stale}}<div class="stale">restart to apply</div>{{end}}</td>
+<td class="prc"{{with .PR}} title="{{.Title}}"{{end}}>{{with .PR}}<a class="pr" href="{{.URL}}" target="_blank" rel="noopener">#{{.Number}}</a>{{if .Glyph}} <span class="{{.ChecksClass}}">{{.Glyph}}</span>{{end}} <span class="{{.StateClass}}">{{.State}}</span>{{if .Review}} · <span class="{{.ReviewClass}}">{{.Review}}</span>{{end}}{{else}}<span class="muted">no PR</span>{{end}}</td>
+<td><div class="tests">{{with .Tests}}<span class="{{.Class}}" title="{{.Title}}">{{.Glyph}} {{.Text}}</span>{{if .Stale}} <span class="stale">stale</span>{{end}}{{else}}<span class="muted">—</span>{{end}}</div></td>
+<td class="num">{{or .Tokens "0"}}</td>
+<td class="r-acts"><div>{{template "row-app" .}}{{with .D.Term "shell"}}<button type="button" class="ln" data-term="{{.URL}}" data-term-label="shell" data-term-tab="terminals" title="A shell in {{$.Slug}}">{{icon "term"}}Shell</button>{{end}}{{with .D.AgentTerm}}<button type="button" class="ln{{if $.Need}} main{{end}}" data-term="{{.URL}}" data-term-label="{{.Name}}" data-term-agent data-term-tab="agent" title="{{.Name}}'s terminal{{if not .Running}}: starts it{{end}}">{{icon "agent"}}{{if $.Need}}Reply{{else}}Agent{{end}}</button>{{end}}
+<details class="menu" data-keep="more-{{.Slug}}"><summary class="ln sq" aria-label="More for {{.Slug}}" title="More for {{.Slug}}">{{icon "more"}}</summary><div class="menu-pop">{{if and .Tests (not .D.Stopped)}}<form method="post" action="{{.D.TaskURL}}" data-post><input type="hidden" name="task" value="test"><button>Run tests</button></form>{{end}}{{template "more-items" .D}}</div></details></div></td>
 </tr>{{end}}
+
+{{/* A row's first button: the app with its other pages, or Start. */}}
+{{define "row-app"}}{{if .D.Stopped}}<form method="post" action="{{.D.Act "start"}}" data-post><button class="ln" title="Start {{.Slug}}">{{icon "play"}}Start</button></form>{{else if .D.AppURL}}<span class="split"><a class="ln" href="{{.D.AppURL}}" target="_blank" rel="noopener" title="Open {{.Slug}}'s app">{{icon "open"}}App</a>{{with .D.Also}}<details class="menu" data-keep="also-{{$.Slug}}"><summary class="ln sq" aria-label="Other pages of {{$.Slug}}" title="Other pages of {{$.Slug}}">{{icon "down"}}</summary><div class="menu-pop">{{range .}}<a class="hb" href="{{.URL}}" target="_blank" rel="noopener">{{.Label}}</a>{{end}}</div></details>{{end}}</span>{{else}}<span></span>{{end}}{{end}}
+
+{{/* What a ⋯ menu ends with, a row's and the detail's: the worktree's own
+actions, the ones that delete last and red. .: a detailView. */}}
+{{define "more-items"}}{{if not .Stopped}}{{range .Actions}}<form method="post" action="{{.URL}}" data-post><button>{{cap .Label}}</button></form>{{end}}{{end}}{{if .PR}}<a class="hb" href="{{.PRPageURL}}" title="Checks, reviews, comments, merge">PR page</a>{{end}}{{if .GetStackURL}}<form method="post" action="{{.GetStackURL}}" data-post data-confirm="Get PR #{{.PR.Number}}'s whole stack? If it is in a gh stack, gh stack checkout fetches every branch of the stack and checks this PR's out here."><button class="hb" title="gh stack checkout {{.PR.Number}}: every branch of its gh stack, here">Get its stack</button></form>{{end}}<hr><a class="hb danger" href="{{.DownURL}}" data-dialog="down" title="Stop it and delete its volumes">Down…</a>{{if .RemoveURL}}<a class="hb danger" href="{{.RemoveURL}}" data-dialog="remove"{{if .Merged}} title="Its PR is merged"{{end}}>{{if .Merged}}PR merged: remove…{{else}}Remove…{{end}}</a>{{end}}{{end}}
 
 {{/* The project's agent usage per day, stacked by worktree (D162, D187):
 SVG attributes and classes only, the CSP allows no inline style. A

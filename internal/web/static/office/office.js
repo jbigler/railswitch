@@ -289,7 +289,7 @@ function showDesk(slug) {
     const open = (kind) => { t?.detach(); body.querySelector('.term')?.remove(); t = termIn(body, ttyURL(slug, kind)); };
     const hasNvim = w?.services.some((s) => s.service === 'nvim');
     body.append(el('div', { class: 'row' },
-      btn('▣ Shell', () => open('shell'), { title: 'A shell in the app container, here; it keeps running when this panel closes, until it is ended from ▣ in the dashboard' }),
+      btn('▣ Shell', () => open('shell'), { title: 'A shell in the app container, here; it keeps running when this panel closes, until it is ended from the list in the dashboard' }),
       hasNvim ? btn('✎ Neovim', () => open('nvim'), { title: 'Neovim here; it keeps running when this panel closes' }) : null,
       btn('Terminal window', () => job(`${base}/${encodeURIComponent(slug)}/act/term`, body)),
       hasNvim ? btn('Neovim window', () => job(`${base}/${encodeURIComponent(slug)}/act/nvim`, body)) : null));
@@ -333,7 +333,7 @@ function showAgent(slug) {
       const sel = el('select', { on: { change: (e) => { name = e.target.value; open(); } } }, names.map((n) => el('option', { value: n, selected: n === name }, n)));
       body.append(el('div', { class: 'row' }, 'Agent: ', sel));
     }
-    if (!names.length) body.append(el('p', { class: 'muted' }, 'This floor has no service agent: the agent starts with this panel and keeps running when it closes, until its terminal is ended from ▣ in the dashboard.'));
+    if (!names.length) body.append(el('p', { class: 'muted' }, 'This floor has no service agent: the agent starts with this panel and keeps running when it closes, until its terminal is ended from the list in the dashboard.'));
     body.append(el('div', { class: 'row' }, btn('Open console window ▣', () => job(`${base}/${encodeURIComponent(slug)}/act/agent`, body))));
     // Connecting runs `railswitch agent`, which starts the floor first: only
     // a running service agent is joined without asking.

@@ -408,7 +408,7 @@ func (s *Server) ttySession(r *http.Request, argv []string, label string, rows, 
 		return t, false, nil
 	}
 	if s.ttyOpen() >= ttyMax {
-		return nil, false, &ttyRefusal{4029, strconv.Itoa(ttyMax) + " terminals are running: end one from ▣ in the header"}
+		return nil, false, &ttyRefusal{4029, strconv.Itoa(ttyMax) + " terminals are running: end one from the header's list"}
 	}
 	master, slave, err := pty.Open()
 	if err != nil {

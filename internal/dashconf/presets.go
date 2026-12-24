@@ -1,8 +1,14 @@
 package dashconf
 
-// presets holds every preset's light and dark colours, from the spec's
-// "Colours" table.
+// presets holds every preset's light and dark colours; wall is the climbing
+// wall's own (D312), the rest the spec's "Colours" table.
 var presets = map[string][2]map[string]string{
+	"wall": {
+		{"bg": "#EAE8EF", "bg2": "#F3F1F7", "sel": "#DCD9E6", "border": "#C9C5D4", "text": "#23212B", "muted": "#575266",
+			"accent": "#A30D5B", "blue": "#4A3AC9", "green": "#1D6B3C", "yellow": "#7A4D00", "purple": "#5B3FD0", "red": "#A3131B"},
+		{"bg": "#17161C", "bg2": "#25232E", "sel": "#35323F", "border": "#45414F", "text": "#EFEDF5", "muted": "#B4AFC4",
+			"accent": "#FF9CCB", "blue": "#B9B0FF", "green": "#7FD49B", "yellow": "#FFD35C", "purple": "#C9A8FF", "red": "#FF918B"},
+	},
 	"flexoki": {
 		{"bg": "#FFFCF0", "bg2": "#F2F0E5", "sel": "#E6E4D9", "border": "#CECDC3", "text": "#100F0F", "muted": "#6F6E69",
 			"accent": "#BC5215", "blue": "#205EA6", "green": "#536907", "yellow": "#8E6B01", "purple": "#5E409D", "red": "#AF3029"},

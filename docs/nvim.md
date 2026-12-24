@@ -106,7 +106,7 @@ worktree's nvim when the update moved the config's commit (as
 `railswitch restart nvim` does; an unchanged config restarts nothing), so it
 loads the new one (D245). A restart drops unsaved buffers. The volume is
 shared: other worktrees' nvim keep the old config until they restart. The
-dashboard's **Update nvim config** (the worktree's Terminal menu) runs `nvim update --restart`.
+dashboard's **Update nvim config** (the worktree's Shell menu) runs `nvim update --restart`.
 
 It refuses when:
 

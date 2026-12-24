@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jbigler/railswitch/internal/dashconf"
 	"github.com/jbigler/railswitch/internal/jobs"
 )
 
@@ -76,8 +77,8 @@ func TestLabels(t *testing.T) {
 		kind, label string
 		class       string
 	}{
-		{wtAgent("permission", false), "permission", "permission", "need"},
-		{wtAgent("question", false), "question", "question", "need"},
+		{wtAgent("permission", false), "permission", "needs permission", "need"},
+		{wtAgent("question", false), "question", "has a question", "need"},
 		{wtAgent("done", true), "reply", "waiting for reply", "need"},
 		{wtAgent("done", false), "turn", "your turn", "yellow"},
 		{wtAgent("working", false), "working", "working", "blue"},
@@ -174,10 +175,8 @@ func TestDetailPRSize(t *testing.T) {
 	}
 }
 
-var anchorRe = regexp.MustCompile(`<a [^>]*class="([^"]*)"[^>]*>([^<]*)</a>`)
-
-// TestDetailFragment: the Links card lists the links, App first and main; a
-// stopped stack greys its links; remove only for non-base worktrees; a
+// TestDetailFragment: the app has a button and the other links a line; a
+// stopped stack has neither; remove only for non-base worktrees; a
 // merged PR says so on its one remove button; hostile text is escaped.
 func TestDetailFragment(t *testing.T) {
 	open := &pr{Number: 2141, Title: "x", URL: "https://github.com/o/r/pull/2141", State: "open", Checks: "pass", Review: "approved"}
@@ -188,25 +187,24 @@ func TestDetailFragment(t *testing.T) {
 	if !strings.Contains(html, `<a class="pill pr-line green" href="https://github.com/o/r/pull/2141"`) {
 		t.Errorf("the header's PR line is no link:\n%s", html)
 	}
-	// The links are the Links card's.
-	li := strings.Index(html, ">Links<")
-	if li < 0 {
-		t.Fatalf("no Links card:\n%s", html)
+	// The app has its button; the rest are the head's Also open line, which
+	// leaves out the PR and Logs: the head and the services have those.
+	if !strings.Contains(html, `rel="noopener"><svg class="i i-open"`) {
+		t.Errorf("no App button:\n%s", html)
 	}
-	si := li + strings.Index(html[li:], "</section>")
-	links := anchorRe.FindAllStringSubmatch(html[li:si], -1)
-	if len(links) == 0 || links[0][2] != "App" {
-		t.Errorf("first link %q, want App:\n%s", links, html)
+	ai := strings.Index(html, `<nav class="also"`)
+	if ai < 0 {
+		t.Fatalf("no Also open line:\n%s", html)
 	}
 	var labels []string
-	for _, l := range links {
-		labels = append(labels, l[2])
-		if l[1] != "ln" { // D208: one style
-			t.Errorf("link %s has class %q, want ln", l[2], l[1])
-		}
+	for _, l := range regexp.MustCompile(`<a [^>]*>([^<]*)</a>`).FindAllStringSubmatch(html[ai:ai+strings.Index(html[ai:], "</nav>")], -1) {
+		labels = append(labels, l[1])
 	}
-	if want := []string{"App", "Flipper", "Evil", "Browser (VNC)", "PR", "Logs"}; !slices.Equal(labels, want) {
+	if want := []string{"Flipper", "Evil", "Browser (VNC)"}; !slices.Equal(labels, want) {
 		t.Errorf("links %q, want %q", labels, want)
+	}
+	if !strings.Contains(html, `href="http://logs.localhost/"`) {
+		t.Errorf("no All logs link:\n%s", html)
 	}
 	for _, want := range []string{"PR #2141 ready · checks ✓ · approved", `target="_blank"`, `rel="noopener"`, "Remove…", "&lt;script&gt;"} {
 		if !strings.Contains(html, want) {
@@ -221,8 +219,8 @@ func TestDetailFragment(t *testing.T) {
 
 	html, _ = render("detail", newDetail("ftest", fixtureRow("stopped", false, nil), ""))
 	// D208: a stopped stack has nothing to open, and its services fold.
-	if strings.Contains(html, ">Links<") || !strings.Contains(html, `<details class="svc-fold" data-keep="services"><summary>`) {
-		t.Errorf("stopped stack: a Links card, or the services not folded:\n%s", html)
+	if strings.Contains(html, `class="also"`) || !strings.Contains(html, `<details class="svc-fold" data-keep="services"><summary>`) {
+		t.Errorf("stopped stack: links, or the services not folded:\n%s", html)
 	}
 
 	html, _ = render("detail", newDetail("ftest", fixtureRow("up", true, nil), ""))
@@ -246,7 +244,7 @@ func TestRowFragment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`id="row-feat-login"`, `class="sel"`, "#2141", "✓", "ready", "approved", `class="green"`, `class="need"`, "permission", `href="/p/ftest/feat-login?sort=pr"`, "Login &lt;b&gt;"} {
+	for _, want := range []string{`id="row-feat-login"`, `class="w1 sel"`, "#2141", "✓", "ready", "approved", `class="green"`, `class="need"`, "permission", `href="/p/ftest/feat-login?sort=pr"`, "Login &lt;b&gt;"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("row lacks %q:\n%s", want, html)
 		}
@@ -379,9 +377,9 @@ func TestDetailAgentTerms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// D176: claude runs, so its terminal is in the menu and its row of the
-	// card; omp's is in the menu, and its row switches to it.
-	for url, want := range map[string]int{"agent?agent=claude": 2, "agent?agent=omp": 1} {
+	// D176, D309: claude runs, so the Agent button and its row of the card
+	// open its terminal; omp's row switches to it.
+	for url, want := range map[string]int{"agent?agent=claude": 2, "agent?agent=omp": 0} {
 		if n := strings.Count(html, `data-term="/p/ftest/tty/feat-login/`+url+`"`); n != want {
 			t.Errorf("%s: %d terminal buttons, want %d", url, n, want)
 		}
@@ -395,9 +393,6 @@ func TestDetailAgentTerms(t *testing.T) {
 		if !strings.Contains(html, want) {
 			t.Errorf("card lacks %q:\n%s", want, html)
 		}
-	}
-	if !strings.Contains(html, "Agent: claude ● ▣") || !strings.Contains(html, "Agent: omp ▣") {
-		t.Errorf("menu entries don't name the agents or mark the running one:\n%s", html)
 	}
 	// None running: no row is on, a Start per agent, the first the main one.
 	r.WT.Services[len(r.WT.Services)-2].State = "inactive/dead"
@@ -475,7 +470,7 @@ func TestDetailActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`<a class="ico" href="http://logs.localhost/show?name=ftest-feat-login-web" target="_blank" rel="noopener"`, `<form method="post" action="/p/ftest/feat-login/restart/web" data-post>`, `action="/p/ftest/feat-login/restart/agent-svc" data-post data-confirm="Restart agent-svc? Its session ends`, `<form method="post" action="/p/ftest/feat-login/logs/deps" data-post data-show-job><button class="ico" title="Print the journal of deps in Jobs" aria-label="Logs of deps">≣</button></form>`} {
+	for _, want := range []string{`<a class="ico" href="http://logs.localhost/show?name=ftest-feat-login-web" target="_blank" rel="noopener"`, `<form method="post" action="/p/ftest/feat-login/restart/web" data-post>`, `action="/p/ftest/feat-login/restart/agent-svc" data-post data-confirm="Restart agent-svc? Its session ends`, `<form method="post" action="/p/ftest/feat-login/logs/deps" data-post data-show-job><button class="ico" title="Print the journal of deps in Jobs" aria-label="Logs of deps"><svg`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("detail lacks %q", want)
 		}
@@ -535,7 +530,7 @@ func TestRowNeedMarker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`<div class="need" title="bot: Bash: &lt;script&gt;rm&lt;/script&gt;">◆ permission</div>`, `<span class="trunc" title="jb/feat-login">jb/feat-login</span>`} {
+	for _, want := range []string{`<div class="need" title="bot: Bash: &lt;script&gt;rm&lt;/script&gt;"><svg`, `</svg>Needs permission</div>`, `<span class="trunc" title="jb/feat-login">jb/feat-login</span>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("row lacks %q:\n%s", want, html)
 		}
@@ -557,7 +552,7 @@ func TestDetailTerminals(t *testing.T) {
 	}
 	for _, want := range []string{`data-term="/p/ftest/tty/feat-login/agent?agent=bot"`, `data-term="/p/ftest/tty/feat-login/shell"`,
 		// the desktop window sits in the Terminal menu, after the panels
-		`shell ▣</button><form method="post" action="/p/ftest/feat-login/act/term"`,
+		`title="The project's tasks (:)">Run a task…</button><hr><form method="post" action="/p/ftest/feat-login/act/term"`,
 		`<span class="mono br" title="branch">⎇ jb/feat-login</span>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("detail lacks %s", want)
@@ -568,7 +563,7 @@ func TestDetailTerminals(t *testing.T) {
 	}
 	// The Agent card opens the same terminal as the menu's agent item.
 	if n := strings.Count(html, `data-term="/p/ftest/tty/feat-login/agent?agent=bot"`); n != 2 {
-		t.Errorf("agent terminal buttons: %d, want 2 (Terminal menu, Agent card)", n)
+		t.Errorf("agent terminal buttons: %d, want 2 (the Agent button, the Agent card)", n)
 	}
 	r.WT.Services = append(r.WT.Services, service{Service: "nvim", Role: "tool", State: "active/running"})
 	r.WT.Agent = nil
@@ -607,7 +602,7 @@ func TestListGroups(t *testing.T) {
 		{WT: worktree{Slug: "f-up-asks", State: "up", Agent: wtAgent("question", false)}},
 	}
 	var got []string
-	for _, g := range newList("ftest", rows, "", sortKey{By: "name"}).Groups {
+	for _, g := range newList("ftest", rows, "", sortKey{By: "name"}, 14, nil).Groups {
 		got = append(got, g.Name+":")
 		for _, r := range g.Rows {
 			got = append(got, r.Slug)
@@ -617,7 +612,7 @@ func TestListGroups(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("groups %q, want %q", got, want)
 	}
-	if g := newList("ftest", rows[:1], "", sortKey{By: "name"}).Groups; len(g) != 1 || g[0].Name != "Running" {
+	if g := newList("ftest", rows[:1], "", sortKey{By: "name"}, 14, nil).Groups; len(g) != 1 || g[0].Name != "Running" {
 		t.Errorf("one up worktree: groups %+v, want Running alone", g)
 	}
 }
@@ -638,7 +633,7 @@ func TestStoppedAgentSaysNothing(t *testing.T) {
 	if d.Agent == nil || d.Agent.Label != "off" || d.Agent.Message != "" {
 		t.Errorf("detail agent %+v, want off without its message", d.Agent)
 	}
-	if g := newList("ftest", []row{r}, "", sortKey{By: "name"}).Groups; len(g) != 1 || g[0].Name != "Stopped" {
+	if g := newList("ftest", []row{r}, "", sortKey{By: "name"}, 14, nil).Groups; len(g) != 1 || g[0].Name != "Stopped" {
 		t.Errorf("groups %+v, want Stopped", g)
 	}
 }
@@ -770,5 +765,57 @@ func TestDetailStackStop(t *testing.T) {
 	want := `<form method="post" action="/p/ftest/feat-login/agent-stop" data-post data-confirm="Stop claude? Its session ends; what it changed in the worktree stays."><input type="hidden" name="agent" value="claude"><button class="ico" title="Stop claude" aria-label="Stop claude">`
 	if !strings.Contains(html, want) {
 		t.Errorf("detail lacks %q", want)
+	}
+}
+
+// TestWorktreeColours (D310): the base is w0; a worktree's class comes from
+// its ID and app.css has it, in both modes, with text readable on it.
+func TestWorktreeColours(t *testing.T) {
+	if c := wtColour(worktree{ID: 4, Base: true}); c != "w0" {
+		t.Errorf("base: %s", c)
+	}
+	seen := map[string]bool{}
+	for id := 1; id <= wtColours; id++ {
+		seen[wtColour(worktree{ID: id})] = true
+	}
+	if len(seen) != wtColours || seen["w0"] {
+		t.Errorf("%d worktrees in a row get %v", wtColours, seen)
+	}
+	css, err := staticFiles.ReadFile("static/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := regexp.MustCompile(`(?m)^\.(w\d+)\{--w:(#\w+);--w-ink:(#\w+);--w-soft:(#\w+);--w-soft-ink:(#\w+)\}$`).FindAllSubmatch(css, -1)
+	if len(rules) != 2*(wtColours+1) {
+		t.Fatalf("%d colour rules in app.css, want %d", len(rules), 2*(wtColours+1))
+	}
+	long := func(c []byte) string { // #fff as #ffffff
+		if len(c) != 4 {
+			return string(c)
+		}
+		return string([]byte{'#', c[1], c[1], c[2], c[2], c[3], c[3]})
+	}
+	for _, r := range rules {
+		for _, p := range [][2][]byte{{r[2], r[3]}, {r[4], r[5]}} {
+			if got := dashconf.Contrast(long(p[0]), long(p[1])); got < 4.5 {
+				t.Errorf("%s: %s on %s is %.1f:1, below 4.5:1", r[1], p[1], p[0], got)
+			}
+		}
+	}
+}
+
+// TestRowActions (D309): a running worktree's row opens its app, a shell and
+// its agent and holds the rest in a menu; a stopped one starts.
+func TestRowActions(t *testing.T) {
+	html, err := render("row", newRow("ftest", fixtureRow("up", false, nil), "", parseSort("name")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	contains(t, "running", html, `title="Open feat-login's app"><svg class="i i-open"`, "● Running</div>", `data-term="/p/ftest/tty/feat-login/shell"`, `class="ln main" data-term="/p/ftest/tty/feat-login/agent?agent=bot"`, "</svg>Reply</button>",
+		`action="/p/ftest/feat-login/act/restart"`, `action="/p/ftest/feat-login/act/stop"`, `href="/p/ftest/feat-login/down" data-dialog="down"`)
+	html, _ = render("row", newRow("ftest", fixtureRow("stopped", false, nil), "", parseSort("name")))
+	contains(t, "stopped", html, ` off"`, `action="/p/ftest/feat-login/act/up" data-post><button class="ln" title="Start feat-login"><svg`, "○ Stopped</div>")
+	if strings.Contains(html, "i-open") || strings.Contains(html, "act/stop") {
+		t.Errorf("a stopped worktree's row opens its app or stops it:\n%s", html)
 	}
 }

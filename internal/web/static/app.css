@@ -1,29 +1,77 @@
-/* RailSwitch dashboard: layout A. The colours are CSS variables that
-   /theme.css sets from `railswitch dashboard colors`; the Flexoki values
-   below only stand in when that fails. */
-:root{--card:color-mix(in srgb,var(--bg) 25%,#fff);--bg:#FFFCF0;--bg2:#F2F0E5;--sel:#E6E4D9;--border:#CECDC3;--text:#100F0F;--muted:#6F6E69;--accent:#BC5215;--blue:#205EA6;--green:#536907;--yellow:#8E6B01;--purple:#5E409D;--red:#AF3029}
-@media (prefers-color-scheme: dark){:root{--card:var(--bg2);--bg:#100F0F;--bg2:#1C1B1A;--sel:#282726;--border:#403E3C;--text:#CECDC3;--muted:#878580;--accent:#DA702C;--blue:#4385BE;--green:#879A39;--yellow:#D0A215;--purple:#8B7EC8;--red:#D14D41}}
+/* RailSwitch dashboard: the climbing wall (D309). The colours are CSS
+   variables that /theme.css sets from `railswitch dashboard colors`; the
+   `wall` preset's values below only stand in when that fails. */
+@font-face{font-family:Rubik;font-weight:400 700;font-display:swap;src:url("font/rubik-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Rubik;font-weight:400 700;font-display:swap;src:url("font/rubik-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--bg:#EAE8EF;--bg2:#F3F1F7;--sel:#DCD9E6;--border:#C9C5D4;--text:#23212B;--muted:#575266;--accent:#A30D5B;--blue:#4A3AC9;--green:#1D6B3C;--yellow:#7A4D00;--purple:#5B3FD0;--red:#A3131B}
+@media (prefers-color-scheme: dark){:root{--bg:#17161C;--bg2:#25232E;--sel:#35323F;--border:#45414F;--text:#EFEDF5;--muted:#B4AFC4;--accent:#FF9CCB;--blue:#B9B0FF;--green:#7FD49B;--yellow:#FFD35C;--purple:#C9A8FF;--red:#FF918B}}
+/* What the rest is made of: the sheet things lie on (--card), a control's
+   edge (--line), the top bar. */
+:root{--card:color-mix(in srgb,var(--bg) 12%,#fff);--line:color-mix(in srgb,var(--text) 50%,var(--bg));--bar:var(--text);--bar-ink:var(--bg)}
+@media (prefers-color-scheme: dark){:root{--card:var(--bg2);--bar:color-mix(in srgb,var(--bg) 55%,#000);--bar-ink:var(--text)}}
+/* The worktrees' colours (D310; wtColour): --w while it runs, --w-soft
+   stopped, each with its text. Not the theme's: they tell worktrees apart. */
+.w0{--w:#4a4657;--w-ink:#fff;--w-soft:#dcd9e6;--w-soft-ink:#3a3646}
+.w1{--w:#cf1475;--w-ink:#fff;--w-soft:#fbdcec;--w-soft-ink:#8c0a4c}
+.w2{--w:#5b4be1;--w-ink:#fff;--w-soft:#e2defc;--w-soft-ink:#3a2cb0}
+.w3{--w:#ffc914;--w-ink:#23212b;--w-soft:#fff0b8;--w-soft-ink:#5e4700}
+.w4{--w:#007a72;--w-ink:#fff;--w-soft:#cdeeea;--w-soft-ink:#00524d}
+.w5{--w:#c24400;--w-ink:#fff;--w-soft:#ffdcc7;--w-soft-ink:#7a2c00}
+.w6{--w:#1767b3;--w-ink:#fff;--w-soft:#d3e7fa;--w-soft-ink:#0c4478}
+.w7{--w:#3c7a1f;--w-ink:#fff;--w-soft:#dcefcf;--w-soft-ink:#2a5614}
+.w8{--w:#8a2f9e;--w-ink:#fff;--w-soft:#f1daf6;--w-soft-ink:#651f76}
+.w9{--w:#7b4a21;--w-ink:#fff;--w-soft:#eeddcc;--w-soft-ink:#573212}
+.w10{--w:#22356f;--w-ink:#fff;--w-soft:#d5daec;--w-soft-ink:#1a2957}
+.w11{--w:#666a00;--w-ink:#fff;--w-soft:#eaebc0;--w-soft-ink:#474a00}
+.w12{--w:#b3152f;--w-ink:#fff;--w-soft:#fad7da;--w-soft-ink:#7d0d1f}
+@media (prefers-color-scheme: dark){
+.w0{--w:#5a5570;--w-ink:#fff;--w-soft:#35323f;--w-soft-ink:#c9c4d8}
+.w1{--w:#b01064;--w-ink:#fff;--w-soft:#451030;--w-soft-ink:#ffc2df}
+.w2{--w:#5546d8;--w-ink:#fff;--w-soft:#2c2760;--w-soft-ink:#c9c2ff}
+.w3{--w:#e6b40c;--w-ink:#23212b;--w-soft:#3f3408;--w-soft-ink:#ffdf7a}
+.w4{--w:#00756d;--w-ink:#fff;--w-soft:#0d3a37;--w-soft-ink:#8fe0d8}
+.w5{--w:#b03e00;--w-ink:#fff;--w-soft:#432819;--w-soft-ink:#ffbd99}
+.w6{--w:#1560a6;--w-ink:#fff;--w-soft:#1a3249;--w-soft-ink:#a9d3f7}
+.w7{--w:#37701c;--w-ink:#fff;--w-soft:#22381a;--w-soft-ink:#b5e09b}
+.w8{--w:#80299a;--w-ink:#fff;--w-soft:#3a1c43;--w-soft-ink:#e9b8f5}
+.w9{--w:#70421c;--w-ink:#fff;--w-soft:#35230f;--w-soft-ink:#e0b98f}
+.w10{--w:#35498c;--w-ink:#fff;--w-soft:#1b2340;--w-soft-ink:#aebbe8}
+.w11{--w:#5c6000;--w-ink:#fff;--w-soft:#2d2f0a;--w-soft-ink:#d3d77f}
+.w12{--w:#a3132b;--w-ink:#fff;--w-soft:#431218;--w-soft-ink:#ffb3ba}
+}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{color-scheme:light dark}
-body{margin:0;font-family:Nunito,system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;font-variant-numeric:tabular-nums}
-.mono,code,pre,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px}
+body{margin:0;font-family:Rubik,system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.4}
+/* Not on body: with it Rubik widens brackets too. */
+:is(.num,.sz,.usage,.counts,.diff){font-variant-numeric:tabular-nums}
+.mono,code,pre,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}
 a{color:var(--blue)}
 button{font:inherit;color:inherit}
-kbd{border:1px solid var(--border);border-radius:3px;padding:0 4px;background:var(--bg)}
+kbd{border:1px solid var(--border);border-radius:5px;padding:0 5px;background:var(--bg)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+::selection{background:#ffc914;color:#23212b}
+::placeholder{color:var(--muted);opacity:1}
+.i{width:1.2em;height:1.2em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.i-more{stroke-width:3.4}
 
 /* Header, strip, message bar */
-.hd{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 14px;background:var(--bg2);border-bottom:1px solid var(--border)}
-.logo{color:var(--accent);font-size:16px}
-.hb{background:none;border:0;padding:2px 4px;cursor:pointer;color:var(--text);text-decoration:none}
-.hb:hover{color:var(--accent)}
-.proj{font-weight:800}
+.hd{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:56px;padding:8px 24px;background:var(--bar);color:var(--bar-ink)}
+.logo{font-size:19px;margin-right:12px}
+.hd-group{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+:is(.hd,.hd-group)>.hb,.hd summary.hb{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 11px;border:0;border-radius:18px;background:none;color:inherit;text-decoration:none;white-space:nowrap;cursor:pointer}
+:is(.hd,.hd-group)>.hb:hover,.hd summary.hb:hover{background:color-mix(in srgb,var(--bar-ink) 18%,var(--bar))}
+.hd>.proj{margin-right:8px;border:1px solid color-mix(in srgb,var(--bar-ink) 45%,var(--bar));font-weight:600}
+:is(.hd,.hd-group)>.hb[aria-current=page],.hd summary.hb[data-on]{background:var(--bar-ink);color:var(--bar);font-weight:600}
+.menu-pop .hb[aria-current=page]{font-weight:700;background:var(--sel)}
+.hd .need{color:inherit}
+.hd :focus-visible{outline-color:var(--bar-ink)}
 .sp{flex:1}
-.need{color:var(--accent);font-weight:800}
-.strip{display:flex;flex-wrap:wrap;gap:4px 18px;padding:6px 14px;background:color-mix(in srgb,var(--accent) 12%,var(--bg));border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,var(--bg))}
+.need{color:var(--accent);font-weight:700}
+.strip{display:flex;flex-wrap:wrap;gap:4px 18px;padding:8px 24px;background:color-mix(in srgb,var(--accent) 12%,var(--bg));border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,var(--bg))}
 .strip a{color:var(--accent);font-weight:700;text-decoration:none}
-.msgbar{padding:6px 14px;background:var(--bg2);color:var(--yellow);border-bottom:1px solid var(--border)}
+.msgbar{padding:8px 24px;background:var(--bg2);color:var(--yellow);border-bottom:1px solid var(--border)}
 .msgbar.conn{color:var(--red);font-weight:700}
 
 /* List */
@@ -42,9 +90,8 @@ td a{color:inherit;text-decoration:none}
 td a.pr{color:var(--blue)}
 tbody tr{cursor:pointer}
 tr.sel td{background:var(--sel)}
-tr.sel td:first-child{box-shadow:inset 3px 0 var(--accent);font-weight:800}
 .br{color:var(--purple)}
-.note{color:var(--muted);font-size:12px;padding:6px 12px}
+.note{color:var(--muted);font-size:14px;padding:6px 0}
 
 /* State colours (spec "State colours") */
 .green{color:var(--green)}
@@ -56,14 +103,21 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--accent);font-weight:800}
 
 /* Detail */
 .pane{padding:12px 16px;min-width:0}
-.pane h1{font-size:20px;margin:0}
-.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:12px 0 4px}
-.ln{display:inline-block;padding:4px 10px;margin:0 4px 4px 0;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--blue);font-weight:700;text-decoration:none;cursor:pointer}
-.ln.main{background:var(--blue);color:var(--bg);border-color:var(--blue)}
-.ln.quiet,.ln.dim{color:var(--muted);background:var(--bg2);border-color:var(--border);font-weight:600}
-.ln.danger{color:var(--red);background:var(--bg2);font-weight:600}
+.pane h1{font-size:28px;line-height:1.1;margin:0}
+.lbl{font-size:16px;font-weight:600;margin:14px 0 6px}
+.ln{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:4px 14px;margin:0 4px 4px 0;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);font-size:14px;font-weight:500;line-height:1.3;text-decoration:none;cursor:pointer}
+.ln:not(:disabled,[aria-disabled=true]):hover{background:var(--sel)}
+.ln.main{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}
+.ln.main:not(:disabled):hover{background:color-mix(in srgb,var(--text) 84%,var(--bg))}
+.ln.quiet,.ln.dim{color:var(--muted)}
+.ln.danger{color:var(--red)}
+.ln.sq{width:38px;padding:0}
+/* A button and the menu of its other choices, as one. */
+.split{display:inline-flex}
+.split>.ln:not(:last-child){border-radius:18px 0 0 18px;border-right:0;padding-right:10px}
+.split>.menu:not(:first-child)>.ln{border-radius:0 18px 18px 0;width:32px;height:100%}
 .services{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(14rem,100%),1fr));gap:0 24px;margin:2px 0 4px}
-.services .svc{display:grid;grid-template-columns:1.3em minmax(0,1fr) 5rem 5.5rem;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border)}
+.services .svc{display:grid;grid-template-columns:1.3em minmax(0,1fr) 5rem 92px;align-items:center;gap:8px;min-height:36px;border-bottom:1px solid var(--border)}
 .services .svc .g{font-size:1.6em;line-height:.8;text-align:center}
 .services .svc .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* The Agent card (D176): the running agent, or that none runs, first. */
@@ -89,9 +143,9 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--accent);font-weight:800}
 .out{max-height:320px;overflow:auto;margin:4px 0;padding:6px 8px;background:var(--bg2);border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Dialogs */
-.dlg{min-width:420px;max-width:680px;padding:16px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px}
+.dlg{min-width:min(420px,94vw);max-width:680px;padding:20px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px}
 .dlg::backdrop{background:rgb(0 0 0 / .35)}
-.dlg h2{margin:0 0 10px;font-size:16px}
+.dlg h2{margin:0 0 10px;font-size:20px}
 .dlg h3{margin:4px 0;font-size:14px;text-transform:capitalize}
 .dlg label{display:block;margin:8px 0}
 .dlg input:not([type=checkbox]):not([type=color]),.dlg select{display:block;width:100%;margin-top:3px;padding:4px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
@@ -116,12 +170,12 @@ a.pal-task{color:var(--text);text-decoration:none}
 .actions>.stale{margin-left:6px} /* the row is flex: the space before it collapses */
 
 /* Settings */
-.settings h1{font-size:20px;margin:0 0 4px}
-.set-left{padding:12px 16px}
+.settings h1{font-size:28px;line-height:1.1;margin:0 0 6px}
+.set-left{padding:18px 24px}
 .crumb a{color:var(--muted);text-decoration:none}
 .set-error{white-space:pre-wrap}
-.card{border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin:12px 0;background:var(--bg)}
-.card h2{font-size:14px;margin:0 0 8px}
+.card{border-radius:14px;padding:16px 20px;margin:12px 0;background:var(--card)}
+.card h2{font-size:16px;margin:0 0 8px}
 .kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0;overflow-wrap:anywhere}
@@ -288,7 +342,8 @@ label.agent-setup.staged textarea{border-color:var(--accent);background:color-mi
 .stack-switch button{font:inherit;color:var(--blue);background:none;border:0;padding:0;cursor:pointer}
 .stack-switch button:hover{text-decoration:underline}
 /* A link beside a caption: plain small text, not the caption's capitals. */
-.lbl a.quiet-link{font-size:12px;font-weight:400;text-transform:none;letter-spacing:0;margin-left:10px;color:var(--blue);text-decoration:none}
+.lbl .muted{font-weight:400}
+.lbl a.quiet-link{font-size:14px;font-weight:400;text-transform:none;letter-spacing:0;margin-left:10px;color:var(--blue);text-decoration:none}
 .lbl a.quiet-link:hover{text-decoration:underline}
 .agent-default{margin:8px 0 12px}
 .agent-default h3{margin:0 0 4px}
@@ -301,38 +356,33 @@ label.agent-setup.staged textarea{border-color:var(--accent);background:color-mi
 .cfg-items .rv-diff{max-height:320px}
 .cfg-btns{display:flex;gap:6px;flex:none}
 .agentdef-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
-.hd-group{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:2px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg)}
-.hd-cap{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-right:4px}
-.hd-div{width:1px;align-self:stretch;margin:2px 4px;background:var(--border)}
-.hb[aria-current=page]{color:var(--accent);font-weight:700;box-shadow:inset 0 -2px 0 var(--accent)}
 .chip.yellow{color:var(--yellow);border-color:var(--yellow);text-decoration:none}
-.svc-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;font-size:.85em}
+.svc-acts{display:flex;gap:2px;align-items:center;justify-content:flex-end;font-size:.85em}
 .svc-acts form{display:inline}
-/* A running service's logs and restart show on hover or focus (opacity, not
-   visibility, so Tab still reaches them); any other state shows them always. */
-.svc:not(.attn) .svc-acts{opacity:0}
-.svc:hover .svc-acts,.svc:focus-within .svc-acts{opacity:1}
-@media (hover:none){.svc:not(.attn) .svc-acts{opacity:1}}
-.svc-acts a,.svc-acts button{color:var(--blue);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:none}
+.svc-acts a,.svc-acts button{color:var(--text);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:none}
 .svc-acts a:hover,.svc-acts button:hover{text-decoration:underline}
-.svc-acts .ico{display:inline-block;min-width:1.2em;font-size:1.15em;line-height:1;text-align:center;font-family:system-ui,sans-serif}
-.svc-acts .ico:hover{text-decoration:none;color:var(--text)}
-.list td.br .trunc{display:inline-block;max-width:16rem;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.svc-acts .ico{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:14px}
+.svc-acts .ico:hover{background:var(--sel)}
 
 /* Terminal panels (D149). */
 .terms { display: flex; flex-direction: column; gap: 0.75rem; margin: 0.75rem 0; }
-.term-panel { border: 1px solid var(--border); background: var(--bg); resize: vertical; overflow: hidden;
-  height: 24rem; min-height: 12rem; display: flex; flex-direction: column; }
-.term-panel > header { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.5rem; background: var(--bg2);
+.term-panel { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  height: max(24rem, calc(100vh - 16rem - var(--hd-h, 0px))); display: flex; flex-direction: column; }
+.term-panel > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 42px; padding: 4px 6px 4px 14px; background: var(--card);
   border-bottom: 1px solid var(--border); }
-.term-panel > header > span { flex: 1; }
+.term-panel > header .ln { margin: 0; min-height: 30px; border-color: transparent; background: none; }
 .term-panel > div { flex: 1; }
-.term-panel.max { position: fixed; inset: 0; z-index: 50; height: auto; resize: none; }
+/* The switcher between a worktree's terminals (D311). */
+.term-tabs { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
+nav.term-tabs { margin-left: -8px; }
+.term-tabs button { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: none; color: var(--muted); font-size: 14px; font-weight: 500; cursor: pointer; }
+.term-tabs button:hover { color: var(--text); }
+.term-tabs button[aria-pressed=true] { background: var(--sel); color: var(--text); font-weight: 600; }
+.term-panel.max { position: fixed; inset: 0; z-index: 50; height: auto; border: 0; border-radius: 0; }
 body:has(.term-panel.max) { overflow: hidden; }
 /* On the Agent tab the worktree's agent terminal takes the Agent card's
    place, and the room below the tabs. */
 body[data-tab=agent][data-agent-term] .wt [data-panel=agent] { display: none; }
-body[data-tab=agent] .wt .term-panel:not(.max), body[data-tab=terminals] .wt .term-panel:not(.max) { height: max(24rem, calc(100vh - 12rem - var(--hd-h, 0px))); }
 body[data-tab=agent][data-agent-term] .wt .terms, body[data-tab=terminals] .wt .terms { margin-top: 16px; }
 /* The Terminals tab (D205): the worktree's other terminals, their count on
    the tab, and a line when there are none. */
@@ -342,8 +392,6 @@ body[data-tab=terminals][data-no-terms] #terms-none { display: block; }
 /* The header stays at the top (D205); --hd-h is its height (app.js). */
 .hd { position: sticky; top: 0; z-index: 20; }
 html { scroll-padding-top: var(--hd-h, 0px); }
-/* A worktree's open terminals, hidden or shown (D191). */
-.list a[data-row][data-terms]::after { content: " ▣" attr(data-terms); color: var(--muted); font-weight: 400; }
 /* The PR page (D152). */
 .prpage h2{margin-top:1.4rem}
 .pr-meta,.pr-status{margin:.3rem 0}
@@ -375,22 +423,24 @@ html { scroll-padding-top: var(--hd-h, 0px); }
 .svc .mem.warn>span{background:var(--yellow)}
 .svc .mem.crit>span{background:var(--red)}
 /* Agent usage (D187): the project chart under the list and the Agent tab's card. Series colours differ in lightness too; --u is a series' colour. */
-.u-c0,.u-new{--u:var(--blue)}.u-c1,.u-out{--u:var(--accent)}.u-c2{--u:var(--purple)}.u-c3{--u:var(--yellow)}.u-c4{--u:color-mix(in srgb,var(--blue) 45%,var(--bg))}.u-c5{--u:color-mix(in srgb,var(--accent) 45%,var(--bg))}
-.u-other{--u:color-mix(in srgb,var(--muted) 65%,var(--bg))}.u-removed{--u:var(--border)}
+/* A worktree's own colour (D310); the greys keep clear of the base's. */
+.u-wt{--u:var(--w)}.u-new{--u:var(--blue)}.u-out{--u:var(--accent)}
+.u-other{--u:color-mix(in srgb,var(--muted) 55%,var(--bg))}.u-removed{--u:var(--border)}
+@media (prefers-color-scheme: dark){.u-other{--u:var(--muted)}}
 .swatch{display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--u);flex:none}
-.usage{padding:0 14px 8px;max-width:440px}
+.usage:not(:empty){margin-top:14px;padding:4px 20px 14px;border-radius:14px;background:var(--card)}
 .usage-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}
 .usage-hd .lbl{margin:0}
 .usage-sum{color:var(--text)}
 .usage-range a{padding:1px 8px;font-size:12px}
 .usage-chart{display:block;width:100%;height:110px;border-bottom:1px solid var(--border)}
 .usage-chart rect,.usage-bars rect{fill:var(--u)}
-.usage-chart rect{stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke}
+.usage-chart rect{stroke:var(--card);stroke-width:1px;vector-effect:non-scaling-stroke}
 .usage-chart a:hover rect,.usage-chart a:focus rect{fill:color-mix(in srgb,var(--u) 75%,var(--text))}
 .usage-days{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
-.usage-legend{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.usage-legend{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:3px 22px;font-size:13px}
 .usage-legend li{display:flex;align-items:center;gap:8px}
-.usage-legend .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.usage-legend .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 body:not([data-tab=agent]) .wt .usage-card{display:none}
 .usage-card .usage-hd{margin:0 0 8px}
 .usage-table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px}
@@ -417,21 +467,13 @@ body:not([data-tab=agent]) .wt .usage-card{display:none}
 /* Settings: Staged changes and Apply stay in view while the left column
    scrolls (wide windows; a narrow one stacks the columns). */
 @media (min-width:801px){.grid.settings>.pane{position:sticky;top:var(--hd-h,0px);align-self:start;max-height:calc(100vh - var(--hd-h,0px));overflow-y:auto}}
-/* The worktree page (D209): the list stays under the header and scrolls on
-   its own; the page scrolls the worktree shown. The line between them is
-   the pane's, as tall as the page. */
-@media (min-width:801px){
-.grid.wt>.left{position:sticky;top:var(--hd-h,0px);align-self:start;max-height:calc(100vh - var(--hd-h,0px));overflow-y:auto;border-right:0}
-.grid.wt>.pane{border-left:1px solid var(--border)}
-}
-
 /* Narrow windows (docs/dashboard.md): one column; the project page shows
    the list or a worktree's detail, as data-pane says. */
 .back{display:none}
 @media (max-width:800px){
 .grid{grid-template-columns:minmax(0,1fr);align-content:start}
 .left{border-right:0}
-body[data-pane=list] .grid>.pane,body[data-pane=detail] .grid>.left{display:none}
+body[data-pane=list] :is(.grid,.wall)>.pane,body[data-pane=detail]:not([data-fold]) :is(.grid,.wall)>.left{display:none}
 .back{display:inline-block;margin-bottom:8px}
 .tb{flex-wrap:wrap}
 /* a table wider than the window scrolls its pane, not the page */
@@ -444,55 +486,229 @@ body[data-pane=list] .grid>.pane,body[data-pane=detail] .grid>.left{display:none
 
 /* The worktree page (D170): menus, a grouped list, the detail's head,
    tabs and cards. Scoped to .wt: other pages share the jobs section. */
-.need-chip{padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,var(--bg));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--bg))}
+.need-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px 0 8px;border-radius:14px;background:#ffc914;font-size:14px}
+.hd .need-chip{color:#23212b}
 .menu{position:relative;display:inline-block}
 .menu>summary{list-style:none;cursor:pointer}
 .menu>summary::-webkit-details-marker{display:none}
-.menu-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:180px;display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--bg);border:1px solid var(--border);border-radius:6px;box-shadow:0 6px 18px rgb(0 0 0/.15)}
-.menu-pop .hb,.menu-pop form button{display:block;width:100%;text-align:left;padding:6px 8px;border-radius:4px;background:none;border:0;cursor:pointer;color:var(--text);text-decoration:none;font:inherit;white-space:nowrap}
+.menu-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:200px;display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 26px rgb(0 0 0/.26)}
+.menu-pop hr{width:100%;margin:4px 0;border:0;border-top:1px solid var(--border)}
+.menu-pop hr:first-child{display:none}
+.menu-pop .hb,.menu-pop form button{display:block;width:100%;text-align:left;padding:7px 12px;border-radius:9px;background:none;border:0;cursor:pointer;color:var(--text);font-weight:400;text-decoration:none;font:inherit;white-space:nowrap}
 .menu-pop .hb:hover,.menu-pop form button:hover{background:var(--sel)}
 .menu-pop form{display:block;margin:0}
 .menu-pop .danger{color:var(--red)}
 .menu-pop.rightward{left:0;right:auto}
-.grid.wt{grid-template-columns:minmax(340px,460px) minmax(0,1fr)}
-/* After the rule above, which it overrides: one column, the list or the
-   detail as data-pane says (else the detail lands in the 460px track). */
-@media (max-width:800px){.grid.wt{grid-template-columns:minmax(0,1fr)}}
-.wt .filter{display:flex;gap:6px;align-items:center;padding:12px 12px 2px}
-.wt .filter input{flex:1;min-width:0;padding:6px 10px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px}
-.wt .filter form{display:inline}
-.wt .filter .ln{margin:0}
-.wt #list table{table-layout:fixed}
-.wt #list td{white-space:normal;vertical-align:top;padding:8px 10px}
-.wt #list col.c-dot{width:2.2em}
-.wt #list col.c-side{width:12.5em}
-.wt #list td.dot{padding-right:0;text-align:center;font-size:1.1em;line-height:1.25}
-.wt #list td.side{text-align:right;font-size:12px}
-.wt #list .wt-cell a{font-weight:700}
-.wt #list .wt-cell>div{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wt #list .trunc{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
-.wt #list .grp-hd,.wt #list .grp-hd th{cursor:default}
-.wt #list .grp-hd th{padding:14px 10px 4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.grp-n{margin-left:4px;font-weight:600}
+/* The wall: the worktree shown open at the top, the others a row each. Its
+   list comes first in the page, as a wide window has it beside (below). */
+.wall{display:flex;flex-direction:column;padding:18px 24px 28px;reading-flow:flex-visual}
+.wall>.left{display:contents;border:0}
+.wall>.pane{order:1}
+.left>:not(.filter){order:2}
+.filter{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.filter h1{margin:0 14px 0 0;font-size:28px;line-height:1.1}
+.filter input{width:260px;min-width:0;height:38px;padding:0 16px;font:inherit;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:19px}
+.filter .ln{margin:0;min-height:38px}
+#list table{table-layout:fixed;border-collapse:separate;border-spacing:0 6px}
+#list :is(.c-wt,.wt-cell){width:250px}
+#list .c-tok{width:118px}
+#list .c-act{width:382px}
+#list thead th{padding:8px 8px 0 16px;border:0;font-size:14px;font-weight:400;white-space:nowrap}
+#list thead a{color:inherit;text-decoration:none}
+#list thead a:hover{text-decoration:underline}
+#list thead a.on{color:var(--text);font-weight:600}
+#list .num{text-align:right}
+#list td{padding:6px 8px 6px 16px;height:54px;border:0;background:var(--card);white-space:normal;vertical-align:middle}
+#list tbody tr:hover td:not(.wt-cell){background:color-mix(in srgb,var(--sel) 45%,var(--card))}
+#list td.wt-cell{border-radius:12px 0 0 12px;background:var(--w);color:var(--w-ink);line-height:1.25}
+#list .off .wt-cell{background:var(--w-soft);color:var(--w-soft-ink)}
+#list td.r-acts{border-radius:0 12px 12px 0;padding-right:12px;cursor:default}
+#list .wt-cell a{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+#list .wt-cell :is(.br,.stacked){color:inherit}
+#list .wt-cell .br{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wt-need,.hide-list{display:none}
+/* Filled while it runs, a ring while stopped. */
+.wt-dot{display:inline-block;width:11px;height:11px;margin-right:8px;border:2px solid currentColor;border-radius:50%;background:currentColor;flex:none}
+.off .wt-dot{background:none}
+#list .wt-st{font-weight:600}
+#list .grp-hd th{padding:12px 0 2px 2px;border:0;font-size:17px;font-weight:600;color:var(--text);text-align:left}
+.grp-n{display:none;margin-left:4px;color:var(--muted);font-weight:400}
+#list .ag .need{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 11px 0 8px;border-radius:14px;background:var(--text);color:var(--bg);font-size:14px;font-weight:600;white-space:nowrap}
+#list .ag .blue{color:var(--muted)}
+#list a.pr{color:var(--text);font-weight:600}
+.r-acts>div{display:grid;grid-template-columns:110px 88px 96px 38px;gap:7px}
+.r-acts :is(.ln,form){margin:0;width:100%}
+.r-acts .ln{min-height:38px;padding:0 8px;white-space:nowrap}
+.r-acts .split>.menu>.ln{width:32px}
+.unfold{display:none}
+@media (min-width:801px) and (max-width:1599px){body:not([data-fold]) #list :is(tr.sel,tbody:not(:has(tr[data-slug]:not(.sel))) .grp-hd){display:none}}
+/* Narrower, the tests and tokens go first (the detail has both), then a row
+   is a card, its cells under the name. */
+@media (min-width:921px) and (max-width:1240px){
+#list :is(.c-te,.c-tok,th:nth-child(4),th:nth-child(5),td:nth-child(4),td.num){display:none}
+#list :is(.c-wt,.wt-cell){width:210px}
+}
+@media (max-width:920px){
+#list .tests::before{content:"Tests: ";color:var(--muted)}
+#list :is(table,tbody){display:block}
+#list tr[data-slug]:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:0 0 6px;border-radius:12px;background:var(--card)}
+#list thead{display:block}
+#list thead tr{display:flex;flex-wrap:wrap;gap:0 14px;padding-bottom:6px}
+#list thead th:not(:has(a)){display:none}
+#list thead th{width:auto;padding-left:0}
+#list tr[data-slug] td{height:auto;width:auto;background:none!important}
+#list tr[data-slug] td.num{display:none}
+#list tr[data-slug] td.wt-cell{grid-column:1/-1;padding:10px 16px;border-radius:12px 12px 0 0;background:var(--w)!important}
+#list tr.off[data-slug] td.wt-cell{background:var(--w-soft)!important}
+#list td.r-acts{grid-column:1/-1;padding:6px 16px 12px}
+}
+@media (max-width:480px){.r-acts>div{grid-template-columns:1fr 1fr 38px}.r-acts>div>:first-child{grid-column:1/-1}}
+@media (min-width:801px) and (max-width:920px){body:not([data-fold]) #list tr.sel[data-slug]{display:none}}
+
+/* While a terminal shows (D311) the same rows are tabs over it. */
+body[data-fold] .wall{padding-top:12px}
+body[data-fold] :is(.filter,.usage,.left>.note,#list :is(thead,.grp-hd,colgroup,.br,.wt-base,.wt-cell~td)){display:none}
+body[data-fold] .wall>.left{display:flex;align-items:flex-end;gap:12px}
+body[data-fold] #list{flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin}
+body[data-fold] #list table{display:flex;gap:6px;width:max-content;align-items:flex-end}
+body[data-fold] #list tbody:not([hidden]){display:flex;gap:6px;align-items:flex-end}
+body[data-fold] #list tr[data-slug]:not([hidden]){display:block;margin:0;background:none}
+body[data-fold] #list tr[data-slug] td.wt-cell{display:flex;align-items:center;gap:7px;width:auto;height:38px;padding:0 14px;border-radius:10px 10px 0 0;white-space:nowrap}
+body[data-fold] #list .wt-cell a{font-size:14px;font-weight:500}
+body[data-fold] #list tr.sel td.wt-cell{height:46px;padding:0 18px}
+body[data-fold] #list tr.sel .wt-cell a{font-size:16px;font-weight:700}
+body[data-fold] .wt-need{display:inline-flex}
+body[data-fold] .wt-dot{margin:0}
+body[data-fold] .unfold{display:inline-flex;align-items:center;gap:7px;flex:none;height:38px;padding:0 6px;border:0;background:none;font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+body[data-fold] .detail{border-radius:0 14px 14px 14px}
+body[data-fold] .d-head{border-radius:0 14px 0 0}
+/* The head on one line, for the terminal's sake. */
+body[data-termed] .d-head{padding:10px 16px}
+body[data-termed] .d-title{flex-direction:row;align-items:center;gap:6px 18px}
+body[data-termed] .d-title h1{font-size:22px}
+body[data-fold][data-termed] .d-title h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body[data-termed] :is(.also,.dcards){display:none}
+body[data-termed] .d-acts .ln{min-height:40px;font-size:15px;padding:0 15px}
+body[data-termed] .d-acts .ln.sq{width:40px;padding:0}
+body[data-termed] .d-acts .split>.menu>.ln{width:34px}
+
+/* A wide window: the list stands beside the worktree, a card each, and
+   scrolls on its own; folded, it is the tabs (D313). app.js has the width. */
+@media (min-width:1600px){
+body:not([data-fold]) .wall{display:grid;grid-template-columns:400px minmax(0,1fr);gap:0 24px;align-items:start;padding-top:0}
+body:not([data-fold]) .wall>.left{display:block;position:sticky;top:var(--hd-h,0px);max-height:calc(100vh - var(--hd-h,0px));margin:0 -8px 0 -4px;padding:0 8px 18px 4px;overflow-y:auto;scroll-padding:166px 0 8px;scrollbar-width:thin}
+body:not([data-fold]) .wall>.pane{margin-top:18px}
+body:not([data-fold]) .term-panel:not(.max){height:max(24rem,calc(100vh - 11.5rem - var(--hd-h,0px)))}
+.left>.filter{position:sticky;top:0;z-index:5;margin:0 -8px 0 -4px;padding:18px 8px 8px 4px;background:var(--bg)}
+.left>.filter h1{flex:1;margin:0}
+.left>.filter .hide-list{display:inline-flex}
+.left>.filter .sp{display:none}
+.left>.filter input{flex:1 1 100%}
+.left>.filter :is(form,form .ln,.ln.main){flex:1;width:100%}
+.grp-n{display:inline}
+body:not([data-fold]) #list{
+table,tbody{display:block}
+colgroup,.br,.wt-base,.tests,.num,.prc>.muted:first-child,.wt-st.green:not(:last-child){display:none} /* the dot and the heading say running */
+thead tr{display:flex;gap:0 14px}
+thead th{width:auto;padding:0}
+thead th:not(:has(a)){display:none}
+.grp-hd,.grp-hd th{display:block}
+/* Two lines on its colour, its buttons beside them. */
+tr[data-slug]:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto 158px;margin-bottom:4px;border-radius:10px;background:var(--card)}
+tr[data-slug] td{height:auto;width:auto;padding:0}
+tr[data-slug] :is(.wt-cell,.ag,.prc){background:var(--w);color:var(--w-ink)}
+tr.off[data-slug] :is(.wt-cell,.ag,.prc){background:var(--w-soft);color:var(--w-soft-ink)}
+tr[data-slug] td.wt-cell{grid-column:1/3;display:flex;align-items:center;padding:7px 12px 1px;border-radius:10px 0 0 0}
+.wt-cell a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr[data-slug] td.ag{grid-column:1;padding:0 8px 7px 31px;border-radius:0 0 0 10px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag>div{display:inline;font-weight:400}
+.ag>div:not(.green)+div::before{content:" · "}
+.ag :is(.wt-st,.sub,.stale,.muted),.prc :is(span,a){color:inherit}
+.ag .need{padding:1px 8px;min-height:0;border-radius:10px;font-weight:600}
+.ag>.need.need::before{content:none}
+.ag .need .i{display:none}
+/* Its PR's number and checks; the tooltip and the head have the rest. */
+tr[data-slug] td.prc{grid-column:2;padding:0 12px 7px 0;font-size:0;white-space:nowrap}
+.prc :is(a,a+span){margin-left:4px;font-size:14px}
+tr[data-slug] td.r-acts{grid-column:3;grid-row:1/3;align-self:center;padding:0 8px}
+/* A stopped one is one line; its heading says the rest. */
+tr.off:not(:has(.need)){
+td.wt-cell{grid-column:1;padding:7px 12px;border-radius:10px 0 0 10px}
+td.ag{display:none}
+td.prc{grid-row:1;padding:8px 12px 0 0}
+td.r-acts{grid-row:1}
+}
+/* The one shown. */
+tr.sel[data-slug]{outline:3px solid var(--text);outline-offset:1px}
+.wt-cell a{font-size:15px}
+/* The buttons are their icons; the words stay for screen readers. */
+.r-acts>div{grid-template-columns:repeat(4,34px);gap:2px}
+.r-acts .ln{width:34px;min-height:34px;padding:0;border-color:transparent;background:none;font-size:0;gap:0}
+.r-acts .ln:hover{background:var(--sel)}
+.r-acts .ln.main{background:var(--text)}
+.r-acts .ln .i{width:18px;height:18px}
+.r-acts .split>.menu{display:none}
+.r-acts .split>.ln{border-radius:17px}
+.off .r-acts>div>:is(form,span):first-child{grid-column:1}
+}
+}
+
+/* A phone: the header scrolls away, so the terminal gets the window. */
+@media (max-width:800px){
+:root{--hd-h:0px!important}
+.hd{position:static;padding:8px 12px}
+:is(.hd,.hd-group)>.hb,.hd summary.hb{padding:0 9px}
+.hd>.sp{display:none}
+.wall{padding:14px 12px 20px}
+.filter input{flex:1 1 100%}
+body[data-fold] .wt .pane>.back{display:none}
+}
+
 .wt .pane{padding:0}
-.wt .pane>.back,.wt .pane>.card{margin:12px 20px}
-.wt .terms{margin:0 20px 16px}
-.d-head{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:flex-start;padding:16px 20px 10px}
-.d-title{min-width:0;display:flex;flex-direction:column;gap:6px}
-.d-title h1{overflow-wrap:anywhere}
-.d-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.pill{font-size:12px;font-weight:700;padding:1px 9px;border-radius:999px;border:1px solid var(--border);background:var(--bg2);text-decoration:none;white-space:nowrap}
-.d-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
-.d-acts form{display:inline}
-.d-acts .ln{margin:0}
-/* Folder tabs: a shaded band; the chosen tab joins the content below. */
-.tabs{display:flex;flex-wrap:wrap;gap:2px;margin-top:6px;padding:6px 20px 0;background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
-.tabs button{font:inherit;font-weight:700;background:none;border:1px solid transparent;border-bottom:0;border-radius:6px 6px 0 0;padding:7px 16px;margin-bottom:-1px;color:var(--muted);cursor:pointer}
-.tabs button:hover{color:var(--text);background:var(--sel)}
-.tabs button[aria-pressed=true]{color:var(--text);background:var(--bg);border-color:var(--border);box-shadow:inset 0 3px 0 var(--accent)}
-.dcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px;padding:16px 20px 0;align-items:start}
+/* The worktree's sheet holds its detail and what stands outside the part
+   the event stream redraws: jobs, panels, terminals. */
+.wall>.pane{border-radius:14px;background:var(--card);padding-bottom:6px}
+body[data-fold] .wall>.pane{border-radius:0 14px 14px 14px;padding-bottom:14px}
+.wt .pane>.back{margin:12px 20px}
+.wt .pane>.card{margin:0;border-radius:14px 14px 0 0}
+.wt .terms{margin:0 14px}
+.d-head{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center;padding:18px 20px;border-radius:14px 14px 0 0;background:var(--w);color:var(--w-ink)}
+.d-title{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.pane .d-title h1{font-size:38px;line-height:1.05;letter-spacing:-.015em;overflow-wrap:anywhere}
+.d-meta{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
+.pill{font-size:13px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid var(--border);background:var(--bg2);text-decoration:none;white-space:nowrap}
+.d-meta :is(.pill,.br,.counts,.counts span){padding:0;border:0;background:none;color:inherit;font-size:15px;font-weight:400;white-space:normal}
+.d-meta .mono{font-size:13.5px}
+.d-meta .counts{font-size:13.5px}
+.d-meta a.pill{text-decoration:underline;text-underline-offset:3px}
+.d-meta .pill:is(.stale,.red){font-weight:700}
+.d-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.d-acts form{display:inline-flex}
+/* On its colour: the button is the sheet, its words the colour. */
+.d-acts .ln{margin:0;min-height:52px;padding:0 20px;gap:9px;border:0;border-radius:26px;background:var(--on);color:var(--on-ink);font-size:17px;font-weight:600;white-space:nowrap}
+.d-acts .ln:not(:disabled):hover{background:color-mix(in srgb,var(--on) 88%,var(--on-ink))}
+.d-acts .ln.sq{width:52px;padding:0}
+.d-acts .split>.ln{border-radius:26px 0 0 26px;padding-right:12px}
+.d-acts .split>.menu>.ln{width:44px;border-radius:0 26px 26px 0;border-left:1px solid color-mix(in srgb,var(--on-ink) 30%,var(--on))}
+.d-acts>.menu>.ln{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.d-acts>.menu>.ln:hover{background:color-mix(in srgb,var(--w-ink) 18%,var(--w))}
+.d-head{--on:#fff;--on-ink:var(--w)}
+.w3 .d-head{--on:#23212b;--on-ink:#fff}
+@media (prefers-color-scheme: dark){.d-head{--on:color-mix(in srgb,var(--w) 22%,#0b0a0e);--on-ink:var(--w-soft-ink)}}
+/* Stopped, as pale as its row. */
+[data-stopped] .d-head{--w:var(--w-soft);--w-ink:var(--w-soft-ink);--on:var(--w-soft-ink);--on-ink:var(--w-soft)}
+.d-head :focus-visible{outline-color:var(--w-ink)}
+.also{display:flex;flex-wrap:wrap;flex:1 1 100%;gap:4px 20px}
+.also a{color:inherit;font-weight:600;text-underline-offset:4px}
+/* A page's tabs: Settings', the Library's, the worktree's. */
+.tabs{display:flex;flex-wrap:wrap;gap:2px 4px;padding:8px 14px 0}
+.tabs button{height:36px;padding:0 12px;border:0;border-radius:18px;background:none;color:var(--muted);font-size:14px;font-weight:500;cursor:pointer}
+.tabs button:hover{color:var(--text)}
+.tabs button[aria-pressed=true]{background:var(--sel);color:var(--text);font-weight:600}
+.detail .tabs button[aria-pressed=true]{background:var(--w-soft);color:var(--w-soft-ink)}
+.dcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:20px;padding:14px 20px;align-items:start}
 .wt .dcard .services{grid-template-columns:repeat(auto-fill,minmax(min(max(19rem,30%),100%),1fr))} /* three columns at most */
-.svc.idle .name,.svc.idle .st{opacity:.6}
+.svc.idle .name,.svc.idle .st{color:var(--muted)}
 .stack-rows{width:auto;max-width:100%;margin:4px 0}
 .stack-rows td{padding:3px 14px 3px 6px;vertical-align:baseline}
 .stack-rows td:is(.pn,.chk,.st,.rv,.sz){white-space:nowrap}
@@ -519,11 +735,11 @@ body[data-pane=list] .grid>.pane,body[data-pane=detail] .grid>.left{display:none
 .svc-fold>summary{cursor:pointer;color:var(--muted)}
 .svc-fold[open]>summary{margin-bottom:6px}
 .spanel .add-row{max-width:48rem}
-.wt .dcard{border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:var(--card);min-width:0} /* --card: white-ish on light, a step up on dark */
+.wt .dcard{min-width:0}
 .wt .dcard.wide{grid-column:1/-1}
 .wt .dcard>.lbl{margin:0 0 8px}
 .wt .dcard h3.lbl{margin:10px 0 4px}
-.wt #jobs{margin:14px 20px 16px}
+.wt #jobs{margin:6px 20px 14px}
 .wt .jobs .none{display:none}
 .wt .jobs:not(:has(.job)){display:none}
 .job-out summary{cursor:pointer;font-size:12px;padding:2px 0}
@@ -694,8 +910,8 @@ starts at the top of its row. */
 .req-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .req-head .btns{margin:0}
 .req-head form,.req-acts form{display:inline}
-.req-open{padding:8px 10px;border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:6px}
-.req-asks{border-left-color:var(--accent)}
+.req-open{padding:12px 14px;border:1px solid var(--blue);border-radius:10px}
+.req-asks{border-color:var(--accent)}
 .req-said{margin:6px 0;overflow-wrap:anywhere}
 .req-suggest{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .req-suggest button{text-align:left;white-space:normal;overflow-wrap:anywhere}

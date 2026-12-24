@@ -31,9 +31,9 @@ var Tokens = []string{"bg", "bg2", "text", "muted", "accent", "blue", "green", "
 var Fixed = []string{"sel", "border", "purple", "red"}
 
 // PresetNames are the presets, in editor order.
-var PresetNames = []string{"flexoki", "paper", "solar", "contrast"}
+var PresetNames = []string{"wall", "flexoki", "paper", "solar", "contrast"}
 
-const defaultBase = "flexoki"
+const defaultBase = "wall"
 
 // Mode is one mode's colours: a preset and the tokens changed from it.
 type Mode struct {
@@ -94,7 +94,7 @@ func Path(d machine.Dirs) string { return filepath.Join(d.Config, "dashboard.tom
 
 func defaultMode() Mode { return Mode{Base: defaultBase, Overrides: map[string]string{}} }
 
-// Load reads dashboard.toml; a missing file is flexoki in both modes with no
+// Load reads dashboard.toml; a missing file is wall in both modes with no
 // overrides.
 func Load(d machine.Dirs) (*File, error) {
 	f := &File{Light: defaultMode(), Dark: defaultMode()}

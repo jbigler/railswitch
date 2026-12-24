@@ -2,12 +2,15 @@ package web
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/jbigler/railswitch/internal/dashconf"
 	"github.com/jbigler/railswitch/internal/sys"
 )
 
@@ -36,7 +39,9 @@ func TestLive(t *testing.T) {
 	 {"name":"ftest-main-web","firewall":"firewalled","profiles":["app"],"mode":"log","rejected":[{"addr":"1.2.3.4","proto":"tcp","port":"443","host":"pay.example.com"}]},
 	 {"name":"ftest-b-web","firewall":"firewalled","profiles":["app"],"mode":"enforce","rejected":[{"addr":"1.2.3.5","proto":"tcp","port":"443","host":"api.stripe.com"}]},
 	 {"name":"ftest-b-db","firewall":"firewalled","profiles":["none"],"mode":"enforce","rejected":[{"addr":"9.9.9.9","proto":"udp","port":"53","host":"dns.example"}]}]}`)
-	f.cli.set(usageCmd, ftestUsage())                                                       // the usage views (D187): /p/ftest/b, its Agent tab
+	// The usage views (D187): /p/ftest/b, its Agent tab; its w1 to w7 as the overview's worktrees.
+	f.cli.set(usageCmd, strings.NewReplacer(`"w1"`, `"cart-drawer"`, `"w2"`, `"checkout-tax"`, `"w3"`, `"rails-8-1"`, `"w4"`, `"order-exports"`, `"w5"`, `"gift-cards"`, `"w6"`, `"webhooks"`, `"w7"`, `"seo-slugs"`).
+		Replace(strings.ReplaceAll(ftestUsage(), `100000`, `1100000`)))
 	f.cli.set(reviewKey, reviewJSON)                                                        // /p/ftest/review: chips and flagged notes
 	f.cli.set("--json -C /ws/ftest proposal ls", `{"proposals":[`+cardNew+`,`+cardEnd+`]}`) // /p/ftest/orchestrator
 	f.cli.set("-C /ws/ftest -w b agent request done 20261224-100000-0001", "")
@@ -48,6 +53,17 @@ func TestLive(t *testing.T) {
 	 {"id":"20261224-100200-0003","files":"20261224-100200-0003","kind":"annotated","status":"waiting","text":"Make these match","annotations":2,"bytes":482113,"created_ms":1798106520000},
 	 {"id":"20261224-100300-0004","files":"20261224-100300-0004","kind":"recorded","status":"failed","text":"","duration_ms":48000,"error":"nothing was said and there is no note","bytes":8123456,"created_ms":1798106580000},
 	 {"id":"20261224-090000-0005","kind":"review","status":"done","text":"Address the review threads","summary":"Fixed both and answered them.","created_ms":1798102800000}]}`) // the Requests tab (D300)
+	// More worktrees, for the wall, 14 in all: one waits for a reply, one failed, six stopped.
+	f.cli.set("--json -C /ws/ftest overview", strings.Replace(f.cli.out["--json -C /ws/ftest overview"], `"worktrees":[`, `"worktrees":[`+
+		liveWT("cart-drawer", 3, "up", agentJSON("done", "Which icon?", true))+liveWT("search-facets", 4, "failed", agentJSON("working", "busy", false))+
+		liveWT("checkout-tax", 5, "up", agentJSON("working", "busy", false))+liveWT("gift-cards", 6, "up", "null")+liveWT("inventory-sync-retries", 7, "partial", agentJSON("idle", "", false))+
+		liveWT("order-exports", 8, "up", agentJSON("done", "Done", false))+liveWT("seo-slugs", 9, "stopped", "null")+liveWT("rails-8-1", 10, "stopped", "null")+
+		liveWT("admin-audit-log", 11, "stopped", "null")+liveWT("faster-images", 12, "stopped", "null")+liveWT("webhooks", 13, "stopped", "null")+liveWT("coupon-stacking", 14, "stopped", "null"), 1))
+	colours, err := json.Marshal(map[string]any{"light": map[string]any{"base": "wall", "colors": (&dashconf.File{}).Colors(false)}, "dark": map[string]any{"base": "wall", "colors": (&dashconf.File{}).Colors(true)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.cli.set("--json dashboard colors", string(colours))
 	// Terminals: every kind runs this script, which prints what it was asked
 	// to run and echoes what is typed. Never a shell: this server lets
 	// every request in.
@@ -60,7 +76,7 @@ func TestLive(t *testing.T) {
 	go f.s.Run(t.Context()) // the pollers: the PRs and agent usage arrive with a page open
 	h := f.s.Handler()
 	t.Logf("serving http://%s/p/ftest (stop with Ctrl-C)", addr)
-	err := http.ListenAndServe(addr, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	err = http.ListenAndServe(addr, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Host = testHost
 		r.AddCookie(&http.Cookie{Name: "railswitch_dashboard", Value: testToken})
 		if r.Header.Get("Origin") != "" {
@@ -69,4 +85,13 @@ func TestLive(t *testing.T) {
 		h.ServeHTTP(w, r)
 	}))
 	t.Fatal(err)
+}
+
+// liveWT is a worktree of TestLive's overview, with a comma after it.
+func liveWT(slug string, id int, state, agent string) string {
+	svc := "active/running"
+	if state == "stopped" {
+		svc = "inactive/dead"
+	}
+	return fmt.Sprintf(`{"slug":%q,"id":%d,"branch":"jb/%s","base":false,"state":%q,"tests":{"state":"never","stale":false,"last":null},"services":[{"service":"web","role":"app","state":%q},{"service":"nvim","role":"tool","state":%q}],"agent":%s,"links":[{"label":"App","url":"http://%s.ftest.localhost/","group":"app"},{"label":"Mail","url":"http://mail.%s.ftest.localhost/","group":"pack"}]},`, slug, id, slug, state, svc, svc, agent, slug, slug)
 }

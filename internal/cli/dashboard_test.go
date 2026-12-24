@@ -116,10 +116,10 @@ func colorsJSON(t *testing.T) colorsDoc {
 // refused; reset drops the overrides and keeps the preset.
 func TestColorsCLI(t *testing.T) {
 	dashEnv(t)
-	if doc := colorsJSON(t); doc.Light.Base != "flexoki" || len(doc.Light.Overrides) != 0 || doc.Light.Colors["bg"] != "#FFFCF0" || len(doc.Warnings.Light) != 0 {
+	if doc := colorsJSON(t); doc.Light.Base != "wall" || len(doc.Light.Overrides) != 0 || doc.Light.Colors["bg"] != "#EAE8EF" || len(doc.Warnings.Light) != 0 {
 		t.Fatalf("default: %+v", doc)
 	}
-	code, out, errs := run(t, "dashboard", "colors", "set", "text=#eeeeee", "accent=#BC5215")
+	code, out, errs := run(t, "dashboard", "colors", "set", "text=#eeeeee", "accent=#A30D5B")
 	if code != 0 || out != "" || !strings.HasPrefix(errs, "railswitch: warning: light text: contrast ") || strings.Count(errs, "\n") != 1 {
 		t.Errorf("set light: exit %d, stdout %q, stderr %q; want one light text warning", code, out, errs)
 	}
@@ -152,7 +152,7 @@ func TestColorsCLI(t *testing.T) {
 	mustRun(t, "dashboard", "colors", "reset")
 	mustRun(t, "dashboard", "colors", "reset", "--dark")
 	doc = colorsJSON(t)
-	if doc.Light.Base != "flexoki" || len(doc.Light.Overrides) != 0 || doc.Dark.Base != "paper" || len(doc.Warnings.Light) != 0 {
+	if doc.Light.Base != "wall" || len(doc.Light.Overrides) != 0 || doc.Dark.Base != "paper" || len(doc.Warnings.Light) != 0 {
 		t.Errorf("after reset: %+v", doc)
 	}
 }

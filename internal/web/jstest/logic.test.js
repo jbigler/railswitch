@@ -3,7 +3,7 @@
 // Outside static/ so the binary doesn't carry them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termCloses, termFont, termID, settingsTab, noteFileName, webLink, linkOpens, ctrlMouse, cardPlan } from "../static/logic.js";
+import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termFront, termCloses, termFont, termID, settingsTab, noteFileName, webLink, linkOpens, ctrlMouse, cardPlan } from "../static/logic.js";
 
 test("settingsTab: the hash wins, then the kept tab, then the first", () => {
   const tabs = ["pack", "firewall", "commands", "tasks"];
@@ -74,6 +74,13 @@ test("termShown: a panel shows only in its worktree, an agent's on the Agent tab
   assert.ok(!termShown({ slug: "a", agent: true }, "a", "terminals"), "an agent panel off the Agent tab hides");
   assert.ok(!termShown({ slug: "a", agent: true }, "b", "agent"), "another worktree's agent panel hides");
   assert.ok(!termShown({ slug: "", agent: false }, "", "terminals"), "no worktree shown");
+});
+
+test("termFront: the terminal asked for while it is open, else the newest", () => {
+  assert.equal(termFront(["a", "b", "c"], "b"), "b");
+  assert.equal(termFront(["a", "c"], "b"), "c", "the one in front was closed");
+  assert.equal(termFront(["a", "c"], undefined), "c");
+  assert.equal(termFront([], "b"), "");
 });
 
 test("termID: one terminal, however its query is written", () => {

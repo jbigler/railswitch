@@ -7,12 +7,10 @@ suggestion was shown at, so an edit since is refused. */}}
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-view="notes">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left">
-<div class="crumb"><a href="/p/{{.Prefix}}">← {{.Prefix}}</a></div>
-<h1>Notes</h1>
+<main class="sheet settings two">
+<div class="set-hd"><h1>Notes</h1></div>
 <p class="note">The workspace's <code>notes/</code>, which every agent reads. Agents can't write them: they suggest notes, and you accept or reject each.</p>
-<section class="spanel">
+<section class="spanel card">
 <form method="get" action="{{.URL}}" class="add-row new-note">
 <input name="new" placeholder="Title of a new note" autocomplete="off" required maxlength="120" pattern=".*[A-Za-z0-9].*" title="A title with a letter or a digit; its file name is made from it" aria-label="New note's title">
 <button class="ln">New note</button>
@@ -32,8 +30,7 @@ suggestion was shown at, so an edit since is refused. */}}
 {{else}}<li class="muted">{{if .Q}}No notes match.{{else}}No notes.{{end}}</li>
 {{end}}</ul>
 </section>
-</section>
-<section class="pane">
+<section class="card note-open">
 {{if .Error}}<p class="red set-error">{{.Error}}</p>
 {{end}}{{with .Open}}<form method="post" action="{{$.SaveURL}}" id="note" class="editor" autocomplete="off" data-hash="{{.Hash}}" data-back="{{$.URL}}">
 <h2 class="ed-file"><textarea name="title" rows="1" required maxlength="120" spellcheck="true" aria-label="Title; changing it renames the note" data-name="{{.Name}}">{{noteTitle .Name}}</textarea></h2>
@@ -54,7 +51,7 @@ suggestion was shown at, so an edit since is refused. */}}
 <label class="lbl">Save as <input name="as" value="{{.Name}}" class="mono" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,99}\.md"></label>
 <div class="btns"><a class="ln dim" href="{{$.URL}}">Close</a><button class="ln danger" name="op" value="reject" formnovalidate>Reject</button><button class="ln main" name="op" value="accept">Accept</button></div>
 </form>
-{{else}}{{if not .Error}}<p class="note">Open a note or a suggestion on the left, or start a new note.</p>
+{{else}}{{if not .Error}}<p class="note">Open a note or a suggestion, or start a new note.</p>
 {{end}}{{end}}{{end}}</section>
 </main>
 {{template "common-dialogs" .}}

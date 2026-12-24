@@ -386,7 +386,8 @@ function move(delta) {
   select(rows[i].dataset.slug, false);
 }
 
-window.addEventListener("popstate", () => location.reload());
+// A #name on a page of sections is a move too: its section opens (hashchange).
+window.addEventListener("popstate", () => $("[data-spanel]") || location.reload());
 
 // Clicks.
 
@@ -1268,12 +1269,16 @@ function startChecks() {
       again.className = "ln";
       again.dataset.checksAgain = "";
       again.textContent = "Check again";
-      const h = document.createElement("h2");
-      h.textContent = "Your machine";
-      box.replaceChildren(h, p, again);
+      box.replaceChildren(p, again);
       return;
     }
     box.innerHTML = html; // the dashboard's own template, escaped
+    // The section's heading on the Machine page says what came out.
+    const sum = $("[data-stab=checks] .fold-sum");
+    if (!sum) return;
+    const said = $("p", box);
+    sum.textContent = said.textContent.split(/[.:]/)[0];
+    sum.classList.toggle("yellow", said.matches(".red"));
   }
   box.addEventListener("click", async (e) => {
     const again = e.target.closest("[data-checks-again]");
@@ -1314,6 +1319,14 @@ function startStabs() {
   });
 }
 
+// A link to another section of the page that is open (the header's Checks).
+addEventListener("hashchange", () => {
+  const to = $(`[data-spanel="${CSS.escape(location.hash.slice(1))}"]`);
+  if (!to) return;
+  showStab(to.dataset.spanel);
+  $(".fold-hd[aria-expanded=true]")?.scrollIntoView({ block: "nearest" });
+});
+
 // showStab shows one section of the page ("": none), as the worktree's
 // tabs do, and keeps it for the browser tab's session.
 const stabStore = "rs-stab-" + view + "-" + prefix;
@@ -1333,6 +1346,8 @@ document.addEventListener("click", (e) => {
     const top = stab.getBoundingClientRect().top;
     const close = stab.getAttribute("aria-expanded") === "true" && !sideList.matches;
     showStab(close ? "" : stab.dataset.stab);
+    // The address no longer names the open one, so a reload keeps this one.
+    if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
     if (stab.matches(".fold-hd")) scrollBy(0, stab.getBoundingClientRect().top - top);
   }
   const add = e.target.closest("[data-add]");
@@ -1635,6 +1650,8 @@ function jobEnded(id) {
   const el = document.getElementById("job-" + id);
   if (!done || !el || el.dataset.state === "running") return;
   watched.delete(id);
+  // On a page of rows the jobs are under them, out of sight.
+  if (el.dataset.state !== "ok" && $("main.sheet")) el.scrollIntoView({ block: "center" });
   done(el.dataset.state, el.hasAttribute("data-conflict"), el.dataset.exit);
 }
 
@@ -2639,7 +2656,7 @@ async function postCard(f, by) {
   if (view) {
     afterSwap("header");
     if (view === "settings") startSettings();
-    if (view === "library") startStabs();
+    if (view === "library" || view === "machine") startStabs();
     if (view === "editor") startEditor();
     if (view === "notes") startNotes();
     if (view === "orchestrator") {

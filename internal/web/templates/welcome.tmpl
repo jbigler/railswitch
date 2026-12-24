@@ -5,11 +5,13 @@ machine's checks load after the page; both starts lead into /new. */}}
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-view="welcome">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left">
-<h1>Welcome to RailSwitch</h1>
+<main class="sheet settings">
+<div class="set-hd"><h1>Welcome to RailSwitch</h1></div>
 <p class="note">RailSwitch runs your apps in containers on this machine. Each branch you work on gets its own app, database and ports, so switching branches never means stopping one to start another. Check this machine, then add your first project.</p>
+<section class="card" id="checks">
+<h2>Your machine</h2>
 {{template "checks-box"}}
+</section>
 <section class="card">
 <h2>Start your first project</h2>
 <div class="welcome-starts">
@@ -40,10 +42,7 @@ machine's checks load after the page; both starts lead into /new. */}}
 <dt>Secrets</dt><dd>Some projects need a token or two (a <span class="mono">github_token</span>, an agent's key). After Create, the project page asks for them, then starts the app.</dd>
 </dl>
 </section>
-</section>
-<section class="pane">
 {{template "jobs" .Jobs}}
-</section>
 </main>
 {{template "common-dialogs" .}}
 </body>
@@ -51,15 +50,11 @@ machine's checks load after the page; both starts lead into /new. */}}
 {{end}}
 
 {{/* The box the page's script fills from /machine/checks. */}}
-{{define "checks-box"}}<section class="card" id="checks" data-checks>
-<h2>Your machine</h2>
-<p class="muted">Checking this machine…</p>
-</section>{{end}}
+{{define "checks-box"}}<div data-checks><p class="muted">Checking this machine…</p></div>{{end}}
 
 {{/* The machine checks fragment: doctor's host checks, failures first,
 each with its fix; the passing ones folded. Nothing here runs a fix. */}}
-{{define "checks"}}<h2>Your machine</h2>
-{{if .Error}}<p class="red">The checks did not run: {{.Error}}</p>
+{{define "checks"}}{{if .Error}}<p class="red">The checks did not run: {{.Error}}</p>
 {{else if .Failed}}<p class="red">{{len .Failed}} to fix before a project can start. Run each fix in a terminal, then check again.</p>
 {{else}}<p class="green">Ready: nothing blocks a project.{{if .Warned}} The warnings below are worth a look.{{end}}</p>
 {{end}}<ul class="checks">

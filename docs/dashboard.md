@@ -466,6 +466,21 @@ checkboxes wrap under its command together, and an add row wraps.
     Excalidraw). `wt rm` deletes the board with the worktree, and the
     Remove dialog says so when there is one.
 
+### The other pages
+
+Every page but the worktrees', the Orchestrator's and the Virtual
+Office's has one layout (D318): its title, a line that says what the page
+is for, then its rows or cards over the whole width. A longer
+explanation is behind a disclosure, and running text is at most 75
+characters wide. Jobs show under the page's content, only when there are
+some; one that fails comes into view. Three pages have two columns from
+801 px: Notes (the list beside the open note), the file editor (the file
+beside its changes from the default) and New project (the form beside its
+review). The PR page has two from 1100 px: what is said beside the checks
+and files. On a phone each row of Branches and Tidy is its name with the
+rest under it. Every text field looks the same, and a search field is
+round.
+
 ## Settings
 
 `/p/<prefix>/settings` (`Settings` in the header) edits the project's
@@ -1032,7 +1047,13 @@ Machine menu has **Checks**, which opens `/machine#checks`.
 ## Machine
 
 `/machine` (`Settings` in the header's Machine menu; no project needed)
-starts with **Your machine**, the machine checks above. It has a
+is a list of sections that open in place, as in [Settings](#settings)
+(D318): Your machine, Browser extension, Recordings, Orchestrator config,
+Library signers, Templates and Office set. Each heading says what the
+section holds, in yellow when it needs you ("2 to fix before a project can
+start"). The page opens on the section its address names
+(`/machine#templates`), else the one last open in this browser tab, else
+**Your machine**, the machine checks above. It has a
 **Templates** section (D113): the templates from `railswitch --json
 template ls`, and **Import from a folder**, a path field that opens
 `/machine/templates/import?dir=<path>`. That page reads `railswitch
@@ -1080,7 +1101,7 @@ ids, key types and fingerprints are escaped like any other text.
   more than one non-empty line or a control character is refused (400).
 - These are machine-level jobs, keyed `~machine` (no valid prefix, so no
   project's jobs mix in); one runs at a time, and the page shows them
-  below the forms.
+  below the sections.
 
 It has a **Browser extension** section (D257, `docs/extension.md`):
 how to install the extension (the release downloads, or `railswitch

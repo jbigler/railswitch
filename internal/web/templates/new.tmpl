@@ -3,9 +3,9 @@
 {{template "head" .}}
 <body data-view="new" data-home="{{.Home}}">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left">
-<h1>New project</h1>
+<main class="sheet settings two halves">
+<div class="set-hd"><h1>New project</h1></div>
+<section>
 <p class="note">Nothing is created until you press Create project. Reading the repository fetches only the files the packages' detection rules name.</p>
 <form id="new-form" class="new-form" method="post" action="/new/review">
 <section class="card">
@@ -39,10 +39,8 @@
 <div class="btns"><button class="ln main" data-review disabled>Next: review</button></div>
 </form>
 </section>
-<section class="pane">
 {{template "newreview" .Review}}
 {{template "jobs" .Jobs}}
-</section>
 </main>
 {{template "common-dialogs" .}}
 </body>
@@ -86,7 +84,7 @@ question, prefilled with its default. */}}
 
 {{define "newreview"}}<section id="new-review" class="card review">
 <h2>2 · Review and create</h2>
-{{if .Empty}}<p class="note">Fill in step 1 and press Next: review. This side then shows the project.toml that will be written and what each worktree gets; nothing is created before Create project.</p>
+{{if .Empty}}<p class="note">Fill in step 1 and press Next: review. This card then shows the project.toml that will be written and what each worktree gets; nothing is created before Create project.</p>
 {{else}}{{if .Error}}<p class="red set-error refusal">{{.Error}}</p>
 {{end}}<p class="yellow" data-stale hidden>Step 1 changed since this review. Press Next: review again.</p>
 {{if not .Error}}{{with .Doc}}{{with .Template}}<div class="lbl">From the template</div>

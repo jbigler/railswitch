@@ -3,8 +3,7 @@
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-view="settingsfile">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left">
+<main class="sheet settings">
 <div class="crumb"><a href="{{.SettingsURL}}">← Settings</a></div>
 <h1>project.toml</h1>
 {{if .Error}}<p class="red set-error">{{.Error}}</p>
@@ -16,10 +15,7 @@
 <div id="file-conflict" class="red" hidden>project.toml changed since you opened it, so nothing was written. Your text is still here. <a href="{{.URL}}">Reload the file</a> (drops your text).</div>
 <div class="btns"><a class="ln dim" href="{{.SettingsURL}}">Cancel</a><button class="ln main">Save</button></div>
 </form>
-{{end}}</section>
-<section class="pane">
-{{template "jobs" .Jobs}}
-</section>
+{{end}}{{template "jobs" .Jobs}}
 </main>
 {{template "common-dialogs" .}}
 </body>

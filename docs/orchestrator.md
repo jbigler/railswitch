@@ -319,7 +319,7 @@ and for today's queue (D283, D299):
 An agent can still stop to ask without a `?`, and the queue's next item is
 then typed as if it were your answer. Agents reporting `done` or `needs
 you` for each piece of work closes that gap. It comes with the design in
-which requests replace the queue, which follows this one.
+which requests replace the queue (`docs/requests.md`).
 
 ## Commands
 

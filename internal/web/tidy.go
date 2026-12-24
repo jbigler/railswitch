@@ -56,7 +56,8 @@ type tidyView struct {
 type tidyRow struct {
 	tidyItem
 	Why, Size, Idle string
-	Ticked          bool // ticked for you: clean, and its PR is done or it's an unused image (idle alone is a guess)
+	Gone            string // what the question before Remove selected says goes (D317)
+	Ticked          bool   // ticked for you: clean, and its PR is done or it's an unused image (idle alone is a guess)
 }
 
 // tidyIDRe is an id tidy prints: wt:<prefix>/<slug>, image:<a name
@@ -115,6 +116,15 @@ func (s *Server) tidyItems(w http.ResponseWriter, r *http.Request) {
 		}
 		row := tidyRow{tidyItem: it, Why: strings.Join(why, " · "), Size: humanSize(it.Bytes)}
 		row.Ticked = !it.Dirty && slices.ContainsFunc(it.Reasons, func(r string) bool { return r != "stopped" })
+		row.Gone = it.Kind + " " + it.Name
+		switch {
+		case it.Kind == "worktree" && it.Dirty:
+			row.Gone += ": its checkout with the uncommitted changes, containers, volumes (any database too), nvim and agent homes"
+		case it.Kind == "worktree":
+			row.Gone += ": its checkout, containers and volumes (any database too)"
+		case it.Kind == "branch" && it.Dirty:
+			row.Gone += " and its unmerged commits"
+		}
 		if it.Partial {
 			row.Size = "≥ " + row.Size
 		}

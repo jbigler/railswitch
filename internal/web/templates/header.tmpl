@@ -17,7 +17,10 @@
 </details>
 </nav>{{end}}
 <span class="sp"></span>
-{{if .Need}}<span class="need need-chip">{{icon "need"}}{{.Need}} need input</span>{{end}}
+{{if eq (len .Waiting) 1}}{{with index .Waiting 0}}<a class="need need-chip" href="{{.URL}}"{{if .Slug}} data-wait="{{.Slug}}" data-wait-tab="{{.Tab}}"{{end}} title="{{.Text}}">{{icon "need"}}1 needs input</a>{{end}}
+{{else if .Waiting}}<details class="menu" data-keep="need"><summary class="need need-chip">{{icon "need"}}{{.Need}} need input{{icon "down"}}</summary>
+<div class="menu-pop">{{range .Waiting}}<a class="hb" href="{{.URL}}"{{if .Slug}} data-wait="{{.Slug}}" data-wait-tab="{{.Tab}}"{{end}}>{{.Text}}</a>
+{{end}}</div></details>{{end}}
 {{if .Terms}}<a class="hb" href="/ttys" data-dialog="ttys" title="Terminals running across the dashboard: where each is, and a button to end it">{{icon "term"}}{{.Terms}} of {{.TermsMax}} open</a>{{end}}
 {{with .RepoURL}}<a class="hb" href="{{.}}" target="_blank" rel="noopener" title="The project's repository on GitHub">GitHub</a>{{end}}
 <details class="menu" data-keep="help"><summary class="hb">Help{{icon "down"}}</summary>

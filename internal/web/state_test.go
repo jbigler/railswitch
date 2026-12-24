@@ -98,7 +98,7 @@ func TestRowChangeEvents(t *testing.T) {
 }
 
 // TestOrderChangeSendsList: a change that moves a row, here to another
-// group (b's stack fails: Needs you), resends the list.
+// group (b's stack fails: Failed), resends the list.
 func TestOrderChangeSendsList(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
@@ -194,6 +194,11 @@ func TestNeedCount(t *testing.T) {
 	if !strings.Contains(hd.HTML, `data-need="2"`) || !strings.Contains(hd.HTML, "</svg>2 need input") {
 		t.Errorf("header: %s", hd.HTML)
 	}
+	// The chip's menu goes to each (D317), its own project's first.
+	i, j := strings.Index(hd.HTML, `<a class="hb" href="/p/ftest/b#agent" data-wait="b" data-wait-tab="agent">b needs permission</a>`), strings.Index(hd.HTML, `<a class="hb" href="/p/hello/master#agent">hello / master has a question</a>`)
+	if i < 0 || j < i {
+		t.Errorf("the chip's menu (%d, %d): %s", i, j, hd.HTML)
+	}
 	st, _ := byID(evs, "strip")
 	if !strings.Contains(st.HTML, "hello / master") || !strings.Contains(st.HTML, "has a question") || strings.Contains(st.HTML, "ftest / b") {
 		t.Errorf("strip: %s", st.HTML)
@@ -208,7 +213,7 @@ func TestNeedCount(t *testing.T) {
 	f.clock.Add(10 * time.Second)
 	f.s.pollOnce(ctx)
 	hd, _ = byID(drain(sub), "header")
-	if !strings.Contains(hd.HTML, `data-need="0"`) || strings.Contains(hd.HTML, "need input") {
+	if !strings.Contains(hd.HTML, `data-need="0"`) || strings.Contains(hd.HTML, "need-chip") {
 		t.Errorf("header at 0: %s", hd.HTML)
 	}
 	w = f.do(req("GET", "/p/ftest/b", nil))
@@ -754,10 +759,10 @@ func TestStoppedButtons(t *testing.T) {
 		stopped := stack == "stopped"
 		for want, on := range map[string]bool{
 			` data-stopped>`: stopped,
-			`<form method="post" action="/p/ftest/b/act/up" data-post><button class="ln"><svg`:               stopped,
-			`<a class="ln" href="http://b.ftest.localhost/" target="_blank" rel="noopener"><svg`:             !stopped,
-			`<button class="ln" disabled title="Start the worktree first: the tests need its services"><svg`: stopped,
-			`<button class="ln" title="Run the tests"><svg`:                                                  !stopped,
+			`<form method="post" action="/p/ftest/b/act/up" data-post><button class="ln"><svg`:                                             stopped,
+			`<a class="ln" href="http://b.ftest.localhost/" target="_blank" rel="noopener" title="The app (a)" aria-keyshortcuts="a"><svg`: !stopped,
+			`<button class="ln" disabled title="Start the worktree first: the tests need its services"><svg`:                               stopped,
+			`<button class="ln" title="Run the tests (t)" aria-keyshortcuts="t"><svg`:                                                      !stopped,
 		} {
 			if strings.Contains(d.HTML, want) != on {
 				t.Errorf("%s: detail has %q = %v, want %v", stack, want, !on, on)

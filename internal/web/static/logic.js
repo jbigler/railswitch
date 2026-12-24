@@ -60,6 +60,23 @@ export function taskWay({ shift, terminal, panel }) {
   return terminal || panel ? "panel" : "job";
 }
 
+// controlKey names a control across a redraw, which replaces its element, so
+// the focus can go to the new one (D317). Its text counts only when nothing
+// steadier tells it from the others: it can hold a count.
+export function controlKey(el) {
+  const data = JSON.stringify(el.dataset);
+  const own = [el.getAttribute("href"), el.getAttribute("aria-label"), data === "{}" ? "" : data].filter(Boolean).join(" ");
+  const form = el.closest("form");
+  return [el.tagName, el.closest("[id]")?.id, form?.getAttribute("action"), el.name, el.value, own || el.textContent.trim()].join("\n");
+}
+
+// tidyQuestion asks before Tidy removes what is ticked, naming each (D317).
+export function tidyQuestion(gone) {
+  const shown = gone.slice(0, 15).map((g) => "• " + g);
+  if (gone.length > 15) shown.push(`• and ${gone.length - 15} more`);
+  return `Remove ${gone.length === 1 ? "this" : `these ${gone.length}`}? It can't be undone.\n\n${shown.join("\n")}`;
+}
+
 // pageQuery is a project page's query for its sort and usage range
 // (D187): "" for the defaults (name, 14 days), keys in Go's order.
 export function pageQuery(sort, days) {

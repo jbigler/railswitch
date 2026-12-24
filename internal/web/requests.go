@@ -173,13 +173,18 @@ func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
 	s.html(w, http.StatusOK, "requests-panel", v)
 }
 
+// firstLine is a request's first line, cut short.
+func firstLine(text string) string {
+	line, _, _ := strings.Cut(text, "\n")
+	return cutRunes(safefile.Printable(line), 80)
+}
+
 // requestRow is rec as the tab shows it.
 func (s *Server) requestRow(p projectRow, slug, base string, rec requestRecord) requestRow {
-	line, _, _ := strings.Cut(rec.Text, "\n")
 	row := requestRow{
 		ID: rec.ID, Status: strings.ReplaceAll(rec.Status, "_", " "),
 		When: time.UnixMilli(rec.CreatedMS).Local().Format("2006-01-02 15:04"),
-		Line: cutRunes(safefile.Printable(line), 80), Text: rec.Text, // the edit box needs all of it
+		Line: firstLine(rec.Text), Text: rec.Text, // the edit box needs all of it
 		What: requestKinds[rec.Kind], Summary: safefile.Printable(rec.Summary), Suggestions: rec.Suggestions,
 	}
 	if !attachments.ValidID(rec.Files) || rec.Bytes == 0 {

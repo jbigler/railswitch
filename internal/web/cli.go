@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jbigler/railswitch/internal/requests"
+	"github.com/jbigler/railswitch/internal/safefile"
 )
 
 // CLI runs `railswitch <args>` (argv[0] is the dashboard's own executable)
@@ -125,6 +126,19 @@ type openRequest struct {
 func (r openRequest) asks() bool {
 	return r.Status == requests.NeedsYou || r.Status == requests.NoReport
 }
+
+// Line is r's first line, for the worktree page.
+func (r openRequest) Line() string { return firstLine(r.Text) }
+
+// Said is what its agent said of it.
+func (r openRequest) Said() string { return safefile.Printable(r.Summary) }
+
+// Again reports whether its turn ended without a report.
+func (r openRequest) Again() bool { return r.Status == requests.NoReport }
+
+// Asks reports whether the open request waits for the user: Reply then
+// opens the Requests tab, where its answer goes, not the terminal (D317).
+func (r requestsState) Asks() bool { return r.Open != nil && r.Open.asks() }
 
 // key changes whenever the Requests tab does.
 func (r requestsState) key() string {

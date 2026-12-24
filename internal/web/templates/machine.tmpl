@@ -3,35 +3,48 @@
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-view="machine">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left">
-<h1>Machine</h1>
+<main class="sheet settings">
+<div class="set-hd"><h1>Machine</h1></div>
+<div class="folds">
+<section class="fold">{{template "fold-hd" (.Fold "checks")}}
+<div class="spanel fold-body" id="checks" data-spanel="checks" hidden>
 {{template "checks-box"}}
-<section class="card" id="extension">
-<h2>Browser extension</h2>
+</div></section>
+
+<section class="fold">{{template "fold-hd" (.Fold "extension")}}
+<div class="spanel fold-body" id="extension" data-spanel="extension" hidden>
 <p class="note">The railswitch extension lets you annotate a worktree's app in your own browser (Firefox, Zen or Chrome) and send its agent what you want changed, with screenshots of the parts you marked. It works only on worktrees' apps and talks only to this dashboard. See <code>docs/extension.md</code>.</p>
-<p class="note"><strong>Install:</strong> Firefox and Zen take the signed <a href="https://github.com/jbigler/railswitch/releases/latest/download/railswitch.xpi">railswitch.xpi</a> of the latest release and update it themselves. Chrome takes <a href="https://github.com/jbigler/railswitch/releases/latest/download/railswitch-chrome.zip">railswitch-chrome.zip</a>: unzip it and load the folder at <code>chrome://extensions</code> with Developer mode on. With a railswitch built from source, run <code>railswitch extension path</code>: it writes this railswitch's extension to a folder and prints it. In Firefox or Zen, open <code>about:debugging</code>, This Firefox, <strong>Load Temporary Add-on</strong>, and pick that folder's <code>manifest.json</code> (it stays until the browser restarts).</p>
+<details class="more"><summary>Install it</summary>
+<p class="note">Firefox and Zen take the signed <a href="https://github.com/jbigler/railswitch/releases/latest/download/railswitch.xpi">railswitch.xpi</a> of the latest release and update it themselves.</p>
+<p class="note">Chrome takes <a href="https://github.com/jbigler/railswitch/releases/latest/download/railswitch-chrome.zip">railswitch-chrome.zip</a>: unzip it and load the folder at <code>chrome://extensions</code> with Developer mode on.</p>
+<p class="note">With a railswitch built from source, run <code>railswitch extension path</code>: it writes this railswitch's extension to a folder and prints it. In Firefox or Zen, open <code>about:debugging</code>, This Firefox, <strong>Load Temporary Add-on</strong>, and pick that folder's <code>manifest.json</code> (it stays until the browser restarts).</p>
+</details>
 <p class="note"><strong>Token:</strong> paste it once into the extension's settings. <strong>New token</strong> stops the old one at once.</p>
 <code class="ext-token mono" id="ext-token" hidden></code>
 <div class="btns"><button type="button" class="ln" data-ext-token="/machine/extension-token">Show token</button><button type="button" class="ln" data-ext-copy hidden>Copy</button><button type="button" class="ln danger" data-ext-token-new="/machine/extension-token/new">New token</button></div>
-</section>
-<section class="card" id="recordings">
-<h2>Recordings</h2>
+</div></section>
+
+<section class="fold">{{template "fold-hd" (.Fold "recordings")}}
+<div class="spanel fold-body" id="recordings" data-spanel="recordings" hidden>
 <p class="note">A recorded request (the extension's <strong>Record</strong>) is transcribed and its frames taken on this machine, offline, by the transcription image: about 1.4 GB, built the first time a recording is processed. <strong>Prepare recordings</strong> builds it now, so the first recording doesn't wait; it does nothing once built. <code>railswitch machine</code> says whether it is. See <code>docs/recordings.md</code>.</p>
 <form method="post" action="/machine/recordings/prepare" data-post data-show-job><div class="btns"><button class="ln">Prepare recordings</button></div></form>
-</section>
-<section class="card" id="orchestrator-config">
-<h2>Orchestrator config</h2>
+</div></section>
+
+<section class="fold">{{template "fold-hd" (.Fold "orchestrator-config")}}
+<div class="spanel fold-body" id="orchestrator-config" data-spanel="orchestrator-config" hidden>
 <p class="note">The skills, instructions and settings that every project's orchestrator starts with. Change them inside an orchestrator and save them from its page, or put files here yourself, laid out as in the agent's home. An orchestrator takes them when it next starts. See <code>docs/orchestrator.md</code>.</p>
 {{if .OrchError}}<p class="red set-error">{{.OrchError}}</p>
 {{end}}{{range .Orch.Packages}}<p><code>{{.Path}}</code></p>
 <p>Skills: {{range $i, $s := .Skills}}{{if $i}}, {{end}}<span class="mono">{{$s}}</span>{{else}}<span class="muted">none</span>{{end}}{{with .Files}}<br>Files: {{range $i, $f := .}}{{if $i}}, {{end}}<span class="mono">{{$f}}</span>{{end}}{{end}}</p>
 {{else}}{{with .Orch.Path}}<p class="muted">Nothing yet. An orchestrator's first start makes its folder in <code>{{.}}</code>.</p>
-{{end}}{{end}}</section>
-<section class="card">
-<h2>Library signers</h2>
+{{end}}{{end}}</div></section>
+
+<section class="fold">{{template "fold-hd" (.Fold "signers")}}
+<div class="spanel fold-body" id="signers" data-spanel="signers" hidden>
 <p class="note">A <strong>package library</strong> is a git repository of packs, options and agents that someone else publishes, which your projects can use (the Library page's Libraries tab). Its publisher signs it with an SSH key, and railswitch installs nothing from it until you trust that key here. You need this only if you use someone else's library; the built-in packages need no signers.</p>
+<details class="more"><summary>Distrust and Revoke</summary>
 <p class="note">Each library below lists the keys you trust for it, and a key trusted for one library never signs another. <strong>Distrust</strong> removes a key; you can trust it again. <strong>Revoke</strong> is for a key that is lost or compromised: it is never trusted again for that library.</p>
+</details>
 {{if .Error}}<p class="red set-error">{{.Error}}</p>
 {{end}}{{range .Libraries}}{{$lib := .ID}}<h3 class="mono">{{.ID}}</h3>
 <table class="set-table">
@@ -43,9 +56,7 @@
 </table>
 {{if .Revoked}}<p class="note">Revoked: {{range .Revoked}}<span class="mono">{{.}}</span> {{end}}</p>
 {{end}}{{else}}{{if not .Error}}<p class="muted">No libraries have trusted keys.</p>
-{{end}}{{end}}</section>
-<section class="card">
-<h2>Trust a signer's key</h2>
+{{end}}{{end}}<h2>Trust a signer's key</h2>
 <p class="note">Usually you don't need this form: when you add a library, the Library page shows its signer's fingerprint with <strong>Trust this key</strong>, after you check the fingerprint with the publisher. Use this form when the publisher gives you their public key instead, as a <code>.pub</code> file or a line of text.</p>
 <form method="post" action="{{.AddURL}}" class="new-form" data-job="signer-add">
 <label class="field">Library id <input name="library" class="mono" required autocomplete="off" spellcheck="false" maxlength="200" pattern="[a-z0-9][a-z0-9._/\-]*" placeholder="github.com/acme/lib"></label>
@@ -53,9 +64,10 @@
 <div class="btns"><button class="ln main">Trust this key</button></div>
 </form>
 <p class="note">The library id is the one the publisher gives you, as the Library page shows it. Paste the key's one line, from <code>ssh-…</code> to the end. It goes to <code>railswitch signer add</code> on stdin.</p>
-</section>
-<section class="card" id="templates">
-<h2>Templates</h2>
+</div></section>
+
+<section class="fold">{{template "fold-hd" (.Fold "templates")}}
+<div class="spanel fold-body" id="templates" data-spanel="templates" hidden>
 <p class="note">What a new project can start from. A template brings a pack, its options and the project's own lines, never an editor or agents.</p>
 {{if .TemplatesError}}<p class="red set-error">{{.TemplatesError}}</p>
 {{else}}<table class="set-table">
@@ -70,20 +82,20 @@
 <div class="btns"><button class="ln main">Review</button></div>
 </form>
 <p class="note">A folder from <code>template export --to</code>. You see every file, flagged lines included, before anything is saved.</p>
-</section>
-<section class="card" id="office">
-<h2>Office set</h2>
+</div></section>
+
+<section class="fold">{{template "fold-hd" (.Fold "office")}}
+<div class="spanel fold-body" id="office" data-spanel="office" hidden>
 <p class="note">The Virtual Office's look. Add one with <code>railswitch office set add &lt;folder&gt;</code>; a piece a set lacks is drawn as a box.</p>
 {{if .OfficeError}}<p class="red set-error">{{.OfficeError}}</p>
 {{else}}<form method="post" action="/machine/office/use" class="new-form" data-job="office-use">
 <label class="field">Set <select name="name">{{range .OfficeSets}}<option value="{{.Name}}"{{if eq .Name $.OfficeActive}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
 <div class="btns"><button class="ln main">Use this set</button></div>
 </form>
-{{end}}</section>
-</section>
-<section class="pane">
+{{end}}</div></section>
+
+</div>
 {{template "jobs" .Jobs}}
-</section>
 </main>
 {{template "common-dialogs" .}}
 </body>

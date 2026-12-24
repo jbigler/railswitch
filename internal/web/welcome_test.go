@@ -19,7 +19,7 @@ func TestWelcome(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	body := w.Body.String()
-	contains(t, "welcome", body, `data-view="welcome"`, `id="checks" data-checks`,
+	contains(t, "welcome", body, `data-view="welcome"`, `id="checks">`, `<div data-checks>`,
 		`<form method="get" action="/new"`, `name="repo"`,
 		`<form method="get" action="/machine/templates/import"`, `<input type="hidden" name="next" value="new">`, `name="dir"`,
 		`href="/new?template=rails-pg%402"`, "<dt>Prefix</dt>", "<dt>Secrets</dt>",
@@ -65,7 +65,7 @@ func TestChecks(t *testing.T) {
 
 	// The Machine page has the box, filled by the page's script.
 	g := signersFixture(t)
-	contains(t, "machine page", g.do(req("GET", "/machine", nil)).Body.String(), `id="checks" data-checks`)
+	contains(t, "machine page", g.do(req("GET", "/machine", nil)).Body.String(), `id="checks" data-spanel="checks" hidden>`, `<div data-checks>`)
 }
 
 // TestTemplateImportNext: from the welcome page (?next=new) the review

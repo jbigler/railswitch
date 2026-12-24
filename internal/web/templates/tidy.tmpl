@@ -3,38 +3,37 @@
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-view="tidy">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left">
-<div class="crumb"><a href="/p/{{.Prefix}}">← {{.Prefix}}</a></div>
-<h1>Tidy</h1>
+<main class="sheet settings">
+<div class="set-hd"><h1>Tidy</h1></div>
 <div id="tidy-body" data-src="{{.URL}}/items"><p class="muted"><span class="spin" aria-hidden="true"></span> Working out what could go: reading worktrees, PR states and image sizes…</p></div>
-</section>
-<section class="pane">
 {{template "jobs" .Jobs}}
-</section>
 </main>
 {{template "common-dialogs" .}}
 </body>
 </html>
 {{end}}
 {{define "tidy-body"}}<div id="tidy-body">
-<p class="note">What could go: worktrees whose PR is merged or closed, or stopped over {{.Days}} days, images no worktree uses, and branches no worktree has checked out whose upstream is gone, whose PR is done or that are merged. Each is checked again when it is removed. Only a clean worktree whose PR is done, an unused image and a merged branch start ticked; a worktree that is only idle, a dirty one (uncommitted changes) and an unmerged branch you tick yourself.</p>
+<p class="note">What could go. Only what is safe to remove starts ticked, and nothing goes before you confirm it.</p>
 {{if .Error}}<p class="red set-error">{{.Error}}</p>
 {{end}}{{if .Warnings}}<div class="warnings">{{range .Warnings}}<p class="yellow">{{.}}</p>
 {{end}}</div>
 {{end}}<section class="card">
 <h2>Candidates <span class="muted">{{.Total}}</span></h2>
 <form method="post" action="{{.URL}}" data-job="tidy">
-<table class="set-table">
+<table class="set-table stack">
 <thead><tr><th></th><th>Item</th><th>Why</th><th>Size</th><th></th></tr></thead>
 <tbody>
 {{range .Items}}<tr><td><input type="checkbox" name="{{if .Dirty}}dirty{{else}}id{{end}}" value="{{.ID}}"{{if .Ticked}} checked{{end}} aria-label="Remove {{.Name}}" data-gone="{{.Gone}}"></td><td class="mono">{{if eq .Kind "worktree"}}{{.Name}}{{if .Branch}} <span class="muted">{{.Branch}}</span>{{end}}{{else if eq .Kind "branch"}}<span class="muted" title="A local branch">⎇</span> {{.Name}}{{else}}{{.Name}}{{end}}</td><td>{{.Why}}{{if .Idle}} <span class="muted">{{.Idle}}</span>{{end}}</td><td class="mono size">{{if ne .Kind "branch"}}{{.Size}}{{end}}</td><td>{{if and .Dirty (eq .Kind "branch")}}<span class="chip yellow" title="Commits that aren't merged go with it">unmerged</span>{{else if .Dirty}}<span class="chip yellow" title="Uncommitted changes or untracked files">dirty</span>{{end}}</td></tr>
 {{else}}<tr><td colspan="5" class="muted">Nothing to tidy.</td></tr>
 {{end}}</tbody>
 </table>
-{{if .Items}}<label class="check"><input type="checkbox" name="confirm" value="1"> Discard their changes: a dirty worktree I tick goes with its uncommitted work and its nvim and agent homes, an unmerged branch with its commits</label>
-<button class="ln danger">Remove selected</button>
+{{if .Items}}<div class="br-rm"><label class="check"><input type="checkbox" name="confirm" value="1"> Discard their changes: a dirty worktree I tick goes with its uncommitted work and its nvim and agent homes, an unmerged branch with its commits</label>
+<button class="ln danger">Remove selected</button></div>
 {{end}}</form>
-<p class="note">A worktree goes as <code>wt rm</code> removes it (its containers, volumes and checkout; the branch stays in git); an image as <code>podman rmi &lt;name&gt;</code>; a branch from this machine only, never from origin (the Branches page can delete it there too).</p>
 </section>
+<details class="more"><summary>What is listed, and what goes with it</summary>
+<p class="note">Listed: worktrees whose PR is merged or closed, or stopped over {{.Days}} days; images no worktree uses; branches no worktree has checked out whose upstream is gone, whose PR is done or that are merged.</p>
+<p class="note">Ticked: a clean worktree whose PR is done, an unused image and a merged branch. A worktree that is only idle, a dirty one (uncommitted changes) and an unmerged branch you tick yourself. Each is checked again when it is removed.</p>
+<p class="note">A worktree goes as <code>wt rm</code> removes it: its containers, volumes and checkout; the branch stays in git. An image goes as <code>podman rmi &lt;name&gt;</code>. A branch goes from this machine only, never from origin; the Branches page can delete it there too.</p>
+</details>
 </div>{{end}}

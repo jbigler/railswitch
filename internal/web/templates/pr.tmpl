@@ -6,8 +6,7 @@ escaped here; data-md bodies get their Markdown as text nodes (app.js). */}}
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-view="pr">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left prpage">
+<main class="sheet settings prpage">
 <div class="crumb"><a href="{{.Back}}">← {{.Slug}}</a></div>
 {{if .Error}}<h1>Pull request</h1>
 <p class="red set-error">{{.Error}}</p>
@@ -27,11 +26,8 @@ escaped here; data-md bodies get their Markdown as text nodes (app.js). */}}
 </form>{{end}}
 </div>{{end}}
 
+<div class="pr-cols"><div class="card">
 {{if .Body}}<section class="pr-body"><div class="md" data-md>{{.Body}}</div></section>{{end}}
-
-<h2>Checks <span class="muted">{{len .CheckRuns}}</span></h2>
-{{if .CheckRuns}}<ul class="pr-checks">{{range .CheckRuns}}<li><span class="pr-{{.State}}">{{if eq .State "pass"}}✓{{else if eq .State "fail"}}✗{{else if eq .State "pending"}}●{{else}}–{{end}}</span> {{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Name}}</a>{{else}}{{.Name}}{{end}}{{if .Workflow}} <span class="muted">{{.Workflow}}</span>{{end}}</li>{{end}}</ul>
-{{else}}<p class="muted">No checks.</p>{{end}}
 
 <h2>Review threads <span class="muted">{{$.Unresolved}} unresolved of {{len $.Threads}}</span></h2>
 {{if $.Unresolved}}<form method="post" action="{{$.ActURL}}/agent" data-job="pr"><input type="hidden" name="number" value="{{.Number}}"><button class="ln main" title="One request for {{$.Slug}}'s agent: it gets it when it is free, and is started when it is off">Send all unresolved to the agent</button></form>{{end}}
@@ -54,14 +50,17 @@ escaped here; data-md bodies get their Markdown as text nodes (app.js). */}}
 <form method="post" action="{{$.ActURL}}/comment" data-job="pr" class="pr-reply"><input type="hidden" name="number" value="{{.Number}}"><textarea name="body" rows="3" placeholder="Comment on the PR…" required></textarea><button class="ln">Comment</button></form>
 {{if eq .State "open" "draft"}}<form method="post" action="{{$.ActURL}}/review" data-job="pr" class="pr-reply pr-review"><input type="hidden" name="number" value="{{.Number}}"><textarea name="body" rows="3" placeholder="Review summary (optional to approve)…"></textarea>
 <div class="btns"><span class="muted">Review:</span><button class="ln" name="verdict" value="comment">Comment only</button><button class="ln" name="verdict" value="request-changes">Request changes</button><button class="ln main" name="verdict" value="approve">Approve</button></div></form>{{end}}
+</div>
+<aside class="card">
+<h2>Checks <span class="muted">{{len .CheckRuns}}</span></h2>
+{{if .CheckRuns}}<ul class="pr-checks">{{range .CheckRuns}}<li><span class="pr-{{.State}}">{{if eq .State "pass"}}✓{{else if eq .State "fail"}}✗{{else if eq .State "pending"}}●{{else}}–{{end}}</span> {{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Name}}</a>{{else}}{{.Name}}{{end}}{{if .Workflow}} <span class="muted">{{.Workflow}}</span>{{end}}</li>{{end}}</ul>
+{{else}}<p class="muted">No checks.</p>{{end}}
 
 <h2>Files <span class="muted">{{len .Files}}</span></h2>
 <ul class="pr-files">{{range .Files}}<li><span class="green">+{{.Additions}}</span> <span class="red">−{{.Deletions}}</span> <code>{{.Path}}</code>{{if ne .Change "modified"}} <span class="muted">{{.Change}}</span>{{end}}</li>{{end}}</ul>
+</aside></div>
 {{end}}{{end}}
-</section>
-<section class="pane">
 {{template "jobs" .Jobs}}
-</section>
 </main>
 {{template "common-dialogs" .}}
 </body>

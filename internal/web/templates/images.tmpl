@@ -3,16 +3,15 @@
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-view="images">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left">
-<div class="crumb"><a href="/p/{{.Prefix}}">← {{.Prefix}}</a></div>
-<h1>Images</h1>
-<form class="sopt wt-pick" method="get"><label class="sopt-key" for="wt-pick">Worktree</label><select id="wt-pick" name="wt" class="mono" data-submit>{{range .Worktrees}}<option value="{{.Slug}}"{{if .Current}} selected{{end}}>{{.Slug}}</option>{{end}}</select></form>
-<p class="note">The project's images, in build order. The files are the project's: an edit applies to every worktree. The worktree picks only the tags shown, since they carry versions read from its branch (Ruby, Node). Every RUN line runs on this machine during the build, outside the firewall.</p>
+<main class="sheet settings">
+<div class="set-hd"><h1>Images</h1>
+<form class="sopt wt-pick" method="get"><label class="sopt-key" for="wt-pick">Worktree</label><select id="wt-pick" name="wt" class="mono" data-submit>{{range .Worktrees}}<option value="{{.Slug}}"{{if .Current}} selected{{end}}>{{.Slug}}</option>{{end}}</select></form></div>
+<p class="note">The project's images, in build order. An edit applies to every worktree. Every RUN line runs on this machine during the build, outside the firewall.</p>
 {{if .Error}}<p class="red set-error">{{.Error}}</p>
 {{end}}{{if .Warnings}}<div class="warnings">{{range .Warnings}}<p class="yellow">{{.}}</p>
 {{end}}</div>
-{{end}}<section class="spanel chain-box">
+{{end}}<section class="spanel card chain-box">
+<p class="note">The worktree picks only the tags shown: they carry versions read from its branch (Ruby, Node).</p>
 <table class="set-table chain">
 <thead><tr><th>Step</th><th>Kind</th><th>File</th><th>Image</th><th></th></tr></thead>
 <tbody>
@@ -27,10 +26,7 @@
 <button class="ln">Create</button>
 </form>
 </section>
-</section>
-<section class="pane">
 {{template "jobs" .Jobs}}
-</section>
 </main>
 {{template "common-dialogs" .}}
 </body>

@@ -7,10 +7,15 @@ Check of the text as it is now. */}}
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-view="editor">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left">
-<div class="crumb"><a href="{{.Back}}">← {{.BackText}}</a></div>
-<h1 class="mono ed-file">{{.File}}{{if .Kind}} <span class="chip">{{.Kind}}</span>{{end}}{{if .ReadOnly}} <span class="chip">built in · read-only</span>{{end}}{{if .New}} <span class="chip">new file</span>{{end}}</h1>
+<main class="sheet settings{{if .DefaultRef}} two by-file{{end}}">
+<div class="set-hd"><div><div class="crumb"><a href="{{.Back}}">← {{.BackText}}</a></div>
+<h1 class="mono ed-file">{{.File}}{{if .Kind}} <span class="chip">{{.Kind}}</span>{{end}}{{if .ReadOnly}} <span class="chip">built in · read-only</span>{{end}}{{if .New}} <span class="chip">new file</span>{{end}}</h1></div>
+{{if .DeleteURL}}<span class="sp"></span><form method="post" action="{{.DeleteURL}}" data-job="delete" data-confirm="Delete {{.File}}?" data-next="{{.Back}}" class="ed-delete">
+<input type="hidden" name="hash" value="{{.Hash}}">
+<button class="ln danger">Delete file</button>
+</form>
+{{end}}</div>
+<section>
 {{if .Error}}<p class="red set-error">{{.Error}}</p>
 {{else}}{{if .Notice}}<p class="yellow notice">{{.Notice}}</p>
 {{end}}<form method="post" action="{{.SaveURL}}" id="editor" class="editor" autocomplete="off"{{if .CheckURL}} data-check="{{.CheckURL}}"{{end}}{{if .CheckRequired}} data-check-required{{end}}{{if .AckText}} data-ack-required{{end}}>
@@ -24,19 +29,13 @@ Check of the text as it is now. */}}
 {{end}}<div class="btns"><a class="ln dim" href="{{.Back}}">Cancel</a><button class="ln main" data-save{{if or .AckText .CheckRequired}} disabled{{end}}>Save</button></div>
 {{end}}</form>
 {{end}}</section>
-<section class="pane">
 {{if .DefaultRef}}<section class="card">
 <h2>Changes from the default ({{.DefaultRef}})</h2>
 {{if .Diff}}<pre class="out mono">{{.Diff}}</pre>
 {{else}}<p class="note">Same as the default.</p>
 {{end}}<form method="post" action="{{.ResetURL}}" data-job="reset" data-confirm="Replace this file with the default from {{.DefaultRef}}? Your changes to it are lost."><button class="ln danger">Reset to default</button></form>
 </section>
-{{end}}{{if .DeleteURL}}<form method="post" action="{{.DeleteURL}}" data-job="delete" data-confirm="Delete {{.File}}?" data-next="{{.Back}}" class="ed-delete">
-<input type="hidden" name="hash" value="{{.Hash}}">
-<button class="ln danger">Delete file</button>
-</form>
 {{end}}{{template "jobs" .Jobs}}
-</section>
 </main>
 {{template "common-dialogs" .}}
 </body>

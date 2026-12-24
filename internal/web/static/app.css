@@ -75,7 +75,7 @@ kbd{border:1px solid var(--border);border-radius:5px;padding:0 5px;background:va
 .msgbar.conn{color:var(--red);font-weight:700}
 
 /* List */
-.grid{display:grid;grid-template-columns:1.25fr 1fr;min-height:calc(100vh - 46px)}
+.grid{display:grid;min-height:calc(100vh - 46px)}
 .left{border-right:1px solid var(--border);overflow-x:auto}
 .tb{display:flex;gap:6px;align-items:center;padding:8px 12px;color:var(--muted)}
 .tb form{display:inline}
@@ -92,6 +92,11 @@ tbody tr{cursor:pointer}
 tr.sel td{background:var(--sel)}
 .br{color:var(--purple)}
 .note{color:var(--muted);font-size:14px;padding:6px 0}
+
+/* Every field. :where weighs nothing, so a place's own rule needs only what
+   differs; the Whiteboard's editor brings its own. */
+:where(body:not(.board-edit)) :where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range]),select,textarea){min-height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-weight:400}
+:where(input[type=search]){height:36px;padding:0 14px;border-radius:18px}
 
 /* State colours (spec "State colours") */
 .green{color:var(--green)}
@@ -146,7 +151,7 @@ tr.sel td{background:var(--sel)}
 .dlg h2{margin:0 0 10px;font-size:20px}
 .dlg h3{margin:4px 0;font-size:14px;text-transform:capitalize}
 .dlg label{display:block;margin:8px 0}
-.dlg input:not([type=checkbox]):not([type=color]),.dlg select{display:block;width:100%;margin-top:3px;padding:4px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
+.dlg input:not([type=checkbox]):not([type=color]),.dlg select{display:block;width:100%;margin-top:3px}
 .dlg label.check input{margin-right:6px}
 .btns{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}
 .projects,.pal-list,.proj-wts{list-style:none;margin:8px 0;padding:0}
@@ -169,7 +174,6 @@ a.pal-task{color:var(--text);text-decoration:none}
 
 /* Settings */
 .settings h1{font-size:28px;line-height:1.1;margin:0 0 6px}
-.set-left{padding:18px 24px}
 .crumb a{color:var(--muted);text-decoration:none}
 .set-error{white-space:pre-wrap}
 .card{border-radius:14px;padding:16px 20px;margin:12px 0;background:var(--card)}
@@ -189,12 +193,12 @@ a.pal-task{color:var(--text);text-decoration:none}
 .chip.yellow{color:var(--yellow);border-color:var(--yellow)}
 .chip.red{color:var(--red);border-color:var(--red)}
 .set-table td{white-space:normal}
-.set-table input:not([type=checkbox]):not([type=radio]),.srow .task-cmd,.nvim-grid input,.add-row input,.secret-form input:not([type=checkbox]):not([type=radio]),.toml{padding:3px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
 .set-table .env-value,.set-table .task-cmd{width:100%}
 .set-table .addr{overflow-wrap:anywhere}
 .set-table tr.staged td{background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
 .set-table tr.removed td{text-decoration:line-through;color:var(--muted)}
-.add-row{display:flex;gap:6px;margin-top:8px}
+.add-row{display:flex;gap:6px;align-items:center;margin-top:8px}
+:is(.add-row,.br-bar,.br-rm) .ln{margin:0}
 .add-row input{flex:1;min-width:0}
 .add-row label.fresh{display:flex;gap:4px;align-items:center;white-space:nowrap}.add-row label.fresh input{flex:none}
 .secret-form{display:flex;gap:6px;align-items:center}
@@ -224,7 +228,8 @@ form.secret-form.secret-fields input[name=name],form.secret-form.secret-fields i
 .diff summary{cursor:pointer;color:var(--blue);margin-top:8px}
 
 /* Images, library, editor */
-.wt-pick{max-width:26rem;margin:8px 0}
+.wt-pick .sopt-key{flex:none}
+.wt-pick select{min-width:14rem}
 .tag-cell{overflow-wrap:anywhere}
 .chain td.file,.chain td:nth-child(-n+2){white-space:nowrap}
 .chain .tag-cell .muted{font-size:12px}
@@ -269,13 +274,11 @@ body[data-view=notes] .ed-file{font-size:16px;line-height:1.3;margin-bottom:6px}
 .lib-list.striped li.cur a{background:var(--sel)}
 .add-row .lib-as{flex:0 1 12rem}
 .readme{white-space:pre-wrap;max-height:40vh}
-.add-row select{padding:3px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
 
 /* New project */
 .new-form label.field{display:block;margin:8px 0;color:var(--muted)}
-.new-form label.field input{display:block;width:100%;margin-top:3px;color:var(--text)}
-.new-form input:not([type=checkbox]):not([type=radio]),.new-form select{padding:4px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
-.new-form input:invalid:not(:placeholder-shown){border-color:var(--red)}
+.new-form label.field :is(input,textarea,select){display:block;width:100%;margin-top:3px}
+.new-form input:user-invalid{border-color:var(--red)}
 .hint{display:block;font-size:12px;margin-top:2px}
 .btns.start{justify-content:flex-start}
 .new-form label.check{display:block;margin:6px 0}
@@ -385,6 +388,8 @@ body[data-tab=terminals][data-no-terms] #terms-none { display: block; }
 html { scroll-padding-top: var(--hd-h, 0px); }
 /* The PR page (D152). */
 .prpage h2{margin-top:1.4rem}
+.pr-cols>.card>:is(h2,section):first-child{margin-top:0}
+@media (min-width:1100px){.pr-cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0 20px;align-items:start}}
 .pr-meta,.pr-status{margin:.3rem 0}
 .pr-actions{margin:.8rem 0;flex-wrap:wrap}
 .pr-merge{display:flex;gap:.4rem;align-items:center}
@@ -405,8 +410,10 @@ html { scroll-padding-top: var(--hd-h, 0px); }
 .pr-tc{margin:.4rem 0}
 .pr-tactions{display:flex;gap:.4rem;margin:.4rem 0}
 .pr-reply{display:flex;gap:.4rem;align-items:flex-start;margin:.4rem 0}
-.pr-reply textarea{flex:1;font:inherit}
+.pr-reply textarea{flex:1}
 .pr-review{flex-wrap:wrap}
+.pr-review textarea{flex-basis:100%}
+.pr-actions form{margin:0}
 .pr-review .btns{display:flex;gap:.4rem}
 /* D161: a running service's memory against its limit (stats.js) */
 .svc .mem{display:block;width:3.5rem;height:6px;margin-top:2px;background:var(--bg2);border:1px solid var(--border);border-radius:3px;overflow:hidden}
@@ -455,9 +462,6 @@ body:not([data-tab=agent]) .wt .usage-card{display:none}
 .set-table td.size{white-space:nowrap}
 #note textarea{display:block;width:100%;box-sizing:border-box}
 
-/* A page of a form and its jobs: the jobs stay in view while the form
-   scrolls (wide windows; a narrow one stacks the columns). */
-@media (min-width:801px){.grid.settings>.pane{position:sticky;top:var(--hd-h,0px);align-self:start;max-height:calc(100vh - var(--hd-h,0px));overflow-y:auto}}
 /* Narrow windows (docs/dashboard.md): one column; the project page shows
    the list or a worktree's detail, as data-pane says. */
 .back{display:none}
@@ -747,21 +751,31 @@ body:where([data-tab]:not([data-tab=overview])) .wt [data-panel]{display:none} /
 body[data-tab=agent] .wt [data-panel=agent],body[data-tab=tests] .wt [data-panel=tests],body[data-tab=jobs] .wt [data-panel=jobs]{display:block;grid-column:1/-1}
 body[data-tab=jobs] .wt .jobs .none{display:block}
 
-/* a pane of jobs is narrow; one that shows a package, a note or a review keeps .grid's split */
-@media (min-width:801px){.grid.settings:not(:has(>.pane>:is(.card,.editor))){grid-template-columns:minmax(0,1fr) 340px}}
 .set-hd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px}
 .set-hd :is(h1,.ln){margin:0}
 .set-proj{margin:0;color:var(--muted)}
 .set-proj b{color:var(--text)}
-.set-left>.note{padding:6px 0}
 .set-hd .tabs{padding:0}
 .stabs button[aria-pressed=true]{background:var(--text);color:var(--bg)}
-.set-hd input[type=search]{height:36px;width:240px;padding:0 14px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);font:inherit}
-/* Settings and the Library (D315): a page of rows, each with what it holds
+.set-hd input[type=search]{width:240px}
+/* Settings and the Library (D315), and every page but the worktrees' (D318):
+   a page of rows, each with what it holds
    in a few words, and the open one's contents under its heading. */
 .sheet{max-width:1440px;margin:0 auto;padding:18px 24px 28px}
 .sheet>.note,.sheet [data-spanel]>.note{padding:0 0 10px}
+:is(.sheet,.sheet>section,.sheet>[id$=-body],.sheet .card)>.note{margin:0;padding:0 0 12px}
+.sheet .note,.md{max-width:75ch}
 .sheet .jobs .none{display:none}
+/* A list beside what it opens (Notes), or a form beside what comes of it (the editor, New project). */
+@media (min-width:801px){
+.two{display:grid;grid-template-columns:clamp(16rem,30vw,400px) minmax(0,1fr);gap:0 20px;align-items:start}
+.two.by-file{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.two.halves{grid-template-columns:min(50%,46rem) minmax(0,1fr)}
+.two>:is(.set-hd,.note,.jobs){grid-column:1/-1}
+.two>.card,.halves form>.card:first-child{margin-top:0}
+.two>:is(.note-open,.review){position:sticky;top:calc(var(--hd-h,0px) + 12px);max-height:calc(100vh - var(--hd-h,0px) - 24px);overflow-y:auto}
+}
+[data-view=machine] .fold-body :is(.new-form,.btns){justify-content:flex-start;max-width:40rem}
 .sheet>.jobs:has(.job){margin:14px 0;padding:14px 20px;border-radius:14px;background:var(--card)}
 .sheet>.jobs .lbl{margin-top:0}
 .folds{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;overflow-anchor:none}
@@ -786,7 +800,7 @@ body[data-tab=jobs] .wt .jobs .none{display:block}
 .fold-body h2{margin:16px 0 8px;font-size:16px;font-weight:600}
 .fold-cols>section>:first-child{margin-top:0}
 .fold-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:0 32px}
-.spanel.fold-body>:not(.fw-two){max-width:76rem}
+:where(.spanel.fold-body>:not(.fw-two)){max-width:76rem}
 .adds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(26rem,100%),1fr));gap:12px;align-items:start}
 .adds[hidden]{display:none}
 .adds .add-row{flex-wrap:wrap}
@@ -863,7 +877,7 @@ details.more summary{cursor:pointer;color:var(--blue);font-weight:700}
 .sopts:empty{display:none}
 .sopt,.tool-start-pick{display:flex;align-items:center;gap:10px}
 .sopt-key{flex:0 0 7rem}
-.sopt select,.tool-start-pick select{flex:1;min-width:0;padding:5px 6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px}
+.sopt select,.tool-start-pick select{flex:1;min-width:0}
 .tool-start-pick.staged select,.sopt.staged select{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
 .ln.rm{background:none;border-color:transparent;color:var(--muted);font-weight:600}
 .ln.rm:hover{color:var(--red);border-color:var(--border)}
@@ -877,9 +891,7 @@ details.more summary{cursor:pointer;color:var(--blue);font-weight:700}
 .set-table td.num{text-align:right}
 .set-table td.pick{width:24px}
 .cmd-row{display:grid;grid-template-columns:minmax(8rem,16rem) minmax(0,1fr);gap:12px;align-items:start;margin:10px 0}
-.cmd-row textarea{width:100%;padding:6px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;resize:vertical;field-sizing:content;min-height:2.2em}
-.cmd-row textarea:placeholder-shown{background:var(--bg);border-style:dashed}
-.add-row input:placeholder-shown{background:var(--bg);border-style:dashed}
+.cmd-row textarea{width:100%;resize:vertical;field-sizing:content;min-height:2.2em}
 .fw-hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:14px}
 .fw-hd h3{margin:0}
 .fw-hd .ln{margin:0}
@@ -1019,7 +1031,7 @@ starts at the top of its row. */
 .req-acts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;margin-top:6px}
 .req-edit>summary{display:inline-block;list-style:none}
 .req-edit[open]{flex-basis:100%}
-.req-new textarea,.req-edit textarea,.req-answer textarea{display:block;width:100%;margin:6px 0;font:inherit}
+.req-new textarea,.req-edit textarea,.req-answer textarea{display:block;width:100%;margin:6px 0}
 .req-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:inherit}
 .req-shots{display:flex;flex-wrap:wrap;gap:8px}
 .req-shots img{max-width:16rem;max-height:10rem;border:1px solid var(--border);border-radius:6px;background:var(--bg2)}
@@ -1050,6 +1062,7 @@ body.board-edit{margin:0;height:100vh;display:flex;flex-direction:column;backgro
 .welcome-terms{margin:0;padding:0 12px}
 .welcome-terms dt{font-weight:700;margin-top:8px}
 .welcome-terms dd{margin:2px 0 0;color:var(--muted)}
+[data-checks]>p{margin-top:0}
 .checks{list-style:none;margin:6px 0;padding:0}
 .checks li{padding:4px 0 4px 20px;position:relative;overflow-wrap:anywhere}
 .check-mark{position:absolute;left:2px}
@@ -1065,6 +1078,17 @@ body.board-edit{margin:0;height:100vh;display:flex;flex-direction:column;backgro
 .br-bar form{display:inline}
 .br-filter{flex:1 1 12em;max-width:24em;min-width:0}
 .br-table td.bn{overflow-wrap:anywhere}
+/* On a phone a row of Branches or Tidy is its name with the rest under it. */
+@media (max-width:800px){
+.stack thead{display:none}
+.stack tr{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:9px 0 9px 30px;border-bottom:1px solid var(--border)}
+.stack tbody td{padding:0;border:0;overflow-wrap:anywhere}
+.stack td:is(:empty,:has(>.dash)){display:none}
+.stack td:first-child{position:absolute;top:9px;left:0}
+.stack td:nth-child(2){flex:1 0 100%}
+.stack tr:has(.act>*) td:nth-child(2){flex:1 1 calc(100% - 60px)}
+.stack td:not(:nth-child(-n+2),.act){order:1}
+}
 .br-rm{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:8px}
 
 /* The Orchestrator page (D280): its terminal beside the proposals' cards */
@@ -1083,7 +1107,7 @@ body.board-edit{margin:0;height:100vh;display:flex;flex-direction:column;backgro
 .pcard{border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:var(--card);overflow-wrap:anywhere}
 .pcard h3{margin:0 0 6px}
 .pcard .lbl{display:block;margin:10px 0 4px}
-.pcard textarea,.pcard .lbl input{display:block;width:100%;margin-top:4px;padding:6px 8px;font-family:inherit;font-size:14px;line-height:1.45;text-transform:none;letter-spacing:normal;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px}
+.pcard textarea,.pcard .lbl input{display:block;width:100%;margin-top:4px;font-size:14px;line-height:1.45}
 .pcard textarea{resize:vertical;field-sizing:content;min-height:4em} /* the whole text shows */
 .pcard blockquote,.pcard .ptext{white-space:pre-wrap;margin:4px 0;padding:6px 10px;border-left:3px solid var(--border)}
 @media (max-width:800px){.grid.orch{grid-template-columns:minmax(0,1fr)}.grid.orch>.left{position:static;height:70vh}}

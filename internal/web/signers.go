@@ -80,6 +80,40 @@ type machineView struct {
 	OfficeError    string
 }
 
+// Fold is the heading of the section key, as Settings' are (D315).
+func (v machineView) Fold(key string) foldView {
+	f := foldView{Key: key}
+	failed := ""
+	switch key {
+	case "checks":
+		f.Label, f.Sum = "Your machine", "Checking…" // app.js says what came out
+	case "extension":
+		f.Label, f.Sum = "Browser extension", "Annotate an app and send its agent the change"
+	case "recordings":
+		f.Label, f.Sum = "Recordings", "Transcribed on this machine, offline"
+	case "orchestrator-config":
+		n := 0
+		for _, p := range v.Orch.Packages {
+			n += len(p.Skills)
+		}
+		f.Label, f.Sum, failed = "Orchestrator config", count(n, "skill", "skills"), v.OrchError
+	case "signers":
+		n := 0
+		for _, l := range v.Libraries {
+			n += len(l.Keys)
+		}
+		f.Label, f.Sum, failed = "Library signers", count(n, "trusted key", "trusted keys"), v.Error
+	case "templates":
+		f.Label, f.Sum, failed = "Templates", count(len(v.Templates), "template", "templates"), v.TemplatesError
+	case "office":
+		f.Label, f.Sum, failed = "Office set", v.OfficeActive, v.OfficeError
+	}
+	if failed != "" {
+		f.Sum, f.Warn = "Unavailable", true
+	}
+	return f
+}
+
 type signerLibView struct {
 	ID      string
 	Serial  int

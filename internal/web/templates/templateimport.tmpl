@@ -6,8 +6,7 @@ acknowledgement when anything is flagged. */}}
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-view="import">
 {{template "top" .}}
-<main class="grid settings">
-<section class="left set-left">
+<main class="sheet settings">
 <div class="crumb"><a href="{{.Back}}">← {{.BackText}}</a></div>
 <h1>{{.Heading}}</h1>
 <p class="note">{{.Intro}}</p>
@@ -25,10 +24,7 @@ acknowledgement when anything is flagged. */}}
 {{end}}{{if .Restart}}<label class="check"><input type="checkbox" name="restart" value="1"> Restart after importing: <span class="mono">{{.Restart}}</span></label>
 {{end}}<div class="btns"><a class="ln dim" href="{{.Back}}">Cancel</a><button class="ln main" data-accept{{if .AckText}} disabled{{end}}>Import</button></div>
 </form>
-{{end}}</section>
-<section class="pane">
-{{template "jobs" .Jobs}}
-</section>
+{{end}}{{template "jobs" .Jobs}}
 </main>
 {{template "common-dialogs" .}}
 </body>

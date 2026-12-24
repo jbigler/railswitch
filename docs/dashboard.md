@@ -186,8 +186,8 @@ checkboxes wrap under its command together, and an add row wraps.
   page's, so a live update keeps it), `↻` (Refresh PRs) and `+ New`;
   the sort bar; then the worktrees in three groups, each headed with
   its count and left out when empty: **Needs you** (its agent needs
-  permission, asks a question or waits for a reply, or the worktree
-  failed), **Running** (up or partial) and **Stopped** (the rest),
+  permission, asks a question or waits for a reply, its request needs you
+  or ended without a report, or the worktree failed), **Running** (up or partial) and **Stopped** (the rest),
   each sorted by the sort bar. A row is the worktree's state as a dot (its
   word the tooltip); the name over the branch (cut short, the full name
   as its tooltip; `≡ 15/22` in a gh stack) and, under them, `◆ <what the
@@ -368,15 +368,21 @@ checkboxes wrap under its command together, and an add row wraps.
   - **Tests:** as the list says, with the exit code, time and commit,
     and **run tests**.
   - **Requests** (its own tab, D300, D260; only when the project has
-    agents, titled "Requests · N waiting" while any wait): the worktree's
+    agents, titled "Requests · needs you" while one does or ended without
+    a report, else "Requests · N waiting" while any wait): the worktree's
     requests (`docs/requests.md`) from `railswitch --json agent request
     ls`. **New request…** opens a dialog (`GET
     /p/<prefix>/<slug>/new-request`) with a text and an issue number
     field, and **Pause** or **Resume** holds the next one or lets it go.
-    Then the one in progress; the waiting in order, each with ↑, ↓,
-    **Edit** and **Remove**; and the rest with **Delete selected**. Each
+    Then the open one with **Mark done** and **Cancel** (asked first; only
+    where the agent can be interrupted, or isn't at work), and when it
+    needs you the agent's summary, a button for each suggested answer, a
+    box for your own and, without a report, **Send again**. Then the
+    waiting in order, each with ↑, ↓, **Edit** and **Remove**; and the rest
+    with their summaries, **Send again** and **Delete selected**. Each
     button is `POST /p/<prefix>/<slug>/requests/<verb>`, which runs
-    `agent request add|edit|move|pause|resume|rm` as a job. Opening a
+    `agent request
+    add|edit|move|pause|resume|answer|done|cancel|again|rm` as a job. Opening a
     processed recording loads its player and timeline (`GET
     /p/<prefix>/<slug>/request-timeline?id=`, from `agent request show`;
     the video from `request-video?id=`, by exact name with range
@@ -1381,17 +1387,20 @@ Every action is a job (below).
   starting data's **Use this worktree's data** need the database
   running: while the worktree is stopped they are greyed (#255), and the
   tab reads its content again when the worktree starts or stops.
-- **Delivering requests** (D300, D306): when an overview shows a worktree
-  with a request open, or one waiting and not paused, whose agent runs and
-  is `idle`, or its turn is over without a question to you, with a status
-  at least 5 s old, the dashboard runs `agent request next` as a job (that
-  is its label), once per status `ts` and list (a job of that worktree
-  already running: at the next overview). An agent that is off is started
-  this way only when a request was sent since (`requests.start`), once.
-  `next` checks the same again, closes the open request, and types the
-  first waiting one through `agent prompt`; an agent working, or waiting
-  on a permission or a question, is never typed into, and a delivery that
-  fails leaves the request waiting. Each delivery shows in Jobs. `next`
+- **Delivering requests** (D300, D306): when `overview`'s `requests.next`
+  says that a worktree's requests can move on, the dashboard runs `agent
+  request next` as a job (that is its label), once per agent status `ts`
+  and list (a job of that worktree already running: at the next overview).
+  They can when the open request's turn is over: its agent is `idle` or
+  `done` for 5 s, or stopped. With none open and one waiting, not paused,
+  they can when the agent is free: `idle`, or its turn over without a
+  question to you, or its last request reported done or cancelled. An
+  agent that is off is started this way only when a request was sent
+  since, once. `next` checks the same again, marks the open request from
+  the agent's report, and types the first waiting one through `agent
+  prompt`. An agent working, or waiting on a permission or a question, is
+  never typed into, and a delivery that fails leaves the request waiting.
+  Each delivery shows in Jobs. `next`
   types one line before the text, the state now of the worktree's pull
   request (D213): "Pull request status: #123 open (draft), head `abc1234`.
   Checked 14:02." (open, draft, merged with when and by whom, closed, or no
@@ -1556,7 +1565,10 @@ above an open dialog too.
   permission, has a question, is waiting for your reply, or your turn, from
   any other state: title `<project> / <worktree> needs permission` (or
   `has a question`, `is waiting for your reply`, `your turn`), body the
-  agent's message (200 characters). Clicking it focuses the tab and selects
+  agent's message (200 characters). A request that needs you or ended
+  without a report does too (`needs you`, `ended a turn without a report`),
+  with its summary; the turn that ends while a request is in progress
+  doesn't notify by itself. Clicking it focuses the tab and selects
   the worktree. One notification per transition; an agent that stays
   waiting doesn't repeat.
 - The first poll of a project after the dashboard starts is the baseline:
@@ -2067,7 +2079,9 @@ docs/json.md.
 - `railswitch agent request add [--issue <n>]` and `agent request edit
   <id>` (text on stdin), `agent request move <id> <position>`, `rm
   <id>…`, `pause`, `resume` and `next` (worktree): its requests (D300),
-  above; `overview`'s `requests` sums them up.
+  above; `overview`'s `requests` sums them up. `agent request answer <id>`
+  (text on stdin), `done <id>`, `cancel <id>` and `again <id>`: its open or
+  finished ones.
 - `railswitch --json tidy` (project) and `tidy --rm [--force] <id>...`:
   the Tidy page.
 - `railswitch [--json] pack ls`: the built-in packs, options (with slot

@@ -35,7 +35,10 @@ const (
 const (
 	Waiting    = "waiting"
 	InProgress = "in_progress"
+	NeedsYou   = "needs_you" // its agent reported that it needs the user
+	NoReport   = "no_report" // its agent's turn ended without a report
 	Done       = "done"
+	Cancelled  = "cancelled"
 )
 
 // Kinds of a request beside attachments.KindAnnotated and KindRecorded.
@@ -59,10 +62,19 @@ type Request struct {
 	Created int64  `json:"created_ms"`
 	Sent    int64  `json:"sent_ms,omitempty"`
 	Ended   int64  `json:"ended_ms,omitempty"`
+	// Reports: its agent was asked to report on it (D301). Without, it is
+	// done once the agent is free: the orchestrator's, and one given to an
+	// agent that started before it had the command.
+	Reports bool `json:"reports,omitempty"`
+	// Judged is the ts of the agent status that ended its last turn so far.
+	Judged int64 `json:"judged,omitempty"`
+	// Summary and Suggestions are what the agent said when that turn ended.
+	Summary     string   `json:"summary,omitempty"`
+	Suggestions []string `json:"suggestions,omitempty"`
 }
 
 // Finished reports whether nothing more is to come of r.
-func (r Request) Finished() bool { return r.Status == Done }
+func (r Request) Finished() bool { return r.Status == Done || r.Status == Cancelled }
 
 // Open reports whether the agent has r.
 func (r Request) Open() bool { return !r.Finished() && r.Status != Waiting }
@@ -76,8 +88,37 @@ type List struct {
 	Start bool `json:"start"`
 	// Delivered is when the last delivery started (Unix seconds): the
 	// agent's status must be newer before the next one.
-	Delivered int64     `json:"delivered"`
-	Requests  []Request `json:"requests"`
+	Delivered int64 `json:"delivered"`
+	// Free is the ts of an agent status that means the agent takes the next
+	// request, whatever it says: it reported this one done with a question at
+	// the end, or was interrupted, which no status tells.
+	Free int64 `json:"free"`
+	// Sending is the request being typed now, which can take minutes when it
+	// starts the agent.
+	Sending  string    `json:"sending,omitempty"`
+	Requests []Request `json:"requests"`
+}
+
+// Close ends open request id as status, Done or Cancelled; free is what
+// List.Free becomes, 0 to leave it.
+func (l *List) Close(id, status string, free int64) error {
+	r := l.Find(id)
+	if r == nil || !r.Open() {
+		return fmt.Errorf("agent request: the agent doesn't have %s", id)
+	}
+	r.Status, r.Ended = status, time.Now().UnixMilli()
+	if free != 0 {
+		l.Free = free
+	}
+	return nil
+}
+
+// First makes r the next to go.
+func (l *List) First(r Request) error {
+	if err := l.Add(r); err != nil {
+		return err
+	}
+	return l.Move(r.ID, 1)
 }
 
 // Open is the request the agent has, nil for none.
@@ -250,7 +291,7 @@ func Update(ws, slug string, fn func(*List) error) error {
 	if err := tomlfile.WriteAtomic(file(ws, slug), data, 0o600); err != nil {
 		return err
 	}
-	errs := []error{}
+	errs := []error{writeOpen(ws, slug, l)}
 	if err := os.Remove(oldQueueFile(ws, slug)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		errs = append(errs, err)
 	}

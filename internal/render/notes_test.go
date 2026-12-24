@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"github.com/jbigler/railswitch/internal/requests"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -89,5 +90,57 @@ func TestNotesScriptCap(t *testing.T) {
 	}
 	if n := strings.Count(string(out), "\n- note_"); n != 200 || !strings.Contains(string(out), "more notes: ls -t ~/notes") {
 		t.Errorf("%d notes listed; want 200 and the pointer to the rest", n)
+	}
+}
+
+// D301: railswitch-report writes the report beside the status file, only for
+// the request the agent has, and refuses what railswitch wouldn't take.
+func TestReportScript(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq not on PATH")
+	}
+	home := t.TempDir()
+	status := filepath.Join(home, "status", "bot.json")
+	report := ReportFile(status)
+	writeFile(t, status, "{}")
+	run := func(args ...string) (string, error) {
+		cmd := exec.Command("sh", append([]string{"-c", reportScript, "railswitch-report"}, args...)...)
+		cmd.Env = []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "RAILSWITCH_STATUS_FILE=" + status}
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	const id = "20261224-101502-a3f9"
+	if out, err := run(id, "done", "x"); err == nil || !strings.Contains(out, "you don't have request "+id) {
+		t.Errorf("no open request: %v %q", err, out)
+	}
+	writeFile(t, filepath.Join(home, "attachments", "open.json"), `{"id":"`+id+`"}`)
+	for _, bad := range [][]string{
+		{id, "done"}, {id, "finished", "x"}, {id, "done", " "}, {id, "done", "x", "--suggest", "y"},
+		{id, "needs-you", "x", "--suggest"}, {id, "needs-you", "x", "--other", "y"}, {id, "needs-you", "x", "--suggest", ""},
+		{id, "done", strings.Repeat("x", requests.MaxSummary+1)}, {id, "needs-you", "x", "--suggest", strings.Repeat("x", requests.MaxSuggestion+1)},
+		{id, "needs-you", "x", "--suggest", "1", "--suggest", "2", "--suggest", "3", "--suggest", "4", "--suggest", "5"},
+	} {
+		if out, err := run(bad...); err == nil || !strings.Contains(out, "usage:") {
+			t.Errorf("%q: %v %q", bad, err, out)
+		}
+	}
+	if requests.ReadReport(report) != nil {
+		t.Error("a refused report was written")
+	}
+	if out, err := run(id, "needs-you", "Which \"one\"?\nSay.", "--suggest", "It's $HOME", "--suggest", "-n"); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	r := requests.ReadReport(report)
+	if r == nil || r.ID != id || r.State != "needs-you" || r.Summary != "Which \"one\"? Say." || !slices.Equal(r.Suggestions, []string{"It's $HOME", "-n"}) || r.TS == 0 {
+		t.Errorf("report %+v", r)
+	}
+	if out, err := run(id, "done", "-"+strings.Repeat("é", requests.MaxSummary-1)); err != nil {
+		t.Errorf("a summary at the limit: %v %s", err, out)
+	}
+	if r := requests.ReadReport(report); r == nil || r.State != "done" || r.Suggestions != nil {
+		t.Errorf("the last one doesn't count: %+v", r)
+	}
+	if left, _ := filepath.Glob(filepath.Join(home, "status", ".report*")); len(left) != 0 {
+		t.Errorf("left %q", left)
 	}
 }

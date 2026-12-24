@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jbigler/railswitch/internal/jobs"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/safefile"
 )
 
@@ -103,7 +104,7 @@ func (k sortKey) query() string {
 
 var stateOrder = map[string]int{"failed": 0, "up": 1, "partial": 2, "stopped": 3}
 
-var agentOrder = map[string]int{"permission": 0, "question": 1, "reply": 2, "turn": 3, "working": 4, "idle": 5, "off": 6}
+var agentOrder = map[string]int{"permission": 0, "question": 1, "needs": 2, "noreport": 2, "reply": 2, "turn": 3, "working": 4, "idle": 5, "off": 6}
 
 func order(m map[string]int, k string) int {
 	if v, ok := m[k]; ok {
@@ -144,7 +145,7 @@ func sortRows(rows []row, k sortKey) {
 		}
 	case "agent":
 		primary = func(a, b row) int {
-			return order(agentOrder, agentKind(a.WT.Agent)) - order(agentOrder, agentKind(b.WT.Agent))
+			return order(agentOrder, a.WT.kind()) - order(agentOrder, b.WT.kind())
 		}
 	}
 	slices.SortStableFunc(rows, func(a, b row) int {
@@ -181,7 +182,33 @@ func agentKind(a *agent) string {
 	return "off"
 }
 
-var agentLabels = map[string]string{"reply": "waiting for reply", "turn": "your turn"}
+// kind is agentKind for wt's row: a request that needs the user says more
+// than its agent, which only ended its turn (D301). While one is in progress
+// that turn's end isn't the user's yet: the request is judged first.
+func (wt worktree) kind() string {
+	k, open := agentKind(wt.Agent), wt.Requests.Open
+	switch {
+	case open == nil:
+	case open.Status == requests.NeedsYou:
+		return "needs"
+	case open.Status == requests.NoReport:
+		return "noreport"
+	case open.Reports && (k == "turn" || k == "reply"):
+		return "working"
+	}
+	return k
+}
+
+// said is what goes with wt's kind: its request's summary, or its agent's
+// message.
+func (wt worktree) said() string {
+	if k := wt.kind(); k == "needs" || k == "noreport" {
+		return wt.Requests.Open.Summary
+	}
+	return wt.Agent.Message
+}
+
+var agentLabels = map[string]string{"reply": "waiting for reply", "turn": "your turn", "needs": "needs you", "noreport": "no report"}
 
 func agentLabel(kind string) string {
 	if l, ok := agentLabels[kind]; ok {
@@ -190,7 +217,7 @@ func agentLabel(kind string) string {
 	return kind
 }
 
-var agentGlyphs = map[string]string{"permission": "◆", "question": "◆", "reply": "◆", "turn": "·", "working": "●"}
+var agentGlyphs = map[string]string{"permission": "◆", "question": "◆", "reply": "◆", "needs": "◆", "noreport": "◆", "turn": "·", "working": "●"}
 
 func agentGlyph(kind string) string {
 	if g, ok := agentGlyphs[kind]; ok {
@@ -202,7 +229,7 @@ func agentGlyph(kind string) string {
 // agentClass per the spec's colour table: need is the accent, bold.
 func agentClass(kind string) string {
 	switch kind {
-	case "permission", "question", "reply":
+	case "permission", "question", "reply", "needs", "noreport":
 		return "need"
 	case "working":
 		return "blue"
@@ -214,7 +241,7 @@ func agentClass(kind string) string {
 
 // needsInput: the kinds counted in the header and the tab title.
 func needsInput(kind string) bool {
-	return kind == "permission" || kind == "question" || kind == "reply"
+	return agentClass(kind) == "need"
 }
 
 // notePhrases are the kinds that notify, as the notification says them.
@@ -222,6 +249,8 @@ var notePhrases = map[string]string{
 	"permission": "needs permission",
 	"question":   "has a question",
 	"reply":      "is waiting for your reply",
+	"needs":      "needs you",
+	"noreport":   "ended a turn without a report",
 	"turn":       "your turn",
 }
 
@@ -747,7 +776,7 @@ type rowView struct {
 }
 
 func newRow(prefix string, r row, sel string, k sortKey) rowView {
-	kind := agentKind(r.WT.Agent)
+	kind := r.WT.kind()
 	v := rowView{
 		ID: "row-" + r.WT.Slug, Slug: r.WT.Slug, URL: "/p/" + prefix + "/" + r.WT.Slug + k.query(),
 		Branch: r.WT.Branch, Base: r.WT.Base, Sel: r.WT.Slug == sel, PR: newPR(r.PR),
@@ -756,8 +785,11 @@ func newRow(prefix string, r row, sel string, k sortKey) rowView {
 		Stale: r.WT.Stale, Stacked: stackedRow(r), Tests: newTests(r.WT.Tests, r.Now),
 		state: r.WT.State,
 	}
-	if kind != "off" { // an agent that isn't running says nothing
-		v.AgentTitle = r.WT.Agent.Name + ": " + r.WT.Agent.Message
+	switch {
+	case kind == "needs" || kind == "noreport":
+		v.AgentTitle = "request: " + r.WT.said()
+	case kind != "off": // an agent that isn't running says nothing
+		v.AgentTitle = r.WT.Agent.Name + ": " + r.WT.said()
 	}
 	if needsInput(kind) {
 		v.Need = agentLabel(kind)
@@ -821,8 +853,12 @@ func (r requestsState) Line() string {
 	if r.Paused {
 		words += ", paused"
 	}
-	if r.Open != nil {
+	switch {
+	case r.Open == nil:
+	case r.Open.Status == requests.InProgress:
 		words = "one in progress, " + words
+	default:
+		words = "one needs you, " + words
 	}
 	return words
 }
@@ -844,7 +880,9 @@ func (v detailView) Tabs() tabsView {
 	}
 	if len(v.AgentTerms) > 0 { // D260: the project has agents
 		label := "Requests"
-		if v.Requests.Waiting > 0 {
+		if o := v.Requests.Open; o != nil && o.Status != requests.InProgress {
+			label = "Requests · needs you"
+		} else if v.Requests.Waiting > 0 {
 			label = fmt.Sprintf("Requests · %d waiting", v.Requests.Waiting)
 		}
 		t = append(t, tabView{Key: "requests", Label: label})

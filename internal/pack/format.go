@@ -402,6 +402,7 @@ type Agent struct {
 	Unit       Unit              `toml:"unit"`
 	Config     AgentConfig       `toml:"config"`
 	Memory     AgentMemory       `toml:"memory"`
+	Session    AgentSession      `toml:"session"`
 	// Orchestrator: the agent can run a project's orchestrator (D278).
 	Orchestrator *AgentOrchestrator `toml:"orchestrator"`
 
@@ -463,6 +464,17 @@ type ConfigFolder struct {
 // sees RAILSWITCH_ORCHESTRATOR=1 and limits the agent.
 type AgentOrchestrator struct {
 	Allow []string `toml:"allow"`
+}
+
+// AgentSession is the keys that Cancel presses in the agent's session (D305),
+// named as Escape or C-c. Without Interrupt a working agent can't be cancelled.
+type AgentSession struct {
+	// Interrupt stops the agent's turn. The agent's screen must change every
+	// second or so while it works: a still one is how railswitch sees that it
+	// stopped, since a hook may not run.
+	Interrupt string `toml:"interrupt"`
+	// Clear empties its input box, "" when an interrupt leaves nothing there.
+	Clear string `toml:"clear"`
 }
 
 // AgentMemory is where the agent keeps its own memory files in its home

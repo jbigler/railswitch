@@ -370,3 +370,93 @@ func mapsEqual(a, b map[string]any) bool {
 	}
 	return true
 }
+
+// D302: a turn that ends without a report on the request the agent has is
+// sent back, once, and the status stays "working" meanwhile.
+func TestHookSendsBack(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq not on PATH")
+	}
+	home := t.TempDir()
+	file := filepath.Join(home, "claude.json")
+	write := func(name, s string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(home, "attachments"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, name), []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const id = "20261224-101502-a3f9"
+	stop := func(payload, orchestrator string) (state, reason string) {
+		t.Helper()
+		cmd := exec.Command("sh", claudeHook)
+		cmd.Stdin = strings.NewReader(payload)
+		cmd.Env = append(withoutStatus(os.Environ()), "HOME="+home, "RAILSWITCH_STATUS_FILE="+file, "RAILSWITCH_ORCHESTRATOR="+orchestrator)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var d struct{ Decision, Reason string }
+		if len(out) > 0 && (json.Unmarshal(out, &d) != nil || d.Decision != "block") {
+			t.Fatalf("output %q", out)
+		}
+		var s struct{ State string }
+		data, _ := os.ReadFile(file)
+		if err := json.Unmarshal(data, &s); err != nil {
+			t.Fatal(err)
+		}
+		return s.State, d.Reason
+	}
+	const over = `{"hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"Done."}`
+	now := time.Now().Unix()
+	for _, c := range []struct {
+		name, open, report, payload, orchestrator string
+		turn                                      int64
+		back                                      bool
+	}{
+		{"no requests yet", "", "", over, "", now, false},
+		{"none open", `{"id":""}`, "", over, "", now, false},
+		{"no report", `{"id":"` + id + `"}`, "", over, "", now, true},
+		{"back already", `{"id":"` + id + `"}`, "", strings.Replace(over, "false", "true", 1), "", now, false},
+		{"reported", `{"id":"` + id + `"}`, fmt.Sprintf(`{"id":%q,"ts":%d}`, id, now), over, "", now, false},
+		{"reported last turn", `{"id":"` + id + `"}`, fmt.Sprintf(`{"id":%q,"ts":%d}`, id, now-60), over, "", now, true},
+		{"reported on another", `{"id":"` + id + `"}`, fmt.Sprintf(`{"id":"x","ts":%d}`, now), over, "", now, true},
+		{"subagents run", `{"id":"` + id + `"}`, "", strings.Replace(over, "}", `,"background_tasks":[{"type":"subagent"}]}`, 1), "", now, false},
+		{"orchestrator", `{"id":"` + id + `"}`, "", over, "1", now, false},
+	} {
+		if c.open != "" {
+			write("attachments/open.json", c.open)
+		}
+		write("claude.report.json", c.report)
+		write("claude.json", fmt.Sprintf(`{"v":1,"state":"working","message":"","ts":%d,"turn":%d}`, now, c.turn))
+		state, reason := stop(c.payload, c.orchestrator)
+		want := "done"
+		if c.back || c.name == "subagents run" {
+			want = "working"
+		}
+		if state != want || c.back != strings.Contains(reason, "`railswitch-report "+id+" done \"") {
+			t.Errorf("%s: %s, sent back with %q; want %s, %t", c.name, state, reason, want, c.back)
+		}
+	}
+	// The turn starts with the prompt; a text typed during it joins it, and a
+	// compaction in the middle of it doesn't end it.
+	turn := func(state, event string) string {
+		t.Helper()
+		write("claude.json", fmt.Sprintf(`{"v":1,"state":%q,"message":"","ts":5,"turn":5}`, state))
+		stop(event, "")
+		data, _ := os.ReadFile(file)
+		var s struct {
+			State string
+			Turn  int64
+		}
+		if err := json.Unmarshal(data, &s); err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(s.State, " ", s.Turn > 5)
+	}
+	if a, b, c := turn("done", `{"hook_event_name":"UserPromptSubmit"}`), turn("working", `{"hook_event_name":"UserPromptSubmit"}`), turn("working", `{"hook_event_name":"SessionStart","source":"compact"}`); a != "working true" || b != "working false" || c != "working false" {
+		t.Errorf("turn: %q %q %q", a, b, c)
+	}
+}

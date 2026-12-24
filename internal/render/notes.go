@@ -1,5 +1,7 @@
 package render
 
+import "strings"
+
 // Shared notes (D141, D199): one folder of Markdown notes per project,
 // mounted read-only into every agent of every worktree; each worktree's
 // agents suggest notes in that worktree's inbox, and only the user accepts
@@ -100,13 +102,75 @@ const (
 // requests the user sends (D256).
 const AttachmentsMount = appHome + "/attachments"
 
+// ReportCommand is railswitch-report in an agent (D301).
+const (
+	ReportCommand   = "/usr/local/bin/railswitch-report"
+	reportScriptRel = ".railswitch/hooks/railswitch-report.sh"
+)
+
+// reportScript is railswitch-report: it writes <agent>.report.json beside the
+// agent's status file, which railswitch reads when the turn is over. Its
+// limits are internal/requests'.
+const reportScript = `#!/bin/sh
+# railswitch-report (D301): an agent reports on the request it has. Generated
+# by railswitch.
+set -eu
+usage() {
+  cat >&2 <<'EOF'
+usage: railswitch-report <id> done "<summary>"
+       railswitch-report <id> needs-you "<what you need>" [--suggest "<answer>"]...
+The summary is one or two sentences, at most 500 characters. Suggest up to 4
+answers of at most 200 characters, the one you recommend first.
+EOF
+  exit 2
+}
+[ $# -ge 3 ] || usage
+id=$1 state=$2 summary=$3
+shift 3
+case "$state" in
+done) [ $# = 0 ] || usage ;;
+needs-you) ;;
+*) usage ;;
+esac
+n=$#
+[ "$n" -le 8 ] || usage
+while [ "$n" -gt 0 ]; do
+  [ "$n" -ge 2 ] && [ "$1" = --suggest ] || usage
+  set -- "$@" "$2"
+  shift 2
+  n=$((n - 2))
+done
+file=${RAILSWITCH_STATUS_FILE:?railswitch-report runs in a railswitch agent}
+open=$(jq -r '.id // empty' "$HOME/attachments/open.json" 2>/dev/null || true)
+if [ "$id" != "$open" ]; then
+  echo "railswitch-report: you don't have request $id now${open:+, but $open}" >&2
+  exit 1
+fi
+tmp=$(mktemp "$(dirname "$file")/.report.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+jq -cn --arg id "$id" --arg state "$state" --arg summary "$summary" --argjson ts "$(date +%s)" '
+  if ($summary | test("^\\s*$")) or ($summary | length) > 500 or any($ARGS.positional[]; length > 200 or test("^\\s*$")) then empty
+  else {v: 1, id: $id, state: $state, summary: $summary, suggestions: $ARGS.positional, ts: $ts} end
+' --args -- "$@" > "$tmp"
+[ -s "$tmp" ] || usage
+chmod 644 "$tmp" # mktemp's 0600; railswitch reads it on the host
+mv "$tmp" "${file%.json}.report.json"
+echo "Reported. It counts when your turn ends: end it now unless there is more to do on this request."
+`
+
+// ReportFile is the report of the agent whose status file is status.
+func ReportFile(status string) string { return strings.TrimSuffix(status, ".json") + ".report.json" }
+
 // notesAgent mounts the shared notes, its worktree's inbox,
-// railswitch-notes and its worktree's attachments into agent s.
+// railswitch-notes, railswitch-report and its worktree's attachments into
+// agent s.
 func (b *builder) notesAgent(s *Service) {
 	b.hookScript(notesScriptRel, notesScript)
+	b.hookScript(reportScriptRel, reportScript)
 	s.Mounts = append(s.Mounts,
 		Mount{Source: literal(b.ws(NotesDir)), Target: NotesMount, Options: "ro,z"},
 		Mount{Source: "{notes.inbox}", Target: NotesInboxMount, Options: "rw,z"},
 		Mount{Source: literal(b.ws(notesScriptRel)), Target: NotesIndex, Options: "ro,z"},
+		Mount{Source: literal(b.ws(reportScriptRel)), Target: ReportCommand, Options: "ro,z"},
 		Mount{Source: "{attachments.dir}", Target: AttachmentsMount, Options: "ro,z"}) // D256
 }

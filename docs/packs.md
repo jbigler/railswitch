@@ -668,6 +668,20 @@ The session has no tmux prefix key: every key reaches the agent except
 shell, the agent keeps running; `railswitch agent` joins it again). Closing
 the terminal leaves the same way.
 
+An agent's `[session]` names the keys that **Cancel** on a request presses in
+its session, as tmux names them (D305):
+
+```toml
+[session]
+interrupt = "Escape"   # stops the agent's turn
+clear = "C-c"          # then empties its input box; leave it out when nothing is left there
+```
+
+Set `interrupt` only for an agent whose screen changes every second or so
+while it works (a spinner, a clock): railswitch takes a screen that stays the
+same for 3 seconds as an agent that stopped. Without it, a request can't be
+cancelled while the agent works.
+
 An agent's `[config] paths` (D135) are the files and directories of its
 home, relative to it, that make up its configuration: `railswitch agent
 default promote` copies them (directories and regular files, and a symlink
@@ -710,6 +724,16 @@ agent reads a context file can write its output into that file from its
 entrypoint, between markers it rewrites at every start. An agent whose own
 memory feature is on will keep using it as well: turn it off in the package
 when the notes should be the agent's only memory.
+
+Every worktree's agent also has `/usr/local/bin/railswitch-report`, with
+which it reports on the request it was handed (D301, `docs/requests.md`). It
+needs `jq` and `RAILSWITCH_STATUS_FILE`, and the line typed after a request
+asks for it. A package can send its agent back when a turn ends without a
+report: `~/attachments/open.json` holds the open request as `{"id": "…"}`
+(`""` for none), and `${RAILSWITCH_STATUS_FILE%.json}.report.json` the last
+report, with its `id` and `ts`. Send it back once per turn, and not when the
+turn ends with subagents still running; keep the status `working` meanwhile.
+`claude@1` does it in its status hook, on `Stop`.
 
 An agent's `[memory] path` (D136) is the directory in its home where it
 keeps its own memory files, relative to the home (not one of its

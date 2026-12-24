@@ -107,8 +107,7 @@ The limits are `send`'s, and the agent must run as a service. A prompt
 that can't be typed is refused before anything is made.
 
 To line up work for later, send it as a request: the worktree's agent gets
-them one at a time, each once it has been free a few seconds, never while
-it works or waits on you. Sending one starts an agent that is off. Claude
+them one at a time, never while it works or waits on you. Sending one starts an agent that is off. Claude
 counts as working while its subagents run, and as waiting on you when its
 last message ends in `?` (D283).
 
@@ -117,6 +116,13 @@ railswitch agent request add "then update the changelog"
 railswitch agent request add --issue 42   # as wt add --issue --agent words it
 railswitch agent request ls               # move, edit and rm change it; pause and resume hold it
 ```
+
+The agent reports on each one. The next goes only when it says this one is
+done; when it needs you, or ends without a report, the worktree moves to
+**Needs you** and its **Requests** tab shows what it asks. Click one of the
+answers it suggests or type your own. **Mark done** closes a request
+yourself, **Cancel** also stops the agent, and **Send again** gives it a
+copy. In a terminal: `agent request answer|done|cancel|again <id>`.
 
 The dashboard's **Requests** tab shows the same list, and `pr agent` adds
 review threads to it. `docs/requests.md` has the details.

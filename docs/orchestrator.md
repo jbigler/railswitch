@@ -317,9 +317,9 @@ and for the requests that wait (D283, D299):
 - A turn that an API error ended asks "Go on?" (D299), so it waits for you
   instead of looking idle a minute later.
 
-An agent can still stop to ask without a `?`, and the next request is
-then typed as if it were your answer. Agents reporting `done` or `needs
-you` for each request closes that gap (`docs/requests.md`, not built yet).
+An agent can still stop to ask without a `?`. For a request that is no
+matter: the next one goes only after the agent reported this one `done`
+(`docs/requests.md`).
 
 ## Commands
 

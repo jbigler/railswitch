@@ -14,6 +14,7 @@ import (
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/render"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/workspace"
 )
@@ -39,6 +40,8 @@ type AgentRow struct {
 	// DefaultPending: its home in this worktree holds the request to take
 	// the default, which its entrypoint applies at the agent's next start.
 	DefaultPending bool `json:"default_pending"`
+
+	report *requests.Report // what it last reported on a request (D301), nil for nothing
 }
 
 // UsageError is a lifecycle error in how the command was called.
@@ -410,13 +413,15 @@ func (l *L) AgentList(ctx context.Context, slug string) ([]AgentRow, error) {
 func agentRows(m *render.Model, in *render.Instance, running []string) []AgentRow {
 	rows := []AgentRow{}
 	for _, a := range m.Inputs.Stack.Agents {
-		st := agentstatus.Read(filepath.Join(in.Values["status.dir"], a.Name+".json"))
+		file := filepath.Join(in.Values["status.dir"], a.Name+".json")
+		st := agentstatus.Read(file)
 		rows = append(rows, AgentRow{
 			Name: a.Name, Package: a.Ref.String(), Run: a.Run,
 			State: st.State, Message: st.Message, TS: st.TS, Reply: st.Reply(), Usage: st.Usage,
 			Running: slices.Contains(running, a.Name),
 			Config:  len(a.Agent.Config.Paths) > 0, Default: ReadAgentDefault(m, a),
 			DefaultPending: defaultPending(filepath.Join(in.Values["agent.home"], a.Name)),
+			report:         requests.ReadReport(render.ReportFile(file)),
 		})
 	}
 	return rows

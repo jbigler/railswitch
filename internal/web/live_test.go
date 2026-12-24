@@ -39,13 +39,13 @@ func TestLive(t *testing.T) {
 	f.cli.set(usageCmd, ftestUsage()) // the usage views (D187): /p/ftest/b, its Agent tab
 	f.cli.set(reviewKey, reviewJSON)  // /p/ftest/review: chips and flagged notes
 	f.cli.set("--json -C /ws/ftest overview", strings.Replace(ftestOverview("jb/b", "up", bRunning), `"links":[{"label":"App","url":"http://b.`,
-		`"requests":{"waiting":2,"open":{"id":"20261224-100000-0001","status":"in_progress"}},"links":[{"label":"App","url":"http://b.`, 1))
+		`"requests":{"waiting":2,"open":{"id":"20261224-100000-0001","status":"needs_you","summary":"Which second language should greet.py use?"}},"links":[{"label":"App","url":"http://b.`, 1))
 	f.cli.set("--json -C /ws/ftest -w b agent request ls", `{"slug":"b","requests":[
-	 {"id":"20261224-100000-0001","kind":"text","status":"in_progress","text":"Greet in a second language\nPick one that fits.","created_ms":1798106400000},
+	 {"id":"20261224-100000-0001","kind":"text","status":"needs_you","text":"Greet in a second language\nPick one that fits.","summary":"Which second language should greet.py use?","suggestions":["Spanish, most of our users after English","French, the translations already exist"],"created_ms":1798106400000},
 	 {"id":"20261224-100100-0002","kind":"issue","status":"waiting","text":"Work on GitHub issue #323: How to implement a sql-tap container\nRead it first.","created_ms":1798106460000},
 	 {"id":"20261224-100200-0003","files":"20261224-100200-0003","kind":"annotated","status":"waiting","text":"Make these match","annotations":2,"bytes":482113,"created_ms":1798106520000},
 	 {"id":"20261224-100300-0004","files":"20261224-100300-0004","kind":"recorded","status":"failed","text":"","duration_ms":48000,"error":"nothing was said and there is no note","bytes":8123456,"created_ms":1798106580000},
-	 {"id":"20261224-090000-0005","kind":"review","status":"done","text":"Address the review threads","created_ms":1798102800000}]}`) // the Requests tab (D300)
+	 {"id":"20261224-090000-0005","kind":"review","status":"done","text":"Address the review threads","summary":"Fixed both and answered them.","created_ms":1798102800000}]}`) // the Requests tab (D300)
 	// Terminals: every kind runs this script, which prints what it was asked
 	// to run and echoes what is typed. Never a shell: this server lets
 	// every request in.

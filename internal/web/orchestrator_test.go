@@ -358,7 +358,7 @@ func TestRequestToOrchestrator(t *testing.T) {
 	}
 
 	var ov overview
-	js := fmt.Sprintf(`{"prefix":"ftest","workspace":"/ws/ftest","worktrees":[],"orchestrator":{"agent":"bot","running":true,"state":"idle","ts":%d,"requests":{"waiting":1},"processing":["%s"]}}`, f.clock.Now().Unix()-60, id)
+	js := fmt.Sprintf(`{"prefix":"ftest","workspace":"/ws/ftest","worktrees":[],"orchestrator":{"agent":"bot","running":true,"state":"idle","ts":%d,"requests":{"waiting":1,"next":true},"processing":["%s"]}}`, f.clock.Now().Unix()-60, id)
 	if err := json.Unmarshal([]byte(js), &ov); err != nil {
 		t.Fatal(err)
 	}

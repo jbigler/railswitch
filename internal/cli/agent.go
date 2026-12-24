@@ -18,7 +18,7 @@ import (
 	"github.com/jbigler/railswitch/internal/term"
 )
 
-const agentUsage = "usage: railswitch agent [--new-term] [--no-token | --watch] [<name>] [-- args...] | railswitch [--json] agent ls | railswitch [--json] agent screen [<name>] | railswitch agent send [<name>] (text on stdin) | railswitch [--json] agent usage [--days N] [--all] | railswitch agent request add|edit|ls|move|next|pause|process|resume|rm|show | railswitch agent stop [<name>] | railswitch agent update [<name>] | railswitch agent setup --again [<name>] [--all] | railswitch agent setup --log [<name>] | railswitch agent add <name> [--use <ref>] [--run on-demand|service] | railswitch agent default promote|apply [<name>] [--all]"
+const agentUsage = "usage: railswitch agent [--new-term] [--no-token | --watch] [<name>] [-- args...] | railswitch [--json] agent ls | railswitch [--json] agent screen [<name>] | railswitch agent send [<name>] (text on stdin) | railswitch [--json] agent usage [--days N] [--all] | railswitch agent request add|again|answer|cancel|done|edit|ls|move|next|pause|process|resume|rm|show | railswitch agent stop [<name>] | railswitch agent update [<name>] | railswitch agent setup --again [<name>] [--all] | railswitch agent setup --log [<name>] | railswitch agent add <name> [--use <ref>] [--run on-demand|service] | railswitch agent default promote|apply [<name>] [--all]"
 
 // executable is the running railswitch binary, re-executed by --new-term;
 // tests replace it.

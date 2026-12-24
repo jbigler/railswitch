@@ -5,6 +5,9 @@
 # ends or a session starts (resumed), carried over by the other events; with
 # the session's id, its context (the last request's input, cached or not)
 # and when it started (its transcript's first timestamp, else when first seen).
+# "turn" is when the turn began. A turn that ends without a report on the
+# request the agent has (railswitch-report, D302) is sent back once, here,
+# since a second hook would send it back after this one wrote "done".
 # entrypoint-claude.sh registers it for several hook events; the event name
 # arrives in the JSON payload on stdin.
 set -eu
@@ -26,8 +29,10 @@ cat > "$in"
 # permission keeps that state and its message.
 prev=""
 usage=null
+turn=0
 if [ -f "$file" ]; then
   prev=$(jq -r '.state // empty' "$file" 2>/dev/null || true)
+  turn=$(jq -r '.turn // 0 | numbers | floor' "$file" 2>/dev/null || true)
   usage=$(jq -c '.usage // null' "$file" 2>/dev/null || echo null)
 fi
 # The transcript repeats a message's usage on each of its content blocks:
@@ -68,10 +73,24 @@ Stop | SessionStart)
   ;;
 esac
 
+# A text typed during a turn joins it (the state is working then), and one
+# report covers both.
+if [ "$event" = UserPromptSubmit ] && [ "$prev" != working ]; then turn=$(date +%s); fi
+turn=${turn:-0}
+
+back=""
+if [ "$event" = Stop ] && [ -z "${RAILSWITCH_ORCHESTRATOR:-}" ] &&
+  jq -e '.stop_hook_active != true and (any(.background_tasks[]?.type?; IN("subagent", "workflow")) | not)' "$in" >/dev/null 2>&1; then
+  back=$(jq -r '.id | strings' "$HOME/attachments/open.json" 2>/dev/null || true)
+  if [ -n "$back" ] && jq -e --arg id "$back" --argjson turn "$turn" '.id == $id and .ts >= $turn' "${file%.json}.report.json" >/dev/null 2>&1; then
+    back=""
+  fi
+fi
+
 # Temp + rename in the same dir, so a reader never sees a half-written file. A
 # temp of its own: subagents fire these hooks alongside the main session.
 tmp=$(mktemp "$dir/.status.XXXXXX")
-jq -c --arg prev "$prev" --argjson ts "$(date +%s)" --argjson usage "$usage" '
+jq -c --arg prev "$prev" --arg back "$back" --argjson turn "$turn" --argjson ts "$(date +%s)" --argjson usage "$usage" '
   # Markdown flattened to one line: fences, bold, backticks, heading and list markers.
   def flat:
     gsub("```[\\s\\S]*?```"; " ")
@@ -92,9 +111,10 @@ jq -c --arg prev "$prev" --argjson ts "$(date +%s)" --argjson usage "$usage" '
       else
         (.tool_name // "tool")
       end;
-  def out($state; $message): {v: 1, state: $state, message: $message, ts: $ts} + (if $usage then {usage: $usage} else {} end);
+  def out($state; $message): {v: 1, state: $state, message: $message, ts: $ts, turn: $turn} + (if $usage then {usage: $usage} else {} end);
   .hook_event_name as $e
-  | if $e == "SessionStart" then out("idle"; "")
+  | if $e == "SessionStart" and .source == "compact" then empty # mid-turn, or after one
+    elif $e == "SessionStart" then out("idle"; "")
     elif $e == "UserPromptSubmit" or $e == "PostToolUse" then out("working"; "")
     elif $e == "PreToolUse" or $e == "PermissionRequest" then
       if .tool_name == "AskUserQuestion" then
@@ -112,6 +132,7 @@ jq -c --arg prev "$prev" --argjson ts "$(date +%s)" --argjson usage "$usage" '
         out("idle"; "")
       else empty
       end
+    elif $e == "Stop" and $back != "" then out("working"; "")
     elif $e == "Stop" then
       # D283: a turn that ends with subagents or a workflow still running is not
       # over: Claude goes on by itself when they finish. Only the types known to
@@ -131,3 +152,6 @@ jq -c --arg prev "$prev" --argjson ts "$(date +%s)" --argjson usage "$usage" '
 chmod 644 "$tmp" # mktemp's 0600; railswitch reads it on the host
 mv "$tmp" "$file"
 tmp=""
+[ -z "$back" ] || jq -cn --arg id "$back" '{decision: "block", reason: (
+  "This work was handed to you as request \($id) and has no report yet. Run `railswitch-report \($id) done \"<one-line summary>\"` if it is finished, or `railswitch-report \($id) needs-you \"<what you need>\"` if you need an answer or a decision from the user before it is. "
+  + "With needs-you, add `--suggest \"<answer>\"` for each answer you would suggest (up to 4, the one you recommend first), or none if there is nothing to choose from. Then end your turn; do not start other work.")}'

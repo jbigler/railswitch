@@ -21,14 +21,18 @@ func (s *Server) newRequestDialog(w http.ResponseWriter, r *http.Request) {
 	s.html(w, http.StatusOK, "newrequest", newRequestView{Slug: wt.Slug, AddURL: worktreePath(p, wt.Slug) + "/requests/add"})
 }
 
-// requestsAction runs agent request add|edit|move|pause|resume as a job; a
-// text goes on its stdin, an issue by number.
+// requestsAction runs agent request
+// add|edit|move|pause|resume|answer|done|cancel|again as a job; a text goes
+// on its stdin, an issue by number.
 func (s *Server) requestsAction(w http.ResponseWriter, r *http.Request) {
 	p, wt, ok := s.requestsOf(w, r)
 	if !ok {
 		return
 	}
 	verb, id := r.PathValue("verb"), r.PostFormValue("id")
+	if verb == "again" { // its button sits in the form that deletes the selected ids
+		id = r.PostFormValue("again")
+	}
 	argv := []string{s.c.Exe, "-C", p.Workspace, "-w", wt.Slug, "agent", "request", verb}
 	var stdin []byte
 	label := verb + " requests"
@@ -48,17 +52,23 @@ func (s *Server) requestsAction(w http.ResponseWriter, r *http.Request) {
 		if stdin, ok = requestText(w, r); !ok {
 			return
 		}
-	case "edit", "move":
+	case "edit", "move", "answer", "done", "cancel", "again":
 		if !attachments.ValidID(id) {
 			http.Error(w, "no such request", http.StatusBadRequest)
 			return
 		}
 		argv = append(argv, id)
 		label = verb + " request " + id
-		if verb == "edit" {
+		if verb == "again" || verb == "done" {
+			label = map[string]string{"again": "send again request ", "done": "mark done request "}[verb] + id
+		}
+		if verb == "edit" || verb == "answer" {
 			if stdin, ok = requestText(w, r); !ok {
 				return
 			}
+			break
+		}
+		if verb != "move" {
 			break
 		}
 		to, err := strconv.Atoi(r.PostFormValue("to"))

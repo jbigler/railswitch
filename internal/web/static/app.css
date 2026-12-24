@@ -695,12 +695,16 @@ starts at the top of its row. */
 .req-head .btns{margin:0}
 .req-head form,.req-acts form{display:inline}
 .req-open{padding:8px 10px;border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:6px}
+.req-asks{border-left-color:var(--accent)}
+.req-said{margin:6px 0;overflow-wrap:anywhere}
+.req-suggest{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.req-suggest button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 .req-wait{margin:0;padding-left:1.6em}
 .req-wait>li{padding:6px 0;border-top:1px solid var(--border)}
 .req-acts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;margin-top:6px}
 .req-edit>summary{display:inline-block;list-style:none}
 .req-edit[open]{flex-basis:100%}
-.req-new textarea,.req-edit textarea{display:block;width:100%;margin:6px 0;font:inherit}
+.req-new textarea,.req-edit textarea,.req-answer textarea{display:block;width:100%;margin:6px 0;font:inherit}
 .req-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:inherit}
 .req-shots{display:flex;flex-wrap:wrap;gap:8px}
 .req-shots img{max-width:16rem;max-height:10rem;border:1px solid var(--border);border-radius:6px;background:var(--bg2)}

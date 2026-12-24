@@ -1,8 +1,7 @@
 # Requests
 
-Status: part 1 is built (one list; see Build order). Parts 2 and 3 are
-designed, not built yet: reports, answers, **Mark done**, **Cancel**, **Send
-again**, and what the orchestrator adds.
+Status: parts 1 and 2 are built (see Build order). Part 3, what the
+orchestrator adds, is designed, not built yet.
 
 A **request** is a piece of work you hand to a worktree's agent: a page you
 annotated, a recording, an issue, review threads on its pull request, or
@@ -89,7 +88,7 @@ a question. An agent that reports no status (D58) is never typed into.
 The agent gets your text and one line:
 
 ```
-[Request 20261224-101502-a3f9. When it is finished, or you need something from the user, run: railswitch-report 20261224-101502-a3f9 done|needs-you "<summary>"]
+[Request 20261224-101502-a3f9. When it is finished, or you need something from the user, run: railswitch-report 20261224-101502-a3f9 done|needs-you "<summary>". With needs-you, add --suggest "<answer>" for each answer you would suggest, if there is a choice.]
 ```
 
 The lines for attachments (`docs/extension.md`) and for the pull request's
@@ -118,7 +117,11 @@ can run a shell command can report. The summary is one or two sentences.
 With `needs-you`, the agent can suggest up to four answers, the one it
 recommends first.
 
-A report takes effect when the turn it was made in ends. If there were
+A summary has at most 500 characters and a suggested answer 200: the command
+refuses more.
+
+A report takes effect when the turn it was made in ends, once the agent has
+been free for 5 seconds. If there were
 several, the last one counts. A report for any request but the open one is
 ignored.
 
@@ -141,7 +144,8 @@ When a request needs you, you can:
 - answer in the agent's terminal;
 - tell the orchestrator, which proposes the answer for you to approve.
 
-Any of these makes it `in progress` again, and the agent reports again when
+An answer is refused when the agent went on or stopped since it asked. Any
+of these makes it `in progress` again, and the agent reports again when
 that turn ends.
 
 ## What you can do to a request
@@ -152,6 +156,11 @@ that turn ends.
 - **Cancel** interrupts the agent if it is working and closes the request.
   Its changes stay in the checkout, and the next request goes. To clean up
   first, press **Pause**, then **Cancel**.
+  Its package names the keys (`[session]`, `docs/packs.md`): Escape for
+  Claude, then Ctrl+C, since Escape puts a text not answered yet back in
+  the input box. No hook runs after Escape, so railswitch looks at the
+  agent's screen: one that stays the same for 3 seconds has stopped. An
+  agent whose package names no key can't be cancelled while it works.
 - **Pause** keeps the next request from going until **Resume**. It doesn't
   interrupt the open one.
 - **Send again**, on a `no report` or finished request, closes it if it is
@@ -216,7 +225,9 @@ oldest finished ones first. An open or waiting request is never dropped.
 
 railswitch writes the open request's id to `~/attachments/open.json`, which
 containers can read but not change. The command writes the report beside the
-agent's status file.
+agent's status file, as `<agent>.report.json`. The orchestrator, and an
+agent that has run since before railswitch had the command, isn't asked for
+a report: its request is `done` when it is free, or stops.
 
 ## Security
 
@@ -252,19 +263,8 @@ Seen on 2026-12-24 with Claude Code 2.1.357 in the agent image: a `Stop`
 hook sends an agent back in the same turn; the hook is told when it already
 did, and Claude Code ends the turn itself after 9 refusals in a row. Haiku
 and Sonnet each reported a finished task and one that needed a decision
-correctly. Text typed during a turn joins that turn. Still open:
+correctly, and since then suggested answers where there was a choice and none
+where there wasn't. Text typed during a turn joins that turn. Still open:
 
-- **The status while sent back.** The status hook writes `done` on the same
-  `Stop` that sends the agent back, and it stayed `done` for the 12 seconds
-  until the next tool call. One hook has to do both.
-- **Cancelling.** No hook runs after Esc, so the status stays `working`:
-  railswitch has to see for itself that the agent stopped. When Claude had
-  not answered yet, Esc put the text back in its input box, where the next
-  request would be added to it. Which key interrupts an agent belongs in
-  its package; without one, **Cancel** isn't offered while it works.
-- **Whether models give useful suggestions**, and leave them out when there
-  is nothing to choose.
 - **Whether a cloud session or a background MCP task wakes Claude** when it
   ends (also open in `docs/orchestrator.md`).
-- **Agents that were running before the upgrade** lack the command until
-  they start again.

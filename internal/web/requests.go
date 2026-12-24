@@ -26,9 +26,11 @@ import (
 
 // requestsDoc is agent request ls --json.
 type requestsDoc struct {
-	Slug     string          `json:"slug"`
-	Paused   bool            `json:"paused"`
-	Requests []requestRecord `json:"requests"`
+	Slug   string `json:"slug"`
+	Paused bool   `json:"paused"`
+	// Interrupt: cancel can stop the agent while it works (D305).
+	Interrupt bool            `json:"interrupt"`
+	Requests  []requestRecord `json:"requests"`
 }
 
 type requestRecord struct {
@@ -42,6 +44,9 @@ type requestRecord struct {
 	DurationMS  int64  `json:"duration_ms"`
 	Error       string `json:"error"`
 	Bytes       int64  `json:"bytes"`
+	Summary     string `json:"summary"`
+
+	Suggestions []string `json:"suggestions"`
 }
 
 // requestDoc is agent request show --json: the fields the tab uses.
@@ -89,13 +94,18 @@ type requestsView struct {
 	Rows              []requestRow // recordings not processed, then the finished
 	Paused            bool
 	Orchestrator      bool
+	Asks              bool // the open one needs the user, or its turn ended without a report
+	Cancel            bool // the open one can be cancelled
 	Size              string
 }
 
 type requestRow struct {
 	ID, When, Status, Line, Text, Size string
 	File                               string // its request.md as the agent sees it; "" without one
-	Pos, Up, Down                      int    // a waiting one's position, and where ↑ and ↓ move it (0: nowhere)
+	Summary                            string // what the agent said of it
+	Suggestions                        []string
+	Again                              bool // it can be sent again
+	Pos, Up, Down                      int  // a waiting one's position, and where ↑ and ↓ move it (0: nowhere)
 	Recorded                           bool
 	What                               string   // "2 marked", a recording's length, or where it came from
 	Shots                              []string // the element screenshots' URLs
@@ -150,9 +160,11 @@ func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
 				v.Waiting[n-1].Down = row.Pos
 			}
 			v.Waiting = append(v.Waiting, row)
-		case requests.InProgress:
-			v.Open = &row
+		case requests.InProgress, requests.NeedsYou, requests.NoReport:
+			v.Open, v.Asks = &row, rec.Status != requests.InProgress
+			v.Cancel, row.Again = v.Asks || doc.Interrupt, rec.Status == requests.NoReport
 		default:
+			row.Again = rec.Status == requests.Done || rec.Status == requests.Cancelled
 			v.Rows = append(v.Rows, row)
 		}
 	}
@@ -168,7 +180,7 @@ func (s *Server) requestRow(p projectRow, slug, base string, rec requestRecord) 
 		ID: rec.ID, Status: strings.ReplaceAll(rec.Status, "_", " "),
 		When: time.UnixMilli(rec.CreatedMS).Local().Format("2006-01-02 15:04"),
 		Line: cutRunes(safefile.Printable(line), 80), Text: rec.Text, // the edit box needs all of it
-		What: requestKinds[rec.Kind],
+		What: requestKinds[rec.Kind], Summary: safefile.Printable(rec.Summary), Suggestions: rec.Suggestions,
 	}
 	if !attachments.ValidID(rec.Files) || rec.Bytes == 0 {
 		return row

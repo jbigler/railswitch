@@ -245,8 +245,9 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 			return Overview{}, err
 		}
 		a := agentRows(o, in, nil)[0]
+		a.Running = run
 		ov.Orchestrator = &OverviewOrchestrator{Agent: a.Name, Running: run, Tools: n != "" && n != "0", State: a.State, Reply: a.Reply, TS: a.TS}
-		ov.Orchestrator.Requests, ov.Orchestrator.Processing = l.agentWaiting(naming.OrchestratorSlug)
+		ov.Orchestrator.Requests, ov.Orchestrator.Processing = l.agentWaiting(naming.OrchestratorSlug, &a)
 	}
 	ov.Proposals = []OverviewProposal{}
 	if f, err := proposals.Read(l.WS.Root); err == nil { // a broken file: proposal ls says why
@@ -327,7 +328,11 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 		rows := agentRows(m, in, agents)
 		samples = usageSamples(samples, w.Slug, rows)
 		ow.Agent = chooseAgent(rows)
-		ow.Requests, ow.Processing = l.agentWaiting(w.Slug)
+		var def *AgentRow // the one that gets the requests
+		if i := slices.IndexFunc(rows, func(r AgentRow) bool { return r.Name == ov.DefaultAgent }); i >= 0 {
+			def = &rows[i]
+		}
+		ow.Requests, ow.Processing = l.agentWaiting(w.Slug, def)
 		ov.Worktrees = append(ov.Worktrees, ow)
 	}
 	// The dashboard's poll is the usage history's sampler (D162); a sample
@@ -341,16 +346,19 @@ type OverviewRequests struct {
 	Waiting int               `json:"waiting"`
 	Open    *requests.Request `json:"open"` // the one its agent has; nil: none
 	Paused  bool              `json:"paused"`
-	Start   bool              `json:"start"` // one was sent while the agent was off: the next delivery starts it
+	Next    bool              `json:"next"` // agent request next would move them on now
 }
 
 // agentWaiting is worktree slug's requests, and its recorded ones waiting to
 // be processed, oldest first; never nil.
-func (l *L) agentWaiting(slug string) (OverviewRequests, []string) {
+func (l *L) agentWaiting(slug string, a *AgentRow) (OverviewRequests, []string) {
 	var or OverviewRequests
 	processing := []string{}
 	if list, err := requests.Read(l.WS.Root, slug); err == nil { // a broken one: agent request ls says why
-		or = OverviewRequests{Waiting: len(list.Waiting()), Open: list.Open(), Paused: list.Paused, Start: list.Start}
+		or = OverviewRequests{Waiting: len(list.Waiting()), Open: list.Open(), Paused: list.Paused, Next: RequestsDue(list, a, time.Now())}
+		if or.Open != nil {
+			*or.Open = RequestShown(*or.Open, a)
+		}
 	}
 	if recs, err := attachments.List(l.WS.Root, slug); err == nil { // a broken one: agent request ls says why
 		for i := len(recs) - 1; i >= 0; i-- { // List is newest first

@@ -108,7 +108,7 @@ func (s *Server) templateImportPage(w http.ResponseWriter, r *http.Request) {
 	}
 	dir, ok := importDir(r.URL.Query().Get("dir"))
 	if !ok {
-		v.Error = "give the template folder's full path, e.g. /home/you/Downloads/rails-stack"
+		v.Error = "give the template folder's full path, e.g. /home/you/Downloads/my-stack"
 		s.html(w, http.StatusOK, "templateimport", v)
 		return
 	}

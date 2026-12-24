@@ -1,4 +1,4 @@
-// Command railswitch manages Rails dev environments on rootless podman.
+// Command railswitch runs web app development environments on rootless podman.
 package main
 
 import (

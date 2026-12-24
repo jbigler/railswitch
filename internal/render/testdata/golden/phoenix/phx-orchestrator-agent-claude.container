@@ -7,8 +7,8 @@ Requires=railswitch-orchestrator-phx.socket
 After=railswitch-orchestrator-phx.socket
 
 [Container]
-Label=phx.unit-hash=bc5e9a9baafd
-Image=localhost/phx/agent-claude:elixir1.18.4-otp27-db10201b
+Label=phx.unit-hash=4302d1fc3c35
+Image=localhost/phx/agent-claude:elixir1.18.4-otp27-4bad1616
 ContainerName=phx-orchestrator-agent-claude
 Network=phx-orchestrator-dev.network:alias=agent-claude
 UserNS=keep-id:uid=1000,gid=1000

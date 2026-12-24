@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"maps"
 	"math"
 	"net/url"
 	"slices"
@@ -196,7 +195,7 @@ func dayText(d string) string {
 
 // The project chart (D187, design A): per day the new tokens and output
 // of each worktree, stacked; the usageColours worktrees with the most in
-// the range get a colour each, the rest one "others" segment; a removed
+// the range get their own colour (D310), the rest one "others" segment; a removed
 // worktree keeps a muted segment of its own, never linked.
 const usageColours = 6
 
@@ -215,34 +214,6 @@ type legendItem struct {
 	Muted                     bool
 }
 
-// usageColourOf is the colour of each of top, the worktrees a chart
-// colours: a worktree's rank by work over all of doc, whatever range is
-// shown, so it keeps its colour from range to range (#227); one ranked past
-// the colours takes the lowest colour left.
-func usageColourOf[T any](doc *usageDoc, top []T, name func(T) string) []int {
-	all := map[string]int64{}
-	for _, r := range doc.Rows {
-		if !r.Removed {
-			all[r.Worktree] += r.work()
-		}
-	}
-	names := slices.SortedFunc(maps.Keys(all), func(a, b string) int { return cmp.Or(cmp.Compare(all[b], all[a]), cmp.Compare(a, b)) })
-	out, taken := make([]int, len(top)), make([]bool, usageColours)
-	for i, w := range top {
-		out[i] = -1
-		if at := slices.Index(names, name(w)); at >= 0 && at < usageColours {
-			out[i], taken[at] = at, true
-		}
-	}
-	for i := range out {
-		if out[i] < 0 {
-			out[i] = slices.Index(taken, false)
-			taken[out[i]] = true
-		}
-	}
-	return out
-}
-
 // chart geometry, in viewBox units; the SVG is drawn this tall in CSS px.
 const (
 	chartW, chartH = 420, 110
@@ -250,8 +221,9 @@ const (
 )
 
 // newUsage is doc's project chart for days days; nil without usage in
-// them. Worktree segments link to url(slug).
-func newUsage(doc *usageDoc, days int, ranges []rangeLink, link func(slug string) string) *usageView {
+// them. Worktree segments link to link(slug); colours has each worktree's
+// colour class.
+func newUsage(doc *usageDoc, days int, ranges []rangeLink, link func(slug string) string, colours map[string]string) *usageView {
 	if doc == nil || len(doc.Daily) == 0 {
 		return nil
 	}
@@ -305,10 +277,12 @@ func newUsage(doc *usageDoc, days int, ranges []rangeLink, link func(slug string
 	var ss []series
 	v := &usageView{Days: len(win), Total: tokenText(total), Ranges: ranges, W: chartW, H: chartH,
 		First: dayText(win[0]), Last: dayText(win[len(win)-1])}
-	colour := usageColourOf(doc, live[:min(len(live), usageColours)], func(w *wt) string { return w.name })
 	for i, w := range live {
 		if i < usageColours {
-			c := fmt.Sprintf("u-c%d", colour[i])
+			c := "u-other" // not in the overview yet
+			if own := colours[w.name]; own != "" {
+				c = "u-wt " + own
+			}
 			ss = append(ss, series{label: w.name, class: c, url: link(w.name), slug: w.name, perDay: w.perDay})
 			v.Legend = append(v.Legend, legendItem{Name: w.name, Total: tokenText(w.total), Class: c})
 			continue

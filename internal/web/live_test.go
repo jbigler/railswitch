@@ -39,7 +39,9 @@ func TestLive(t *testing.T) {
 	 {"name":"ftest-main-web","firewall":"firewalled","profiles":["app"],"mode":"log","rejected":[{"addr":"1.2.3.4","proto":"tcp","port":"443","host":"pay.example.com"}]},
 	 {"name":"ftest-b-web","firewall":"firewalled","profiles":["app"],"mode":"enforce","rejected":[{"addr":"1.2.3.5","proto":"tcp","port":"443","host":"api.stripe.com"}]},
 	 {"name":"ftest-b-db","firewall":"firewalled","profiles":["none"],"mode":"enforce","rejected":[{"addr":"9.9.9.9","proto":"udp","port":"53","host":"dns.example"}]}]}`)
-	f.cli.set(usageCmd, ftestUsage())                                                       // the usage views (D187): /p/ftest/b, its Agent tab
+	// The usage views (D187): /p/ftest/b, its Agent tab; its w1 to w7 as the overview's worktrees.
+	f.cli.set(usageCmd, strings.NewReplacer(`"w1"`, `"cart-drawer"`, `"w2"`, `"checkout-tax"`, `"w3"`, `"rails-8-1"`, `"w4"`, `"order-exports"`, `"w5"`, `"gift-cards"`, `"w6"`, `"webhooks"`, `"w7"`, `"seo-slugs"`).
+		Replace(strings.ReplaceAll(ftestUsage(), `100000`, `1100000`)))
 	f.cli.set(reviewKey, reviewJSON)                                                        // /p/ftest/review: chips and flagged notes
 	f.cli.set("--json -C /ws/ftest proposal ls", `{"proposals":[`+cardNew+`,`+cardEnd+`]}`) // /p/ftest/orchestrator
 	f.cli.set("-C /ws/ftest -w b agent request done 20261224-100000-0001", "")

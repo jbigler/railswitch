@@ -234,11 +234,9 @@ checkboxes wrap under its command together, and an add row wraps.
   days: <total>" and a **7 / 14 / 30** switch, then one bar per day
   stacked by worktree. It counts new tokens (input and cache writes) and
   output; cache reads, cheap rereads, are left out. The 6 worktrees
-  with the most in the range get a colour each (theme colours that
-  differ in lightness, blue and orange first), the rest share one muted
-  "others" segment whose tooltip lists them. A worktree's colour is its
-  rank over all 30 days, so it stays the same when you switch the range
-  (D212). A removed worktree keeps a
+  with the most in the range have their own colour, the list's (D310; the
+  solid one, stopped or not), the rest share one light grey
+  "others" segment whose tooltip lists them. A removed worktree keeps a
   segment of its own, muted, never linked, named `<name> (removed
   <day>)`. Each other segment links to its worktree's Agent tab; every
   segment's tooltip (SVG `<title>`) is its day, worktree and tokens.

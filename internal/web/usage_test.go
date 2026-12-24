@@ -77,8 +77,8 @@ func TestUsageViews(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Agent usage · 14 days: ",
-		// b links to its page; w5 to w7, past the first six, are others.
-		`<a href="/p/ftest/b" data-usage-wt="b"><rect class="u-c0"`,
+		// b links to its page, in its row's colour (D310); w5 to w7, past the first six, are others.
+		`<a href="/p/ftest/b" data-usage-wt="b"><rect class="u-wt w3"`, `<span class="swatch u-wt w3"`, `<span class="swatch u-wt w0"`,
 		`class="u-other"`, `title="w5 61k, w6 51k, w7 41k"`, "3 others", "Oct 22 · others: w5 61k",
 		// the removed one is muted, never linked
 		`<rect class="u-removed"`, `<li class="muted"><span class="swatch u-removed" aria-hidden="true"></span><span class="mono name">gone (removed 2026-10-25)</span>`,
@@ -89,8 +89,8 @@ func TestUsageViews(t *testing.T) {
 			t.Errorf("usage lacks %q:\n%s", want, usage.HTML)
 		}
 	}
-	if strings.Contains(usage.HTML, `data-usage-wt="gone`) || strings.Contains(usage.HTML, "u-c6") {
-		t.Errorf("usage links a removed worktree or colours a seventh: %s", usage.HTML)
+	if strings.Contains(usage.HTML, `data-usage-wt="gone`) {
+		t.Errorf("usage links a removed worktree: %s", usage.HTML)
 	}
 	d, _ := byID(evs, "detail")
 	for _, want := range []string{
@@ -137,10 +137,10 @@ func TestUsageCardEmpty(t *testing.T) {
 	if newUsageCard(nil, "b", 7, nil) != nil {
 		t.Error("a card before usage is read")
 	}
-	if v := newUsage(doc, 7, nil, nil); v != nil {
+	if v := newUsage(doc, 7, nil, nil, nil); v != nil {
 		t.Errorf("no usage: %+v", v)
 	}
-	if v := newUsage(nil, 7, nil, nil); v != nil {
+	if v := newUsage(nil, 7, nil, nil, nil); v != nil {
 		t.Errorf("nil: %+v", v)
 	}
 }
@@ -204,23 +204,6 @@ func TestUsageRangeLinks(t *testing.T) {
 	}
 	if u, _ := byID(evs, "usage"); !strings.Contains(u.HTML, `<a href="/p/ftest/b?days=7&amp;sort=-pr" data-usage-wt="b">`) {
 		t.Errorf("segment link: %s", u.HTML)
-	}
-}
-
-// #227: a worktree keeps its colour whichever range ranks it.
-func TestUsageColourOf(t *testing.T) {
-	doc := &usageDoc{}
-	if err := json.Unmarshal([]byte(`{"rows":[{"worktree":"a","output":100},{"worktree":"b","output":50},{"worktree":"c","output":10}]}`), doc); err != nil {
-		t.Fatal(err)
-	}
-	id := func(s string) string { return s }
-	for _, c := range []struct {
-		top  []string
-		want string
-	}{{[]string{"a", "b", "c"}, "[0 1 2]"}, {[]string{"c", "b"}, "[2 1]"}, {[]string{"new", "b"}, "[0 1]"}} {
-		if got := fmt.Sprint(usageColourOf(doc, c.top, id)); got != c.want {
-			t.Errorf("colours of %v = %s, want %s", c.top, got, c.want)
-		}
 	}
 }
 

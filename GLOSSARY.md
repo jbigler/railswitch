@@ -140,6 +140,10 @@ _Avoid_: request (that is the user's), suggestion, approval, card (how the page 
 The user's saved setup for the agents in worktrees: skills, plugins, instructions and preferences, taken from the worktree where they set it up. It is saved for all projects or for one; a project with its own uses that instead of the shared one, never both.
 _Avoid_: default config, agent default (outside the command's name), seed, template, profile
 
+**Follow-up**:
+What railswitch tells the orchestrator when requests the user marked for it are done or stuck, so that it can propose what comes next.
+_Avoid_: wake-up, status update, notification (that is the browser's, to the user)
+
 **Orchestrator config**:
 The user's saved setup for the orchestrator, the same in every project. It shares nothing with the worktree agent config.
 _Avoid_: default config, seed

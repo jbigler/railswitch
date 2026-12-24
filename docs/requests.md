@@ -186,7 +186,8 @@ worktree.
   needs you, with the same buttons as the Requests tab, beside the
   proposals. railswitch draws them, so they show when the orchestrator is
   off.
-- Nothing wakes it when a request finishes.
+- Nothing wakes it when a request finishes, unless you marked that one
+  **Follow up** (`docs/orchestrator.md`, Follow-ups; designed, not built yet).
 
 Requests sent **to** the orchestrator need no report. It has no shell, and
 what comes of them are proposals, which you approve. Its next one goes when

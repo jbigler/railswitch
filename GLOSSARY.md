@@ -66,6 +66,24 @@ _Avoid_: orphan branch, stale branch
 A branch's committed changes against its base, counted with the local git: files changed, lines added, lines removed, shown as `(3/+200/−54)` after the branch. The base is the branch under it in its stack, else the base branch; when that branch was rewritten under it (it needs a restack), the commit it was stacked on, so the counts are its own commits, what its pull request shows once restacked. They cover commits not pushed yet and branches with no pull request; a pull request's own counts, from GitHub, are its **PR counts**.
 _Avoid_: diff size, local diff, change count
 
+### Requests
+
+**Request**:
+A piece of work the user hands to a worktree's agent, or to the orchestrator, whatever it came from: an annotated or recorded page, a typed text, an issue, pull request threads. What the user types to an agent in its terminal is not one.
+_Avoid_: task, job (a dashboard action that runs), queue item, prompt
+
+**Open request**:
+The one request a worktree's agent has now: in progress, needing the user, or ended without a report. The next one waits until it is done or cancelled.
+_Avoid_: current task, active request
+
+**Report**:
+What an agent says became of the open request: `done` or `needs you`, with a short summary.
+_Avoid_: status (what the agent itself is doing), result
+
+**Suggested answer**:
+One of the answers an agent offers with a report that it needs the user, sent back to it as written when the user clicks it.
+_Avoid_: option, proposal (that is the orchestrator's)
+
 ### Annotations
 
 **Annotation**:

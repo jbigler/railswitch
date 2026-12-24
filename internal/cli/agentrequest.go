@@ -27,14 +27,18 @@ const agentRequestUsage = `usage: railswitch [--json] agent request [--recording
        railswitch agent request edit <id> (the text on stdin)
        railswitch agent request move <id> <position>
        railswitch agent request rm <id>...
+       railswitch agent request answer <id> (the answer on stdin)
+       railswitch agent request done | cancel | again <id>
        railswitch agent request pause | resume | next
        railswitch [--json] agent request process <id>`
 
 // requestsDoc is agent request ls --json.
 type requestsDoc struct {
-	Slug     string       `json:"slug"`
-	Paused   bool         `json:"paused"`
-	Requests []requestRow `json:"requests"`
+	Slug   string `json:"slug"`
+	Paused bool   `json:"paused"`
+	// Interrupt: agent request cancel can stop the agent while it works.
+	Interrupt bool         `json:"interrupt"`
+	Requests  []requestRow `json:"requests"`
 }
 
 // requestRow is a request with what its files are (zero without any).
@@ -116,7 +120,7 @@ func requestRows(ws, slug string) (*requests.List, []requestRow, error) {
 // process.
 func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 	sub := ""
-	if len(args) > 0 && slices.Contains([]string{"add", "edit", "ls", "move", "next", "pause", "process", "resume", "rm", "show"}, args[0]) {
+	if len(args) > 0 && slices.Contains([]string{"add", "again", "answer", "cancel", "done", "edit", "ls", "move", "next", "pause", "process", "resume", "rm", "show"}, args[0]) {
 		sub, args = args[0], args[1:]
 	}
 	var fs *flag.FlagSet
@@ -148,7 +152,7 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 		if len(pos) == 0 {
 			return e.usageErr("%s", agentRequestUsage)
 		}
-	case "show", "process", "edit":
+	case "show", "process", "edit", "answer", "done", "cancel", "again":
 		if len(pos) != 1 {
 			return e.usageErr("%s", agentRequestUsage)
 		}
@@ -230,6 +234,31 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 			return e.fail(err)
 		}
 		fmt.Fprintf(e.stdout, "changed request %s\n", pos[0])
+	case "answer":
+		text, err := e.requestText(ctx, "", 0, nil)
+		if err != nil {
+			return e.fail(err)
+		}
+		if err := l.AnswerRequest(ctx, slug, pos[0], text); err != nil {
+			return e.fail(err)
+		}
+		fmt.Fprintf(e.stdout, "answered request %s\n", pos[0])
+	case "done":
+		if err := l.FinishRequest(ctx, slug, pos[0]); err != nil {
+			return e.fail(err)
+		}
+		fmt.Fprintf(e.stdout, "request %s is done\n", pos[0])
+	case "cancel":
+		if err := l.CancelRequest(ctx, slug, pos[0]); err != nil {
+			return e.fail(err)
+		}
+		fmt.Fprintf(e.stdout, "cancelled request %s: what the agent changed stays in the checkout\n", pos[0])
+	case "again":
+		r, err := l.SendAgain(ctx, slug, pos[0])
+		if err != nil {
+			return e.fail(err)
+		}
+		fmt.Fprintf(e.stdout, "request %s goes next to the agent in %s\n", r.ID, slug)
 	case "move":
 		n, err := strconv.Atoi(pos[1])
 		if err != nil || n < 1 {
@@ -267,8 +296,15 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 		if err != nil {
 			return e.fail(err)
 		}
+		if len(rows) > 0 && rows[0].Open() {
+			a, err := l.DefaultAgentRow(ctx, slug)
+			if err != nil {
+				return e.fail(err)
+			}
+			rows[0].Request = lifecycle.RequestShown(rows[0].Request, a)
+		}
 		if e.json {
-			return e.writeJSON(requestsDoc{Slug: slug, Paused: list.Paused, Requests: rows})
+			return e.writeJSON(requestsDoc{Slug: slug, Paused: list.Paused, Interrupt: l.CanInterrupt(ctx, slug), Requests: rows})
 		}
 		if list.Paused {
 			fmt.Fprintln(e.stdout, "paused: none goes until agent request resume")
@@ -290,6 +326,9 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 			return e.fail(err)
 		}
 		for _, r := range rows {
+			if r.Open() && r.Summary != "" {
+				fmt.Fprintf(e.stdout, "%s %s: %s\n", r.ID, statusWords(r.Status), safefile.Printable(r.Summary))
+			}
 			if r.Status == attachments.Failed {
 				fmt.Fprintf(e.stdout, "%s failed: %s\n", r.ID, safefile.Printable(r.Error))
 			}
@@ -308,6 +347,12 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 			fmt.Fprintf(e.stdout, "  %s", size(r.Bytes))
 		}
 		fmt.Fprintln(e.stdout)
+		if r.Summary != "" {
+			fmt.Fprintln(e.stdout, safefile.Printable(r.Summary))
+		}
+		for _, s := range r.Suggestions {
+			fmt.Fprintf(e.stdout, "  suggested: %s\n", safefile.Printable(s))
+		}
 		if r.Error != "" {
 			fmt.Fprintf(e.stdout, "failed: %s\n", safefile.Printable(r.Error))
 		}

@@ -102,6 +102,11 @@ func TestAgentRequestCLI(t *testing.T) {
 		t.Errorf("ls, paused: %q", out)
 	}
 	do("", 0, "resume")
+	do("", 1, "done", one) // it waits
+	do("", 1, "cancel", one)
+	do("", 1, "again", one)
+	do("French", 1, "answer", one)
+	do("", 2, "answer")
 	if out := do("", 0, "show", two); !strings.Contains(out, "annotated  waiting  2 KB\n\nFix that\n") {
 		t.Errorf("show: %q", out)
 	}

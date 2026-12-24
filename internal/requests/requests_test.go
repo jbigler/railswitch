@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -156,5 +157,31 @@ func TestTryDeliver(t *testing.T) {
 		t.Fatalf("after unlock: %v, %v", ok, err)
 	} else {
 		u()
+	}
+}
+
+// D301: a report is hostile: one that isn't is none, and an answer the user
+// couldn't read in full on its button isn't offered.
+func TestReadReport(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bot.report.json")
+	read := func(s string) *Report {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return ReadReport(path)
+	}
+	for _, bad := range []string{"", "x", "[]", `{"id":"r","state":"cancelled"}`, `{"id":1,"state":"done"}`} {
+		if r := read(bad); r != nil {
+			t.Errorf("%q: %+v", bad, r)
+		}
+	}
+	long := strings.Repeat("y", MaxSuggestion+1)
+	r := read(`{"id":"r","state":"needs-you","ts":5,"summary":"a\u001b[2J\n b` + strings.Repeat("c", 600) + `","suggestions":["ok","ok","two\nlines","\u202egnp","","` + long + `"," b ","c","d","e"]}`)
+	if r == nil || !slices.Equal(r.Suggestions, []string{"ok", "b", "c", "d"}) || len([]rune(r.Summary)) != MaxSummary || !strings.HasPrefix(r.Summary, "a [2J bc") {
+		t.Errorf("%+v", r)
+	}
+	if r := read(`{"id":"r","state":"done","suggestions":["x"]}`); r == nil || r.Suggestions != nil {
+		t.Errorf("done: %+v", r)
 	}
 }

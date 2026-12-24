@@ -441,44 +441,30 @@ func (s *Server) applyOverview(prefix string, ov overview, err error) {
 	}
 }
 
-// queueSettle is lifecycle.QueueSettle: how long an agent stays idle
-// before the dashboard has its requests move on (D300).
-const queueSettle = 5 * time.Second
-
 // nextLabel is the label of a job that moves a worktree's requests on.
 const nextLabel = "agent request next"
 
-// requestsDue is the worktrees of ov whose requests may move on: the agent
-// runs and is idle or its turn over (not asking anything), queueSettle so,
-// with a status not tried since; or it is off and a request was sent
-// meanwhile, which starts it (D306). It marks them tried. s.mu is held.
+// requestsDue is a job for each worktree of ov whose requests can move on
+// (lifecycle.RequestsDue), once per agent status and list: a hold isn't tried
+// again. It marks them tried. s.mu is held.
 func (s *Server) requestsDue(p *projectState, ov overview) []jobs.Spec {
 	var out []jobs.Spec
 	for _, wt := range ov.withRequests() {
-		a, req := wt.Agent, wt.Requests
-		goes := req.Waiting > 0 && !req.Paused
-		if req.Open == nil && !goes {
+		if !wt.Requests.Next {
+			delete(p.nextTried, wt.Slug)
 			continue
 		}
-		if a != nil && a.Running {
-			if k := agentKind(a); k != "idle" && k != "turn" {
-				continue
-			}
-			if s.c.Now().Sub(time.Unix(a.TS, 0)) < queueSettle {
-				continue
-			}
-			// a request sent since is another try: the agent may be free still
-			try := fmt.Sprint(a.TS, req.key())
-			if p.nextTried[wt.Slug] == try {
-				continue
-			}
-			if p.nextTried == nil {
-				p.nextTried = map[string]string{}
-			}
-			p.nextTried[wt.Slug] = try
-		} else if !goes || !req.Start { // Start is cleared by the try itself
+		try := wt.Requests.key()
+		if wt.Agent != nil {
+			try += fmt.Sprint(" ", wt.Agent.TS, wt.Agent.Running)
+		}
+		if p.nextTried[wt.Slug] == try {
 			continue
 		}
+		if p.nextTried == nil {
+			p.nextTried = map[string]string{}
+		}
+		p.nextTried[wt.Slug] = try
 		out = append(out, jobs.Spec{Project: p.row.Prefix, Slug: wt.Slug, Label: nextLabel, Dir: p.row.Workspace,
 			Argv: []string{s.c.Exe, "-C", p.row.Workspace, "-w", wt.Slug, "agent", "request", "next"}})
 	}
@@ -503,12 +489,12 @@ func (s *Server) storeOverview(prefix string, ov overview, err error) []jobs.Spe
 	kinds := map[string]string{}
 	var notes []event
 	for _, wt := range ov.Worktrees {
-		k := agentKind(wt.Agent)
+		k := wt.kind()
 		if phrase, ok := notePhrases[k]; ok && p.known && p.kinds[wt.Slug] != k {
 			notes = append(notes, event{
 				Type:  "notify",
 				Title: fmt.Sprintf("%s / %s %s", prefix, wt.Slug, phrase),
-				Body:  cutRunes(wt.Agent.Message, noteMax),
+				Body:  cutRunes(wt.said(), noteMax),
 				URL:   "/p/" + prefix + "/" + wt.Slug,
 				Tag:   prefix + "/" + wt.Slug,
 			})
@@ -1113,7 +1099,7 @@ func (s *Server) pageData(prefix, sel string, k sortKey, days int) pageView {
 			item.Worktrees = len(p.ov.Worktrees)
 			item.Review = p.ov.ReviewPending
 			for _, wt := range p.ov.Worktrees {
-				kind := agentKind(wt.Agent)
+				kind := wt.kind()
 				wv := switchWT{Slug: wt.Slug, URL: "/p/" + pj.Prefix + "/" + wt.Slug, Need: needsInput(kind)}
 				item.WTs = append(item.WTs, wv)
 				if wt.State == "up" || wt.State == "partial" {

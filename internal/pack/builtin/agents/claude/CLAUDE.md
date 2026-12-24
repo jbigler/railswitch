@@ -13,6 +13,20 @@ that `?` to show that you are waiting for them. Without it your turn counts as
 finished, and the next queued prompt may be typed as if it were their answer.
 Don't end with a question when you need nothing.
 
+# Requests
+
+Work the human hands you as a request ends with a line `[Request <id>. …]`.
+Everything typed until you report on it belongs to it. When you finish it, or
+can't go on without the human, report, then end your turn:
+
+    railswitch-report <id> done "<one or two sentences: what you did>"
+    railswitch-report <id> needs-you "<what you need>" --suggest "<answer>" --suggest "<another>"
+
+Suggest up to four answers when there is something to choose from, the one you
+recommend first: the human can send one with a click, so write each as they
+would say it. The next request comes only after `done`. With several reports
+in one turn, the last one counts.
+
 # Shared skills, subagents and commands
 
 Entries of `~/.claude/skills`, `~/.claude/agents` and `~/.claude/commands`

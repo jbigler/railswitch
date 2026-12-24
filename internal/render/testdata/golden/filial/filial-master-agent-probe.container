@@ -5,7 +5,7 @@
 Description=filial agent-probe of worktree master
 
 [Container]
-Label=filial.unit-hash=c7fd1a6d2a4c
+Label=filial.unit-hash=e4cb2f53ad0a
 Image=localhost/filial/agent-probe:ruby3.3.6-node22.11.0-93fea2e9
 ContainerName=filial-master-agent-probe
 Network=filial-master-dev.network:alias=agent-probe
@@ -29,6 +29,7 @@ Volume=/WORKSPACES/filial/.railswitch/agent-memory/probe:/home/appuser/.probe-me
 Volume=/WORKSPACES/filial/notes:/home/appuser/notes:ro,z
 Volume=/WORKSPACES/filial/.railswitch/notes-inbox/master:/home/appuser/notes-inbox:rw,z
 Volume=/WORKSPACES/filial/.railswitch/hooks/railswitch-notes.sh:/usr/local/bin/railswitch-notes:ro,z
+Volume=/WORKSPACES/filial/.railswitch/hooks/railswitch-report.sh:/usr/local/bin/railswitch-report:ro,z
 Volume=/WORKSPACES/filial/.railswitch/attachments/master:/home/appuser/attachments:ro,z
 Volume=/WORKSPACES/filial/.railswitch/hooks/agent-tmux.conf:/usr/local/share/railswitch/agent-tmux.conf:ro,z
 Volume=/WORKSPACES/filial/git:/etc/railswitch-git:ro,z

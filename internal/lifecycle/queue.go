@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/naming"
+	"github.com/jbigler/railswitch/internal/render"
 	"github.com/jbigler/railswitch/internal/requests"
 )
 
@@ -39,15 +41,93 @@ func QueueHold(a *AgentRow, delivered int64, now time.Time) string {
 	return ""
 }
 
-// RequestNext moves worktree slug's requests on (D300): the open one is done
-// once its agent is free, and the first waiting one is typed into the
-// default agent through AgentPrompt (so its refusals apply). It returns the
-// request it typed, or nil and why it held. One delivery runs at a time per
-// worktree; another is a hold. An agent that is off is started only when a
-// request was sent since (requests.List.Start, D306), and that is tried
-// once. lead (nil: none) is asked once the request may go, for a line to
-// type before it (D213: the PR's state now); a line that would take the
-// text past MaxSend is left out, and a / command gets none.
+// off reports whether agent a has no session to type into: its container
+// doesn't run, or it said it ended.
+func off(a *AgentRow) bool { return !a.Running || a.State == "off" && a.TS != 0 }
+
+// nextHold is QueueHold with what the requests know: a status that ended a
+// request marked done, or that an interrupt left behind, holds nothing.
+func nextHold(list *requests.List, a *AgentRow, now time.Time) string {
+	if a != nil && a.Running && !off(a) && list.Free != 0 && a.TS == list.Free {
+		return ""
+	}
+	return QueueHold(a, list.Delivered, now)
+}
+
+// judge is what became of list's open request once agent a's turn is over;
+// ok false while it isn't (D302). A report counts when it was made after the
+// turn before ended.
+func judge(list *requests.List, a *AgentRow, now time.Time) (r requests.Request, ok bool) {
+	r = *list.Open()
+	since := max(r.Judged, list.Delivered)
+	switch {
+	case a == nil:
+		return r, false
+	case !r.Reports: // it is done once the agent is free, or gone
+		if !off(a) && QueueHold(a, list.Delivered, now) != "" {
+			return r, false
+		}
+		r.Status, r.Ended = requests.Done, now.UnixMilli()
+		return r, true
+	case !a.Running || off(a) && a.TS > since:
+		if r.Status == requests.NoReport {
+			return r, false
+		}
+		asked := r.Summary
+		if r.Summary = "The agent stopped."; r.Status == requests.NeedsYou {
+			r.Summary = requests.Line("The agent stopped after it asked: "+asked, requests.MaxSummary)
+		}
+		r.Status, r.Suggestions, r.Judged = requests.NoReport, nil, a.TS
+		return r, true
+	case a.State != "idle" && a.State != "done" || a.TS <= since || now.Sub(time.Unix(a.TS, 0)) < QueueSettle:
+		return r, false
+	}
+	before := r.Judged
+	r.Judged = a.TS
+	switch rep := a.report; {
+	case rep == nil || rep.ID != r.ID || rep.TS <= before:
+		r.Status, r.Summary, r.Suggestions = requests.NoReport, requests.Line(a.Message, requests.MaxSummary), nil
+	case rep.State == "done":
+		r.Status, r.Summary, r.Suggestions, r.Ended = requests.Done, rep.Summary, nil, now.UnixMilli()
+	default:
+		r.Status, r.Summary, r.Suggestions = requests.NeedsYou, rep.Summary, rep.Suggestions
+	}
+	return r, true
+}
+
+// RequestsDue reports whether RequestNext would do something now: close or
+// mark the open request, or type the next one.
+func RequestsDue(list *requests.List, a *AgentRow, now time.Time) bool {
+	if list.Open() != nil {
+		_, over := judge(list, a, now)
+		return over
+	}
+	if a == nil || len(list.Waiting()) == 0 || list.Paused {
+		return false
+	}
+	return nextHold(list, a, now) == "" || off(a) && list.Start
+}
+
+// RequestShown is open request r as it is now: its agent may be at work on
+// it again, on what the user typed in its terminal.
+func RequestShown(r requests.Request, a *AgentRow) requests.Request {
+	if (r.Status == requests.NeedsYou || r.Status == requests.NoReport) && a != nil && a.Running && a.TS > r.Judged &&
+		slices.Contains([]string{"working", "permission", "question"}, a.State) {
+		r.Status, r.Summary, r.Suggestions = requests.InProgress, "", nil
+	}
+	return r
+}
+
+// RequestNext moves worktree slug's requests on (D300, D302): once its
+// agent's turn is over it says what became of the open one, and when none is
+// open it types the first waiting one into the default agent through
+// AgentPrompt (so its refusals apply). It returns the request it typed, or
+// nil and why it held. One delivery runs at a time per worktree; another is a
+// hold. An agent that is off is started only when a request was sent since
+// (requests.List.Start, D306), and that is tried once. lead (nil: none) is
+// asked once the request may go, for a line to type before it (D213: the PR's
+// state now); a line that would take the text past MaxSend is left out, and a
+// / command gets none.
 func (l *L) RequestNext(ctx context.Context, slug string, lead func(context.Context) string) (*requests.Request, string, error) {
 	ws := l.WS.Root
 	unlock, ok, err := requests.TryDeliver(ws, slug)
@@ -62,8 +142,7 @@ func (l *L) RequestNext(ctx context.Context, slug string, lead func(context.Cont
 	if err != nil {
 		return nil, "", err
 	}
-	open, waiting := list.Open(), list.Waiting()
-	if open == nil && len(waiting) == 0 {
+	if list.Open() == nil && len(list.Waiting()) == 0 {
 		return nil, "no request waits", nil
 	}
 	a, err := l.DefaultAgentRow(ctx, slug)
@@ -71,60 +150,96 @@ func (l *L) RequestNext(ctx context.Context, slug string, lead func(context.Cont
 		return nil, "", err
 	}
 	start := time.Now()
-	why := QueueHold(a, list.Delivered, start)
-	off := a != nil && !a.Running
-	if why != "" && !off {
-		return nil, why, nil
-	}
-	if open != nil {
-		id := open.ID
+	if list.Open() != nil {
+		r, over := judge(list, a, start)
+		if !over {
+			return nil, fmt.Sprintf("the agent has request %s", r.ID), nil
+		}
 		if err := requests.Update(ws, slug, func(l *requests.List) error {
-			if r := l.Find(id); r != nil && r.Open() {
-				r.Status, r.Ended = requests.Done, start.UnixMilli()
+			if cur := l.Find(r.ID); cur != nil && cur.Open() {
+				if *cur = r; r.Finished() {
+					l.Free = a.TS
+				}
 			}
+			list = l
 			return nil
 		}); err != nil {
 			return nil, "", err
 		}
+		if !r.Finished() {
+			return nil, fmt.Sprintf("request %s: %s", r.ID, strings.ReplaceAll(r.Status, "_", " ")), nil
+		}
 	}
-	switch {
+	waiting := list.Waiting()
+	switch why := nextHold(list, a, start); {
 	case len(waiting) == 0:
 		return nil, "no request waits", nil
 	case list.Paused:
 		return nil, "the requests are paused", nil
-	case off && !list.Start:
+	case why != "" && (a == nil || !off(a) || !list.Start):
 		return nil, why, nil
-	}
-	if list.Start {
-		if err := requests.Update(ws, slug, func(l *requests.List) error { l.Start = false; return nil }); err != nil {
-			return nil, "", err
-		}
 	}
 	r := waiting[0]
 	text, err := l.requestText(slug, r)
 	if err != nil {
 		return nil, "", err
 	}
-	if lead != nil && !strings.HasPrefix(text, "/") { // D276: a command must come first
-		if line := lead(ctx); line != "" && len(line)+2+len(text) <= MaxSend {
-			text = line + "\n\n" + text
+	if r.Reports, err = l.reports(ctx, slug, a); err != nil {
+		return nil, "", err
+	}
+	if !strings.HasPrefix(text, "/") { // D276: a command must come first, and takes the rest as its arguments
+		if line := reportLine(r.ID); r.Reports && len(line)+2+len(text) <= MaxSend {
+			text += "\n\n" + line
+		}
+		if lead != nil {
+			if line := lead(ctx); line != "" && len(line)+2+len(text) <= MaxSend {
+				text = line + "\n\n" + text
+			}
 		}
 	}
-	give := l.AgentPrompt
+	// Its agent can look up the request from its first turn on.
+	if err := requests.Update(ws, slug, func(l *requests.List) error {
+		if l.Start, l.Sending = false, ""; r.Reports {
+			l.Sending = r.ID
+		}
+		return nil
+	}); err != nil {
+		return nil, "", err
+	}
+	give := l.agentPrompt
 	if slug == naming.OrchestratorSlug { // it runs: only its page starts it
 		give = l.orchestratorPrompt
 	}
-	if err := give(ctx, slug, a.Name, text); err != nil {
-		return nil, "", err
-	}
+	gaveErr := give(ctx, slug, a.Name, text, list.Free)
 	err = requests.Update(ws, slug, func(l *requests.List) error {
+		if l.Sending = ""; gaveErr != nil {
+			return nil
+		}
 		l.Delivered = start.Unix()
 		if d := l.Find(r.ID); d != nil { // nil: removed meanwhile, typed all the same
-			d.Status, d.Sent = requests.InProgress, start.UnixMilli()
+			d.Status, d.Sent, d.Reports = requests.InProgress, start.UnixMilli(), r.Reports
 		}
 		return nil
 	})
-	return &r, "", err
+	if err := errors.Join(gaveErr, err); err != nil {
+		return nil, "", err
+	}
+	return &r, "", nil
+}
+
+// reportLine asks the agent to report on request id.
+func reportLine(id string) string {
+	return fmt.Sprintf("[Request %[1]s. When it is finished, or you need something from the user, run: railswitch-report %[1]s done|needs-you \"<summary>\". With needs-you, add --suggest \"<answer>\" for each answer you would suggest, if there is a choice.]", id)
+}
+
+// reports reports whether agent a of worktree slug can report on a request:
+// not the orchestrator, which has no shell, nor an agent that runs since
+// before it had the command. One that is off is started with it.
+func (l *L) reports(ctx context.Context, slug string, a *AgentRow) (bool, error) {
+	if slug == naming.OrchestratorSlug || !a.Running {
+		return slug != naming.OrchestratorSlug, nil
+	}
+	return l.agentMounts(ctx, slug, a.Name, render.ReportCommand)
 }
 
 // requestText is what the agent is typed for r: its text, then the line that
@@ -167,7 +282,7 @@ func (l *L) SendRequest(ctx context.Context, slug string, r requests.Request) er
 		return err
 	}
 	return requests.Update(l.WS.Root, slug, func(l *requests.List) error {
-		l.Start = l.Start || slug != naming.OrchestratorSlug && (a == nil || !a.Running)
+		l.Start = l.Start || slug != naming.OrchestratorSlug && (a == nil || off(a))
 		return l.Add(r)
 	})
 }

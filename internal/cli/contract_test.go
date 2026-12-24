@@ -91,10 +91,11 @@ func TestDashboardContract(t *testing.T) {
 	const day = 1797778800000
 	for slug, rs := range map[string][]requests.Request{
 		"feat": {
-			{ID: "20261220-145900-0003", Kind: requests.KindIssue, Status: requests.InProgress, Text: "Work on GitHub issue #42", Created: day - 60000, Sent: day - 50000},
+			{ID: "20261220-145900-0003", Kind: requests.KindIssue, Status: requests.NeedsYou, Text: "Work on GitHub issue #42", Created: day - 60000, Sent: day - 50000,
+				Reports: true, Judged: 1797778760, Summary: "Which language should it greet in?", Suggestions: []string{"French", "Spanish"}},
 			{ID: "20261220-145930-0004", Kind: requests.KindText, Status: requests.Waiting, Text: "fix the build", Created: day - 30000},
 			{ID: "20261220-150000-0001", Kind: attachments.KindRecorded, Status: requests.Waiting, Text: "make it green", Files: "20261220-150000-0001", Created: day},
-			{ID: "20261220-145800-0002", Kind: requests.KindReview, Status: requests.Done, Text: "Address the threads", Created: day - 120000, Sent: day - 110000, Ended: day - 70000},
+			{ID: "20261220-145800-0002", Kind: requests.KindReview, Status: requests.Done, Text: "Address the threads", Summary: "Answered both", Created: day - 120000, Sent: day - 110000, Ended: day - 70000},
 		},
 		"orchestrator": {{ID: "20261220-150100-0005", Kind: requests.KindText, Status: requests.Waiting, Text: "sort the issues", Created: day + 60000}},
 	} {

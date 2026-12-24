@@ -56,20 +56,23 @@ func (l *L) checkAttachmentsMount(ctx context.Context, slug string) error {
 	if err != nil || a == nil || !a.Running {
 		return err
 	}
+	if ok, err := l.agentMounts(ctx, slug, a.Name, render.AttachmentsMount); err != nil || ok {
+		return err
+	}
+	stop := "railswitch agent stop " + a.Name
+	if slug == naming.OrchestratorSlug {
+		stop = "railswitch orchestrator stop"
+	}
+	return fmt.Errorf("agent request: agent %s in %s started before it had %s: stop it (%s) and start it again, then send the request", a.Name, slug, render.AttachmentsMount, stop)
+}
+
+// agentMounts reports whether running agent name of worktree slug was
+// started with something mounted at target.
+func (l *L) agentMounts(ctx context.Context, slug, name, target string) (bool, error) {
 	m, err := l.model(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
-	mounts, err := l.podman().Mounts(ctx, containerOf(m, slug, "agent-"+a.Name))
-	if err != nil {
-		return err
-	}
-	if !slices.Contains(mounts, render.AttachmentsMount) {
-		stop := "railswitch agent stop " + a.Name
-		if slug == naming.OrchestratorSlug {
-			stop = "railswitch orchestrator stop"
-		}
-		return fmt.Errorf("agent request: agent %s in %s started before it had %s: stop it (%s) and start it again, then send the request", a.Name, slug, render.AttachmentsMount, stop)
-	}
-	return nil
+	mounts, err := l.podman().Mounts(ctx, containerOf(m, slug, "agent-"+name))
+	return slices.Contains(mounts, target), err
 }

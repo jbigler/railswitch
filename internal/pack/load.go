@@ -984,11 +984,19 @@ func (l *loader) checkAgent(dir string, a *Agent) bool {
 	if p := a.Memory.Path; p != "" && (!configPathRe.MatchString(p) || !fs.ValidPath(p) || p == "." || slices.Contains(a.Config.Paths, p)) {
 		l.add(file, "memory.path: %q is not a path inside the home outside config.paths", p)
 	}
+	for _, k := range []string{a.Session.Interrupt, a.Session.Clear} {
+		if k != "" && !sessionKeyRe.MatchString(k) {
+			l.add(file, "session: %q is not a key (Escape, C-c)", k)
+		}
+	}
 	if len(a.Config.Paths) > 0 && a.Entrypoint == "" {
 		l.add(file, "config.paths: an agent without an entrypoint can't apply a default")
 	}
 	return ok && len(l.errs) == n
 }
+
+// sessionKeyRe is an agent [session] key.
+var sessionKeyRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,19}$`)
 
 // configPathRe is an agent [config] path: plain names, hidden ones too.
 var configPathRe = regexp.MustCompile(`^[A-Za-z0-9._+-]+(/[A-Za-z0-9._+-]+)*$`)

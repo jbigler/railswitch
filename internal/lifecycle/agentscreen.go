@@ -142,6 +142,12 @@ var settle = struct {
 // the text, whatever its command line takes. A session already running is
 // typed into as it is; one waiting on a permission or a question is refused.
 func (l *L) AgentPrompt(ctx context.Context, slug, name, text string) error {
+	return l.agentPrompt(ctx, slug, name, text, 0)
+}
+
+// agentPrompt is AgentPrompt; a status of ts free (requests.List.Free, 0 for
+// none) is one that an interrupt left behind, and holds nothing.
+func (l *L) agentPrompt(ctx context.Context, slug, name, text string, free int64) error {
 	if err := CheckSendText(text); err != nil {
 		return err
 	}
@@ -156,12 +162,12 @@ func (l *L) AgentPrompt(ctx context.Context, slug, name, text string) error {
 	if err != nil {
 		return err
 	}
-	return l.typeSettled(ctx, in, name, text)
+	return l.typeSettled(ctx, in, name, text, free)
 }
 
-// orchestratorPrompt is AgentPrompt for the orchestrator, which it doesn't
+// orchestratorPrompt is agentPrompt for the orchestrator, which it doesn't
 // start.
-func (l *L) orchestratorPrompt(ctx context.Context, _, name, text string) error {
+func (l *L) orchestratorPrompt(ctx context.Context, _, name, text string, free int64) error {
 	if err := CheckSendText(text); err != nil {
 		return err
 	}
@@ -169,12 +175,12 @@ func (l *L) orchestratorPrompt(ctx context.Context, _, name, text string) error 
 	if err != nil {
 		return err
 	}
-	return l.typeSettled(ctx, in, name, text)
+	return l.typeSettled(ctx, in, name, text, free)
 }
 
 // typeSettled types text into running agent name of in once its screen has
-// settled.
-func (l *L) typeSettled(ctx context.Context, in *render.Instance, name, text string) error {
+// settled; free is agentPrompt's.
+func (l *L) typeSettled(ctx context.Context, in *render.Instance, name, text string, free int64) error {
 	slug := in.Worktree.Slug
 	status := filepath.Join(in.Values["status.dir"], name+".json")
 	deadline := time.Now().Add(settle.Max)
@@ -196,7 +202,11 @@ func (l *L) typeSettled(ctx context.Context, in *render.Instance, name, text str
 		now := strings.Join(sc.Lines, "\n")
 		// Read after the screen, so the last look before typing is the state:
 		// typed text and Enter would answer a pending prompt.
-		state := agentstatus.Read(status).State
+		st := agentstatus.Read(status)
+		state := st.State
+		if free != 0 && st.TS == free {
+			state = "idle"
+		}
 		switch {
 		case !sc.Session:
 			return fmt.Errorf("agent %s in %s: its session ended before it took the text", name, slug)

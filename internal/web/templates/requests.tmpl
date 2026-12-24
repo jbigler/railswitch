@@ -9,24 +9,28 @@ seeks the video); a failed one has Process again. */}}
 {{if .Orchestrator}}<p class="muted">What you sent the orchestrator from the railswitch browser extension. It gets each one when it is free. When you approve a proposal made from one, the request and its files go to that worktree.</p>
 {{else}}<p class="muted">Work for this worktree's agent, one at a time: the next goes when the agent is free. Sending one starts the agent when it is off.</p>
 {{end}}{{if .Error}}<p class="red">{{.Error}}</p>
-{{else}}{{with .Open}}<h3>In progress</h3>
-<div class="req-open"><details><summary>{{.Line}} <span class="muted">· {{.What}}</span></summary>{{template "request-body" .}}</details></div>
+{{else}}{{with .Open}}<h3>{{if $.Asks}}<span class="need">◆ {{if .Again}}No report{{else}}Needs you{{end}}</span>{{else}}In progress{{end}}</h3>
+<div class="req-open{{if $.Asks}} req-asks{{end}}"><details><summary>{{.Line}} <span class="muted">· {{.What}}</span></summary>{{template "request-body" .}}</details>
+{{if $.Asks}}{{if .Again}}<p class="muted">The agent's turn ended without a report.{{if .Summary}} Its last words:{{end}}</p>{{end}}{{if .Summary}}<p class="req-said">{{.Summary}}</p>{{end}}
+{{if .Suggestions}}<form method="post" action="{{$.URL}}/answer" class="req-suggest" data-post><input type="hidden" name="id" value="{{.ID}}">{{range .Suggestions}}<button class="ln" name="text" value="{{.}}" title="Send exactly this to the agent">{{.}}</button>{{end}}</form>{{end}}
+<form method="post" action="{{$.URL}}/answer" class="req-answer" data-post><input type="hidden" name="id" value="{{.ID}}"><textarea name="text" rows="2" maxlength="4096" aria-label="Your answer" placeholder="Your own answer…"></textarea><button class="ln main">Send</button></form>
+{{end}}<div class="req-acts">{{if .Again}}<form method="post" action="{{$.URL}}/again" data-post><button class="ln" name="again" value="{{.ID}}" title="Closes this one and gives the agent a copy next">Send again</button></form>{{end}}<form method="post" action="{{$.URL}}/done" data-post><input type="hidden" name="id" value="{{.ID}}"><button class="ln" title="Closes it, interrupts nothing, and lets the next one go">Mark done</button></form>{{if $.Cancel}}<form method="post" action="{{$.URL}}/cancel" data-post data-confirm="Cancel this request?{{if not $.Asks}} This stops the agent.{{end}} What it changed stays in the checkout, and the next request goes (Pause first to clean up)."><input type="hidden" name="id" value="{{.ID}}"><button class="ln">Cancel</button></form>{{end}}</div></div>
 {{end}}{{if .Waiting}}<h3>Waiting</h3>
 <ol class="req-wait">{{range .Waiting}}<li><details><summary>{{.Line}} <span class="muted">· {{.What}}</span></summary>{{template "request-body" .}}</details>
 <div class="req-acts">{{if .Up}}<form method="post" action="{{$.URL}}/move" data-post><input type="hidden" name="id" value="{{.ID}}"><button class="ln" name="to" value="{{.Up}}" aria-label="Move up" title="Move up">↑</button></form>{{end}}{{if .Down}}<form method="post" action="{{$.URL}}/move" data-post><input type="hidden" name="id" value="{{.ID}}"><button class="ln" name="to" value="{{.Down}}" aria-label="Move down" title="Move down">↓</button></form>{{end}}<details class="req-edit"><summary class="ln">Edit</summary><form method="post" action="{{$.URL}}/edit" data-post><input type="hidden" name="id" value="{{.ID}}"><textarea name="text" rows="5" maxlength="4096" aria-label="The request's text">{{.Text}}</textarea><button class="ln main">Save</button></form></details><form method="post" action="{{$.URL}}/rm" data-post data-confirm="Remove this request{{if .File}} and its files{{end}}? The agent won't get it."><input type="hidden" name="id" value="{{.ID}}"><button class="ln">Remove</button></form></div></li>
 {{end}}</ol>
 {{else if not .Open}}<p class="muted">Nothing waits.{{if not .Orchestrator}} Send work with <b>New request</b>, from a pull request's threads, or from a page of the app with the browser extension (the Machine page's Browser extension section).{{end}}</p>
 {{end}}{{end}}</section>
-{{if .Rows}}<section class="dcard"><h2 class="lbl">{{if eq (index .Rows 0).Status "done"}}Finished{{else}}Recordings to process, and finished{{end}}</h2>
+{{if .Rows}}<section class="dcard"><h2 class="lbl">{{if (index .Rows 0).Again}}Finished{{else}}Recordings to process, and finished{{end}}</h2>
 <form method="post" action="{{.URL}}/rm" data-post data-confirm="Delete the selected requests and their files?">
 <table class="set-table req-table">
 <thead><tr><th class="req-pick"><input type="checkbox" data-select-all="id" aria-label="Select every request" title="Select all"></th><th class="req-when">Sent</th><th class="req-status">Status</th><th>Request</th><th class="req-what">What</th><th class="req-size">Size</th></tr></thead>
 <tbody>
-{{range .Rows}}<tr><td><input type="checkbox" name="id" value="{{.ID}}" aria-label="Select request {{.ID}}"></td><td class="mono req-when">{{.When}}</td><td><span class="pill {{if eq .Status "processing"}}yellow{{else if eq .Status "failed"}}red{{else}}green{{end}}">{{.Status}}</span></td>
+{{range .Rows}}<tr><td><input type="checkbox" name="id" value="{{.ID}}" aria-label="Select request {{.ID}}"></td><td class="mono req-when">{{.When}}</td><td><span class="pill {{if eq .Status "processing"}}yellow{{else if eq .Status "failed"}}red{{else if eq .Status "cancelled"}}muted{{else}}green{{end}}">{{.Status}}</span></td>
 <td><details><summary>{{.Line}}</summary>{{if .Failed}}<p class="red">Processing failed: {{.Failed}}</p><div class="btns"><button class="ln" formaction="{{$.URL}}/process" name="process" value="{{.ID}}" data-confirm="">Process again</button></div>
 {{else if .Stuck}}<p class="yellow">Waiting to be processed, with no job on it: the dashboard starts it shortly, or process it now.</p><div class="btns"><button class="ln" formaction="{{$.URL}}/process" name="process" value="{{.ID}}" data-confirm="">Process now</button></div>
 {{else if eq .Status "processing"}}<p class="muted">Being processed: transcribing and taking frames (its job is under Jobs). The first recording also builds the transcription image (about 1.4 GB, once).</p>
-{{end}}{{template "request-body" .}}</details></td>
+{{end}}{{template "request-body" .}}{{if .Again}}<div class="btns"><button class="ln" formaction="{{$.URL}}/again" name="again" value="{{.ID}}" data-confirm="" title="Gives the agent a copy next">Send again</button></div>{{end}}</details>{{if .Summary}}<div class="req-said muted">{{.Summary}}</div>{{end}}</td>
 <td class="mono req-what">{{.What}}</td><td class="mono req-size">{{.Size}}</td></tr>
 {{end}}</tbody>
 </table>

@@ -105,18 +105,20 @@ type testRun struct {
 type requestsState struct {
 	Waiting int `json:"waiting"`
 	Open    *struct {
-		ID     string `json:"id"`
-		Status string `json:"status"`
+		ID      string `json:"id"`
+		Status  string `json:"status"`
+		Summary string `json:"summary"`
+		Reports bool   `json:"reports"`
 	} `json:"open"`
 	Paused bool `json:"paused"`
-	Start  bool `json:"start"`
+	Next   bool `json:"next"` // agent request next would move them on
 }
 
 // key changes whenever the Requests tab does.
 func (r requestsState) key() string {
 	k := fmt.Sprint(r.Waiting, r.Paused)
 	if r.Open != nil {
-		k += " " + r.Open.ID + r.Open.Status
+		k += " " + r.Open.ID + r.Open.Status + r.Open.Summary
 	}
 	return k
 }

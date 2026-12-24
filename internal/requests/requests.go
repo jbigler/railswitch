@@ -47,6 +47,8 @@ const (
 	KindIssue  = "issue"  // a GitHub issue
 	KindReview = "review" // review threads of a pull request
 	KindWork   = "work"   // approved work the orchestrator proposed
+	// KindFollowUp is railswitch's to the orchestrator (D322).
+	KindFollowUp = "follow_up"
 )
 
 // Request is a piece of work for the worktree's agent. Times are Unix
@@ -71,6 +73,12 @@ type Request struct {
 	// Summary and Suggestions are what the agent said when that turn ended.
 	Summary     string   `json:"summary,omitempty"`
 	Suggestions []string `json:"suggestions,omitempty"`
+	// FollowUp: the orchestrator is to be told when it is done or waits for
+	// the user (D321). Told is when it was told that it is done, which clears
+	// FollowUp; ToldTurn the Judged of the last wait it was told of.
+	FollowUp bool  `json:"follow_up,omitempty"`
+	Told     int64 `json:"told_ms,omitempty"`
+	ToldTurn int64 `json:"told_turn,omitempty"`
 }
 
 // Finished reports whether nothing more is to come of r.
@@ -110,6 +118,7 @@ func (l *List) Close(id, status string, free int64) error {
 		return fmt.Errorf("agent request: the agent doesn't have %s", id)
 	}
 	r.Status, r.Ended = status, time.Now().UnixMilli()
+	r.FollowUp = r.FollowUp && status == Done
 	if free != 0 {
 		l.Free = free
 	}

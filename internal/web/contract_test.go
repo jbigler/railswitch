@@ -103,6 +103,7 @@ var contractSkip = map[string]string{
 var contractAbsent = map[string]string{
 	"agent-ls [].default.":                     "no agent has a default",
 	"overview .orchestrator.requests.open.":    "omitempty: as a worktree's",
+	"overview .worktrees[].requests.follow_up": "omitempty: only the orchestrator's requests have one",
 	"agent-usage .rows[].removed":              "omitempty: no removed worktree",
 	"containerfile-check .used":                "containerfile write prints no used key; pack file write does",
 	"library-ls .libraries[].pending.":         "no fetch waits for trust",

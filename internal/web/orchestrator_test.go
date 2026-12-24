@@ -186,6 +186,77 @@ func TestOrchestratorActions(t *testing.T) {
 	}
 }
 
+// D321, D322: the ticks, what a waiting follow-up waits for, and one
+// notification for the proposals made during one.
+func TestFollowUp(t *testing.T) {
+	const id = "20261224-101502-a3f9"
+	f := orchFixture(t, `{"id":1,"state":"waiting"}`, strings.Replace(cardNew, `"id":1`, `"id":1,"follow_up":true`, 1)+","+strings.Replace(cardAsk, `"id":2`, `"id":2,"follow_up":false`, 1))
+	page := f.do(req("GET", "/p/ftest/orchestrator", nil)).Body.String()
+	if strings.Count(page, `name="follow_up" value="1"`) != 1 || !strings.Contains(page, `name="follow_up" value="1" checked>`) {
+		t.Error("the tick is not on the new worktree's card alone")
+	}
+	for _, c := range []struct {
+		ticks []string
+		want  string
+	}{{[]string{"", "1"}, `{"follow_up":true,"text":"x"}`}, {[]string{""}, `{"follow_up":false,"text":"x"}`}, {nil, `{"text":"x"}`}} {
+		f.cli.set("-C /ws/ftest proposal approve 1 --hash h --edit", "")
+		r := req("POST", "/p/ftest/orchestrator/approve", url.Values{"id": {"1"}, "hash": {"h"}, "text": {"x"}, "follow_up": c.ticks})
+		r.Header.Set("Accept", "application/json")
+		f.do(r)
+		f.cli.mu.Lock()
+		if got := string(f.cli.stdins[len(f.cli.stdins)-1]); !slices.ContainsFunc(f.cli.stdins, func(in []byte) bool { return string(in) == c.want }) {
+			t.Errorf("ticks %q sent %s; want %s", c.ticks, got, c.want)
+		}
+		f.cli.mu.Unlock()
+	}
+
+	if w := f.do(req("GET", "/p/ftest/b/new-request", nil)); !strings.Contains(w.Body.String(), `name="follow_up"`) {
+		t.Error("New request lacks the tick")
+	}
+	f.cli.set("--json -C /ws/ftest -w b agent request ls", `{"slug":"b","requests":[{"id":"`+id+`","status":"waiting","text":"x","follow_up":true},{"id":"20261224-101502-0001","status":"done","text":"y","told_ms":1000}]}`)
+	if body := f.do(req("GET", "/p/ftest/b/requests-panel", nil)).Body.String(); !strings.Contains(body, `value="off" role="checkbox" aria-checked="true"`) || !strings.Contains(body, "Orchestrator told ") {
+		t.Errorf("the Requests tab: %s", body)
+	}
+	ov := func(orch, steps string) overview {
+		var o overview
+		if err := json.Unmarshal([]byte(`{"prefix":"ftest","workspace":"/ws/ftest","worktrees":[],"orchestrator":{"agent":"bot","running":true,"state":"working","requests":`+orch+`},"proposals":[`+steps+`]}`), &o); err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	f.cli.set("--json -C /ws/ftest overview", `{"prefix":"ftest","workspace":"/ws/ftest","worktrees":[],"orchestrator":{"agent":"bot","running":true,"requests":{"follow_up":{"requests":2,"hold":"until 14:05"}}},"proposals":[]}`)
+	f.s.mu.Lock()
+	f.s.state["ftest"].ovAt = time.Time{}
+	f.s.mu.Unlock()
+	f.s.applyOverview("ftest", ov(`{"follow_up":{"requests":2,"hold":"until 14:05"}}`, ""), nil)
+	f.cli.set("--json -C /ws/ftest -w orchestrator agent request ls", `{"slug":"orchestrator","requests":[]}`)
+	if body := f.do(req("GET", "/p/ftest/orchestrator/requests-panel", nil)).Body.String(); !strings.Contains(body, "A follow-up on 2 requests waits: until 14:05.") || !strings.Contains(body, "/requests/pause") || strings.Contains(body, `role="checkbox"`) {
+		t.Errorf("the orchestrator's requests: %s", body)
+	}
+
+	sub := f.s.subscribe("ftest", "", parseSort("name"), usageDefault, "")
+	defer f.s.unsubscribe(sub)
+	noted := func() (urls []string) {
+		for _, ev := range notifies(drain(sub)) {
+			urls = append(urls, ev.URL)
+		}
+		return urls
+	}
+	open := func(kind, id string) string {
+		return `{"open":{"id":"` + id + `","kind":"` + kind + `","status":"in_progress"}}`
+	}
+	f.s.applyOverview("ftest", ov(open("annotated", "r1"), `{"id":1,"state":"waiting"}`), nil)
+	f.s.applyOverview("ftest", ov(open("follow_up", "r2"), ""), nil)
+	if got := noted(); len(got) != 0 {
+		t.Errorf("notified of %q", got)
+	}
+	f.s.applyOverview("ftest", ov(open("follow_up", "r2"), `{"id":2,"state":"waiting"}`), nil)
+	f.s.applyOverview("ftest", ov(open("follow_up", "r2"), `{"id":2,"state":"waiting"},{"id":3,"state":"waiting"}`), nil)
+	if got := noted(); !slices.Equal(got, []string{"/p/ftest/orchestrator"}) {
+		t.Errorf("notified of %q; want the page once", got)
+	}
+}
+
 // D275, D289: adding is one at a time in the order approved and waits for
 // no worktree's job; starting is a job of the new worktree.
 func TestProposalsDue(t *testing.T) {

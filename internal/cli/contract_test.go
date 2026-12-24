@@ -87,15 +87,16 @@ func TestDashboardContract(t *testing.T) {
 	mustRunStdin(t, f, `{"scene":{"type":"excalidraw","version":2,"elements":[{"id":"a"}],"appState":{},"files":{}},"png":"`+pngB64(t, 2, 1)+`","png_light":"`+pngB64(t, 1, 2)+`"}`, "-C", ws, "-w", "feat", "whiteboard", "write", "--if-hash", "")
 	// A processed recording (D268), for agent request ls and show.
 	recordingFixture(t, ws, "feat")
-	// Requests: the agent has one, a text and the recording wait.
+	// Requests: the agent has one, marked Follow up, a text and the recording
+	// wait. The follow-up waits for the orchestrator, which is off.
 	const day = 1797778800000
 	for slug, rs := range map[string][]requests.Request{
 		"feat": {
 			{ID: "20261220-145900-0003", Kind: requests.KindIssue, Status: requests.NeedsYou, Text: "Work on GitHub issue #42", Created: day - 60000, Sent: day - 50000,
-				Reports: true, Judged: 1797778760, Summary: "Which language should it greet in?", Suggestions: []string{"French", "Spanish"}},
+				Reports: true, Judged: 1797778760, Summary: "Which language should it greet in?", Suggestions: []string{"French", "Spanish"}, FollowUp: true},
 			{ID: "20261220-145930-0004", Kind: requests.KindText, Status: requests.Waiting, Text: "fix the build", Created: day - 30000},
 			{ID: "20261220-150000-0001", Kind: attachments.KindRecorded, Status: requests.Waiting, Text: "make it green", Files: "20261220-150000-0001", Created: day},
-			{ID: "20261220-145800-0002", Kind: requests.KindReview, Status: requests.Done, Text: "Address the threads", Summary: "Answered both", Created: day - 120000, Sent: day - 110000, Ended: day - 70000},
+			{ID: "20261220-145800-0002", Kind: requests.KindReview, Status: requests.Done, Text: "Address the threads", Summary: "Answered both", Created: day - 120000, Sent: day - 110000, Ended: day - 70000, Told: day - 5000},
 		},
 		"orchestrator": {{ID: "20261220-150100-0005", Kind: requests.KindText, Status: requests.Waiting, Text: "sort the issues", Created: day + 60000}},
 	} {

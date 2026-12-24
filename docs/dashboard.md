@@ -2194,8 +2194,9 @@ docs/json.md.
   [<name>]`, `db snapshot restore --yes <name>` and `db snapshot rm
   <name>`: the Database tab's snapshots (D157); `[--json] db dump ls`
   and `db dump rm` (workspace): its starting data, and clearing it.
-- `railswitch agent request add [--issue <n>]` and `agent request edit
-  <id>` (text on stdin), `agent request move <id> <position>`, `rm
+- `railswitch agent request add [--issue <n>] [--follow-up]` and `agent request
+  edit <id>` (text on stdin), `agent request move <id> <position>`,
+  `follow-up <id> on|off`, `rm
   <id>…`, `pause`, `resume` and `next` (worktree): its requests (D300),
   above; `overview`'s `requests` sums them up. `agent request answer <id>`
   (text on stdin), `done <id>`, `cancel <id>` and `again <id>`: its open or

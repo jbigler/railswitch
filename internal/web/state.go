@@ -13,6 +13,8 @@ import (
 
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/jobs"
+	"github.com/jbigler/railswitch/internal/naming"
+	"github.com/jbigler/railswitch/internal/requests"
 )
 
 // Poll cadence (spec "Live updates").
@@ -84,6 +86,8 @@ type projectState struct {
 	fetchErrAt time.Time
 	kinds      map[string]string // agentKind per slug at the last overview
 	known      bool              // kinds holds a first overview (the baseline)
+	// followNoted is the last follow-up whose proposals were notified of.
+	followNoted string
 	// nextTried is the agent status and requests (by slug) that agent
 	// request next was last started on, so a hold isn't tried again.
 	nextTried map[string]string
@@ -500,6 +504,17 @@ func (s *Server) storeOverview(prefix string, ov overview, err error) []jobs.Spe
 			})
 		}
 		kinds[wt.Slug] = k
+	}
+	// None goes while a proposal waits, so one that waits while the
+	// orchestrator has a follow-up was made during it, maybe with nobody on its
+	// page (D322): said once.
+	if o := ov.Orchestrator; o != nil && o.Requests.Open != nil && o.Requests.Open.Kind == requests.KindFollowUp && p.followNoted != o.Requests.Open.ID &&
+		slices.ContainsFunc(ov.Proposals, func(x proposalStep) bool { return x.State == "waiting" }) {
+		if p.known {
+			notes = append(notes, event{Type: "notify", Title: prefix + " / the orchestrator proposes what comes next",
+				Body: "After work you marked Follow up. It waits for your click.", URL: orchestratorURL(prefix), Tag: prefix + "/" + naming.OrchestratorSlug})
+		}
+		p.followNoted = o.Requests.Open.ID
 	}
 	// A checkout made outside the dashboard (git switch in a terminal, #191):
 	// the PR and stack shown are the branch before's until they are read

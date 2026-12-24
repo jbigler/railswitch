@@ -668,13 +668,15 @@ The session has no tmux prefix key: every key reaches the agent except
 shell, the agent keeps running; `railswitch agent` joins it again). Closing
 the terminal leaves the same way.
 
-An agent's `[session]` names the keys that **Cancel** on a request presses in
-its session, as tmux names them (D305):
+An agent's `[session]` names the keys that railswitch presses in its session,
+as tmux names them: two for **Cancel** on a request (D305), and one before a
+follow-up to the orchestrator (D324):
 
 ```toml
 [session]
 interrupt = "Escape"   # stops the agent's turn
 clear = "C-c"          # then empties its input box; leave it out when nothing is left there
+stash = "C-s"          # puts a half-typed text aside, and brings it back after the next prompt
 ```
 
 Set `interrupt` only for an agent whose screen changes every second or so

@@ -42,7 +42,7 @@ func TestOrchestratorTools(t *testing.T) {
 	v := newProposalEnv(t)
 	code, out, errs := runStdin(t, v.f, `{"id":1,"method":"initialize"}`+"\n"+`{"id":2,"method":"tools/list"}`+"\n", "-C", v.ws, "orchestrator", "mcp")
 	lines := strings.Split(out, "\n")
-	if code != 0 || len(lines) != 3 || !strings.Contains(lines[0], "the Rails project filial") || !strings.Contains(lines[0], "(made from master)") {
+	if code != 0 || len(lines) != 3 || !strings.Contains(lines[0], "the project filial") || !strings.Contains(lines[0], "(made from master)") {
 		t.Fatalf("exit %d %s%s", code, out, errs)
 	}
 	if n := len(orchestratorHow); n > 1950 { // Claude Code cuts a server's instructions at 2 KB
@@ -81,7 +81,7 @@ func TestOrchestratorTools(t *testing.T) {
 			}
 		}
 	}
-	want := "overview agent_screen requests issues issue pull_requests pull_request proposals propose_worktree* propose_work* propose_issue* withdraw_proposal*"
+	want := "overview agent_screen requests request issues issue pull_requests pull_request proposals propose_worktree* propose_work* propose_issue* withdraw_proposal*"
 	if strings.Join(got, " ") != want {
 		t.Errorf("tools %s\nwant  %s", strings.Join(got, " "), want)
 	}
@@ -114,6 +114,9 @@ func TestOrchestratorReads(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ tool, args, want string }{
+		{"request", `{"worktree":"feat","id":"-x"}`, "is not a request's id"},
+		{"request", `{"worktree":"nope","id":"20261224-101502-a3f9"}`, "no worktree nope"},
+		{"request", `{"worktree":"feat","id":"20261224-101502-a3f9"}`, "has no request"},
 		{"agent_screen", `{"worktree":"../x"}`, "is not a worktree's name"},
 		{"agent_screen", `{"worktree":"nope"}`, "no worktree nope"},
 		{"issue", `{"number":0}`, "is not an issue number"},
@@ -205,6 +208,9 @@ func TestProposeWorkAndIssue(t *testing.T) {
 	}
 	if _, isErr := v.tool("propose_work", `{"worktree":"nope","text":"B"}`); !isErr {
 		t.Error("work for a worktree that isn't there")
+	}
+	if text, isErr := v.tool("propose_work", `{"worktree":"feat","text":"B","answer":true,"follow_up":true}`); !isErr || !strings.Contains(text, "no follow_up") {
+		t.Errorf("an answer with a follow-up: %q", text)
 	}
 	v.tool("propose_issue", `{"title":"Footer","description":"Broken"}`)
 	p := v.last()

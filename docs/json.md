@@ -938,7 +938,7 @@ a table `ID STATE PROPOSAL ERROR`.
 
 ```json
 {"proposals": [{"id": 3, "kind": "worktree", "state": "waiting", "from_issue": 0, "from_pr": 322, "branch": "footer", "base": "", "worktree": "",
-  "answers": "", "asked": 0, "title": "", "text": "Review pull request #322…", "request": "", "warnings": ["…"],
+  "answers": "", "asked": 0, "title": "", "text": "Review pull request #322…", "request": "", "follow_up": false, "warnings": ["…"],
   "created": 1798000000, "approved": 0, "ended": 0, "step": "", "started": 0, "error": "", "by": 0, "number": 0, "url": "", "hash": "sha256:4be1…"}]}
 ```
 
@@ -954,6 +954,7 @@ a table `ID STATE PROPOSAL ERROR`.
 | `title` | string | A new issue's title. |
 | `text` | string | The prompt, or a new issue's description. |
 | `request` | string | The [request](#agent-request-ls) sent to the orchestrator that it comes from, whose files go to the worktree with the text (D282); `""` for none. |
+| `follow_up` | boolean | The request that comes of it is marked **Follow up** (D321); always `false` for an answer and an issue. |
 | `warnings` | array of strings | What to know before approving; never null. |
 | `created`, `approved`, `ended` | number | Unix seconds; 0 for not yet. |
 | `step` | string | An approved proposal's next step: `add` or `open` (the project's), `start` or `send` (the worktree's); else `""`. |
@@ -968,7 +969,7 @@ how things are now and marks it `approved`. It exits 1 when the hash is not
 the proposal's, and, with the reason also in `error`, when a new worktree's
 branch has one already, a new branch exists by now, the PR is not open, the
 worktree is gone, or the agent has moved on from the question. `--edit`
-reads `{"branch", "title", "text"}`, each optional, from stdin and changes
+reads `{"branch", "title", "text", "follow_up"}`, each optional, from stdin and changes
 the proposal first; only a new branch can be renamed. An approved proposal
 whose step failed is approved again to try that step again.
 
@@ -1223,7 +1224,7 @@ row.
 | `review_pending` | boolean | A package update waits for review (D97): a package whose content changed under the ref `stack.lock` pins runs its accepted copy from the store, or `stack.lock` is out of date. [`lock --review`](#lock---review) shows it. |
 | `repo_url` | string | The project's repository on GitHub, `https://github.com/<owner>/<name>`, from `project.toml`'s `repo` (https, scp-style or ssh://); `""` when it isn't a GitHub repo. The dashboard's header links it (#253). |
 | `nvim_update` | boolean | `project.toml` sets `[tools.nvim]` `config_repo`, so [`nvim update`](nvim.md#railswitch-nvim-update) has a config to pull (D245). The dashboard's Shell menu offers **Update nvim config** only then. |
-| `orchestrator` | object or null | The project's [orchestrator](orchestrator.md): `agent`, the agent that runs it; `running`, its container runs; `tools`, something in it is connected to railswitch's tools now; `state`, `reply` and `ts`, its status as in `worktrees[].agent`; `requests` and `processing`, the requests sent to it (D282) as in `worktrees[]`. `null` when the project has none. |
+| `orchestrator` | object or null | The project's [orchestrator](orchestrator.md): `agent`, the agent that runs it; `running`, its container runs; `tools`, something in it is connected to railswitch's tools now; `state`, `reply` and `ts`, its status as in `worktrees[].agent`; `requests` and `processing`, the requests sent to it (D282) as in `worktrees[]`. While a marked request has something to tell it (D322), `requests` also has `follow_up`: `requests`, how many the follow-up is on so far, and `hold`, what it waits for in words, `""` when it goes now (`next` is then true). `null` when the project has none. |
 | `proposals` | array | What the orchestrator proposed that hasn't ended, oldest first, as [`proposal ls`](#proposal-ls) has them but only `id`, `state`, `step`, `worktree`, `approved`, `started` and `error`. The dashboard counts them, and starts the next step of each approved one. `[]` for none, and when the file can't be read (`proposal ls` says why). |
 | `signer_warnings` | array | One `{ref, library, fingerprint}` per library package the project's `stack.lock` pins whose lock `signer` is no longer trusted for its library in `signers.toml` (distrusted with `signer rm`, or revoked) (D102): `ref` as `project.toml` names it (`acme:django@1`), `library` the library's id, `fingerprint` the lock's signer. The project keeps running it. `[]` when none (never null); a `signers.toml` that can't be read trusts nothing. |
 | `template` | object or null | The template the project started from, as `project.toml` `[template]` records it: `ref`, `sha256` (lowercase hex, no prefix). `null` when it records none. |
@@ -1283,7 +1284,7 @@ list is paused.
 | `interrupt` | boolean | `agent request cancel` can stop the default agent while it works: its package names the key (`[session]`). |
 | `requests` | array | Never null. |
 | `requests[].id` | string | `YYYYMMDD-HHMMSS-xxxx`, the time it was made and four hex digits. |
-| `requests[].kind` | string | `text`; `issue`; `review`, a pull request's threads; `work`, from an approved proposal; `annotated` or `recorded`, from the browser extension. |
+| `requests[].kind` | string | `text`; `issue`; `review`, a pull request's threads; `work`, from an approved proposal; `follow_up`, to the orchestrator from railswitch (D322); `annotated` or `recorded`, from the browser extension. |
 | `requests[].status` | string | `waiting`; `in_progress`: typed into the default agent; `needs_you`: the agent reported that it needs the user; `no_report`: its turn ended without a report, or it stopped; `done`; `cancelled`. For a recording not in the list yet, `processing`: waiting for or in `agent request process`; `failed`: its processing failed (`error` says why; `process` runs it again). |
 | `requests[].text` | string | The user's text, as given (UTF-8, line breaks and tabs only); a recording's note, maybe `""`. |
 | `requests[].files` | string | The name of its folder of attachments; left out for one without. |
@@ -1293,6 +1294,9 @@ list is paused.
 | `requests[].judged` | number | The `ts` of the agent status that ended its last turn so far; left out before. |
 | `requests[].summary` | string | What the agent said of it when that turn ended: its report's summary, or without a report its last message. Printable, at most 500 characters; left out for none. |
 | `requests[].suggestions` | array of strings | The answers the agent suggests with `needs_you`, at most 4; left out for none. |
+| `requests[].follow_up` | boolean | The orchestrator is to be told when it is done or waits for the user (D321); left out for one that isn't marked. |
+| `requests[].told_ms` | number | When the orchestrator was told that it is done, which clears `follow_up`; left out before. |
+| `requests[].told_turn` | number | The `judged` of the last wait for the user that the orchestrator was told of; left out for none. |
 | `requests[].annotations` | number | How many annotations it holds. |
 | `requests[].duration_ms` | number | A recording's length, else `0`. |
 | `requests[].bytes` | number | What its files take, counted against the worktree's 500 MB. |

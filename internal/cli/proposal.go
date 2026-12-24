@@ -51,7 +51,7 @@ func cmdProposal(ctx context.Context, e *env, args []string) int {
 	case "approve":
 		fs = e.flags("proposal approve")
 		hash = fs.String("hash", "", "the `hash` of the proposal as read (proposal show --json; required)")
-		edit = fs.Bool("edit", false, `change it first: {"branch", "title", "text"}, each optional, on stdin`)
+		edit = fs.Bool("edit", false, `change it first: {"branch", "title", "text", "follow_up"}, each optional, on stdin`)
 	case "cancel":
 		fs = e.flags("proposal cancel")
 	case "run":
@@ -170,6 +170,9 @@ func proposalShow(e *env, ws string, id int) int {
 	if p.Request != "" {
 		fmt.Fprintf(e.stdout, "with request %s and its files\n", safefile.Printable(p.Request))
 	}
+	if p.FollowUp {
+		fmt.Fprintln(e.stdout, "follow up: the orchestrator is told when it is done or needs you")
+	}
 	fmt.Fprintf(e.stdout, "\n%s\n\nhash %s\n", strings.TrimRight(printableText([]byte(p.Text)), "\n"), p.Hash())
 	return 0
 }
@@ -233,7 +236,7 @@ func (e *env) proposalApprove(ctx context.Context, ws string, id int, hash strin
 		if err := approvable(*cur, hash); err != nil { // replaced or run while this looked
 			return err
 		}
-		cur.Branch, cur.Title, cur.Text = p.Branch, p.Title, p.Text
+		cur.Branch, cur.Title, cur.Text, cur.FollowUp = p.Branch, p.Title, p.Text, p.FollowUp
 		if now != nil {
 			cur.Fail(now)
 			return nil
@@ -285,6 +288,7 @@ func (e *env) editProposal(p *proposals.Proposal) error {
 	}
 	var ed struct {
 		Branch, Title, Text *string
+		FollowUp            *bool `json:"follow_up"`
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()
@@ -302,6 +306,12 @@ func (e *env) editProposal(p *proposals.Proposal) error {
 			return errors.New("only a new issue has a title")
 		}
 		p.Title = *ed.Title
+	}
+	if ed.FollowUp != nil && *ed.FollowUp != p.FollowUp {
+		if p.Kind == proposals.Issue || p.Asked != 0 {
+			return errors.New("only a new worktree and work that answers nothing have a follow-up")
+		}
+		p.FollowUp = *ed.FollowUp
 	}
 	if ed.Text != nil {
 		p.Text = strings.TrimSuffix(strings.ReplaceAll(*ed.Text, "\r\n", "\n"), "\n")
@@ -419,7 +429,7 @@ const attachmentsHome = "~/attachments"
 // while another proposal needs them. Its id is the same at every try.
 func workRequest(ws string, p proposals.Proposal) (requests.Request, error) {
 	at := time.Unix(p.Created, 0)
-	w := requests.Request{ID: attachments.IDAt(at, uint16(p.ID)), Kind: requests.KindWork, Text: p.Text, Files: p.Request, Created: at.UnixMilli()}
+	w := requests.Request{ID: attachments.IDAt(at, uint16(p.ID)), Kind: requests.KindWork, Text: p.Text, Files: p.Request, Created: at.UnixMilli(), FollowUp: p.FollowUp}
 	if p.Request == "" {
 		return w, nil
 	}

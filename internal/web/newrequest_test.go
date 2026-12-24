@@ -24,6 +24,10 @@ func TestRequestActions(t *testing.T) {
 	}{
 		{"add", "/p/ftest/b/requests/add", []string{"text", "fix the tests\r\nthen lint"}, 202, []string{"agent", "request", "add"}, "fix the tests\r\nthen lint"},
 		{"add issue", "/p/ftest/b/requests/add", []string{"issue", "#42", "text", "ignored"}, 202, []string{"agent", "request", "add", "--issue", "42"}, ""},
+		{"add marked", "/p/ftest/b/requests/add", []string{"text", "lint", "follow_up", "1"}, 202, []string{"agent", "request", "add", "--follow-up"}, "lint"},
+		{"mark", "/p/ftest/b/requests/follow-up", []string{"id", reqID, "on", "on"}, 202, []string{"agent", "request", "follow-up", reqID, "on"}, ""},
+		{"unmark", "/p/ftest/b/requests/follow-up", []string{"id", reqID, "on", "off"}, 202, []string{"agent", "request", "follow-up", reqID, "off"}, ""},
+		{"mark how", "/p/ftest/b/requests/follow-up", []string{"id", reqID, "on", "maybe"}, 400, nil, ""},
 		{"add nothing", "/p/ftest/b/requests/add", []string{"text", "  "}, 400, nil, ""},
 		{"add bad issue", "/p/ftest/b/requests/add", []string{"issue", "--x"}, 400, nil, ""},
 		{"add too long", "/p/ftest/b/requests/add", []string{"text", strings.Repeat("x", 8193)}, 413, nil, ""},

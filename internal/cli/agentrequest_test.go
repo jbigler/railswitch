@@ -102,6 +102,23 @@ func TestAgentRequestCLI(t *testing.T) {
 		t.Errorf("ls, paused: %q", out)
 	}
 	do("", 0, "resume")
+	do("", 0, "follow-up", one, "on")
+	do("", 0, "add", "--follow-up", "then lint")
+	if out := do("", 0, "ls"); strings.Count(out, "waiting, follow up") != 2 {
+		t.Errorf("ls, marked: %q", out)
+	}
+	do("", 0, "follow-up", one, "off")
+	if out := do("", 0, "show", one); strings.Contains(out, "follow up") {
+		t.Errorf("show, unmarked: %q", out)
+	}
+	do("", 2, "follow-up", one)
+	do("", 2, "follow-up", one, "yes")
+	do("", 1, "follow-up", "20261220-150001-ffff", "on")
+	if code, _, errs := runWith(t, f, "-C", ws, "-w", "orchestrator", "agent", "request", "add", "--follow-up", "x"); code != 1 || !strings.Contains(errs, "has no follow-up") {
+		t.Errorf("to the orchestrator: %d %s", code, errs)
+	}
+	marked := list().Requests
+	do("", 0, "rm", marked[len(marked)-1].ID)
 	do("", 1, "done", one) // it waits
 	do("", 1, "cancel", one)
 	do("", 1, "again", one)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/naming"
+	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/sys"
 )
@@ -102,13 +103,12 @@ func (l *L) closeRequest(ctx context.Context, slug, id, status string) error {
 // CanInterrupt reports whether railswitch can stop a turn of worktree slug's
 // default agent: its package names the key.
 func (l *L) CanInterrupt(ctx context.Context, slug string) bool {
-	k, _, err := l.sessionKeys(ctx, slug)
-	return err == nil && k != ""
+	k, err := l.sessionKeys(ctx, slug)
+	return err == nil && k.Interrupt != ""
 }
 
-// sessionKeys is the interrupt and clear keys of worktree slug's default
-// agent ("" for none).
-func (l *L) sessionKeys(ctx context.Context, slug string) (interrupt, clear string, err error) {
+// sessionKeys is the keys of worktree slug's default agent ("" for none).
+func (l *L) sessionKeys(ctx context.Context, slug string) (keys pack.AgentSession, err error) {
 	name := ""
 	m, err := l.model(ctx)
 	if slug == naming.OrchestratorSlug {
@@ -117,14 +117,14 @@ func (l *L) sessionKeys(ctx context.Context, slug string) (interrupt, clear stri
 		name, err = l.CheckAgent(ctx, "")
 	}
 	if err != nil {
-		return "", "", err
+		return keys, err
 	}
 	for _, a := range m.Inputs.Stack.Agents {
 		if name == "" || a.Name == name {
-			return a.Agent.Session.Interrupt, a.Agent.Session.Clear, nil
+			return a.Agent.Session, nil
 		}
 	}
-	return "", "", nil
+	return keys, nil
 }
 
 // freeAgent is the ts of the status after which worktree slug's agent takes
@@ -135,10 +135,11 @@ func (l *L) freeAgent(ctx context.Context, slug string, a *AgentRow, stop bool) 
 	if a.State == "idle" || a.State == "done" {
 		return a.TS, nil
 	}
-	interrupt, clear, err := l.sessionKeys(ctx, slug)
+	keys, err := l.sessionKeys(ctx, slug)
 	if err != nil {
 		return 0, err
 	}
+	interrupt, clear := keys.Interrupt, keys.Clear
 	if interrupt == "" { // its package doesn't promise that its screen moves
 		if stop {
 			return 0, fmt.Errorf("agent request: railswitch can't stop agent %s: stop it in its terminal and mark the request done", a.Name)
@@ -232,7 +233,7 @@ func (l *L) SendAgain(ctx context.Context, slug, id string) (requests.Request, e
 		return again, err
 	}
 	now := time.Now()
-	again = requests.Request{ID: attachments.NewID(now), Kind: r.Kind, Status: requests.Waiting, Text: r.Text, Files: r.Files, Created: now.UnixMilli()}
+	again = requests.Request{ID: attachments.NewID(now), Kind: r.Kind, Status: requests.Waiting, Text: r.Text, Files: r.Files, Created: now.UnixMilli(), FollowUp: r.FollowUp || r.Told != 0}
 	return again, requests.Update(l.WS.Root, slug, func(l *requests.List) error {
 		r := l.Find(id)
 		if r == nil || !r.Finished() && r.Status != requests.NoReport {

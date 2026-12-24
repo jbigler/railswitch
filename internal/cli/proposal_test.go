@@ -226,6 +226,44 @@ func TestProposalWork(t *testing.T) {
 	}
 }
 
+// D321: the mark of a proposal is part of what is approved, can be changed
+// on the card, and ends on the worktree's request, which the request tool shows.
+func TestProposalFollowUp(t *testing.T) {
+	v := newProposalEnv(t)
+	v.agent("feat", `{"v":1,"state":"working","message":"","ts":60}`)
+	v.tool("propose_work", `{"worktree":"feat","text":"one","follow_up":true}`)
+	v.tool("propose_work", `{"worktree":"feat","text":"two","follow_up":true}`)
+	off := v.last()
+	off.FollowUp = false
+	if off.Hash() == v.last().Hash() {
+		t.Error("the hash doesn't cover the mark")
+	}
+	for id, edit := range map[int]string{1: `{"text":"one"}`, 2: `{"follow_up":false}`} {
+		if code, _, errs := v.run(edit, "approve", strconv.Itoa(id), "--hash", v.get(id).Hash, "--edit"); code != 0 {
+			t.Fatalf("approve %d: %s", id, errs)
+		}
+		if code, _, errs := v.run("", "run", strconv.Itoa(id)); code != 0 {
+			t.Fatalf("run %d: %s", id, errs)
+		}
+	}
+	q, err := requests.Read(v.ws, "feat")
+	if err != nil || len(q.Requests) != 2 {
+		t.Fatal(q, err)
+	}
+	for _, r := range q.Requests {
+		if r.FollowUp != (r.Text == "one") {
+			t.Errorf("%q: follow up %v", r.Text, r.FollowUp)
+		}
+		if text, isErr := v.tool("request", `{"worktree":"feat","id":"`+r.ID+`"}`); isErr || !strings.Contains(text, `"text":"`+r.Text+`"`) {
+			t.Errorf("the request tool: %s", text)
+		}
+	}
+	p := v.create(proposals.Proposal{Kind: proposals.Issue, Title: "T"})
+	if code, _, errs := v.run(`{"follow_up":true}`, "approve", strconv.Itoa(p.ID), "--hash", p.Hash(), "--edit"); code != 1 || !strings.Contains(errs, "have a follow-up") {
+		t.Errorf("an issue: %d %s", code, errs)
+	}
+}
+
 // D281, D275: an issue is opened once; a run cut short says so and opens
 // nothing more until the user approves it again.
 func TestProposalIssue(t *testing.T) {

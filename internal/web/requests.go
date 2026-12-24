@@ -47,6 +47,9 @@ type requestRecord struct {
 	Summary     string `json:"summary"`
 
 	Suggestions []string `json:"suggestions"`
+
+	FollowUp bool  `json:"follow_up"`
+	ToldMS   int64 `json:"told_ms"`
 }
 
 // requestDoc is agent request show --json: the fields the tab uses.
@@ -94,8 +97,10 @@ type requestsView struct {
 	Rows              []requestRow // recordings not processed, then the finished
 	Paused            bool
 	Orchestrator      bool
-	Asks              bool // the open one needs the user, or its turn ended without a report
-	Cancel            bool // the open one can be cancelled
+	CanFollowUp       bool   // the project has an orchestrator to tell
+	FollowUp          string // the orchestrator's follow-up that waits, and for what
+	Asks              bool   // the open one needs the user, or its turn ended without a report
+	Cancel            bool   // the open one can be cancelled
 	Size              string
 }
 
@@ -104,8 +109,10 @@ type requestRow struct {
 	File                               string // its request.md as the agent sees it; "" without one
 	Summary                            string // what the agent said of it
 	Suggestions                        []string
-	Again                              bool // it can be sent again
-	Pos, Up, Down                      int  // a waiting one's position, and where ↑ and ↓ move it (0: nowhere)
+	Again                              bool   // it can be sent again
+	FollowUp                           bool   // the orchestrator is to be told of it (D321)
+	Told                               string // when it was told that it is done
+	Pos, Up, Down                      int    // a waiting one's position, and where ↑ and ↓ move it (0: nowhere)
 	Recorded                           bool
 	What                               string   // "2 marked", a recording's length, or where it came from
 	Shots                              []string // the element screenshots' URLs
@@ -145,6 +152,15 @@ func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
 		v.Error = err.Error()
 	}
 	v.Paused = doc.Paused
+	if ov, err := s.overviewOf(r.Context(), p.Prefix, p.Workspace); err == nil {
+		v.CanFollowUp = ov.Orchestrator != nil && !v.Orchestrator
+	}
+	if f := wt.Requests.FollowUp; f != nil {
+		v.FollowUp = fmt.Sprintf("A follow-up on %d %s waits", f.Requests, plural(f.Requests, "request", "requests"))
+		if f.Hold != "" {
+			v.FollowUp += ": " + f.Hold
+		}
+	}
 	var total int64
 	for _, rec := range doc.Requests {
 		if !attachments.ValidID(rec.ID) {
@@ -185,7 +201,10 @@ func (s *Server) requestRow(p projectRow, slug, base string, rec requestRecord) 
 		ID: rec.ID, Status: strings.ReplaceAll(rec.Status, "_", " "),
 		When: time.UnixMilli(rec.CreatedMS).Local().Format("2006-01-02 15:04"),
 		Line: firstLine(rec.Text), Text: rec.Text, // the edit box needs all of it
-		What: requestKinds[rec.Kind], Summary: safefile.Printable(rec.Summary), Suggestions: rec.Suggestions,
+		What: requestKinds[rec.Kind], Summary: safefile.Printable(rec.Summary), Suggestions: rec.Suggestions, FollowUp: rec.FollowUp,
+	}
+	if rec.ToldMS != 0 {
+		row.Told = time.UnixMilli(rec.ToldMS).Format("Jan 2 15:04")
 	}
 	if !attachments.ValidID(rec.Files) || rec.Bytes == 0 {
 		return row
@@ -206,6 +225,7 @@ func (s *Server) requestRow(p projectRow, slug, base string, rec requestRecord) 
 // requestKinds is what the tab says of a request without files.
 var requestKinds = map[string]string{
 	requests.KindText: "typed", requests.KindIssue: "issue", requests.KindReview: "review threads", requests.KindWork: "orchestrator",
+	requests.KindFollowUp: "follow-up",
 }
 
 // recordingRow fills row for recorded request rec: its length, why it

@@ -128,7 +128,7 @@ func RequestShown(r requests.Request, a *AgentRow) requests.Request {
 // (requests.List.Start, D306), and that is tried once. lead (nil: none) is
 // asked once the request may go, for a line to type before it (D213: the PR's
 // state now); a line that would take the text past MaxSend is left out, and a
-// / command gets none.
+// / command gets none. The orchestrator's next one may be a follow-up.
 func (l *L) RequestNext(ctx context.Context, slug string, lead func(context.Context) string) (*requests.Request, string, error) {
 	ws := l.WS.Root
 	unlock, ok, err := requests.TryDeliver(ws, slug)
@@ -143,7 +143,7 @@ func (l *L) RequestNext(ctx context.Context, slug string, lead func(context.Cont
 	if err != nil {
 		return nil, "", err
 	}
-	if list.Open() == nil && len(list.Waiting()) == 0 {
+	if list.Open() == nil && len(list.Waiting()) == 0 && slug != naming.OrchestratorSlug {
 		return nil, "no request waits", nil
 	}
 	a, err := l.DefaultAgentRow(ctx, slug)
@@ -172,6 +172,14 @@ func (l *L) RequestNext(ctx context.Context, slug string, lead func(context.Cont
 		}
 	}
 	waiting := list.Waiting()
+	var told []change // what a follow-up tells
+	if len(waiting) == 0 && slug == naming.OrchestratorSlug {
+		r, t, why, err := l.followUp(ctx, list, a, start)
+		if err != nil || why != "" {
+			return nil, why, err
+		}
+		waiting, told = []requests.Request{r}, t
+	}
 	switch why := nextHold(list, a, start); {
 	case len(waiting) == 0:
 		return nil, "no request waits", nil
@@ -211,17 +219,28 @@ func (l *L) RequestNext(ctx context.Context, slug string, lead func(context.Cont
 	if slug == naming.OrchestratorSlug { // it runs: only its page starts it
 		give = l.orchestratorPrompt
 	}
+	if told != nil {
+		if err := l.stash(ctx, a.Name); err != nil {
+			return nil, "", err
+		}
+	}
 	gaveErr := give(ctx, slug, a.Name, text, list.Free)
 	err = requests.Update(ws, slug, func(l *requests.List) error {
 		if l.Sending = ""; gaveErr != nil {
 			return nil
 		}
 		l.Delivered = start.Unix()
+		if told != nil { // in the list from now on: what waits there has a text already
+			l.Requests = append(l.Requests, r)
+		}
 		if d := l.Find(r.ID); d != nil { // nil: removed meanwhile, typed all the same
 			d.Status, d.Sent, d.Reports = requests.InProgress, start.UnixMilli(), r.Reports
 		}
 		return nil
 	})
+	if gaveErr == nil {
+		err = errors.Join(err, l.markTold(told, start))
+	}
 	if err := errors.Join(gaveErr, err); err != nil {
 		return nil, "", err
 	}
@@ -263,6 +282,11 @@ func (l *L) requestText(slug string, r requests.Request) (string, error) {
 func (l *L) SendRequest(ctx context.Context, slug string, r requests.Request) error {
 	if slug != naming.OrchestratorSlug {
 		if err := l.CheckPromptAgent(ctx); err != nil {
+			return err
+		}
+	}
+	if r.FollowUp {
+		if err := l.checkFollowUp(ctx, slug); err != nil {
 			return err
 		}
 	}

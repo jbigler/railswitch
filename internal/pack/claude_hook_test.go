@@ -172,6 +172,41 @@ func TestHookBackground(t *testing.T) {
 	}
 }
 
+// D299: a turn an API error ended asks to go on, so the queue holds, and the
+// idle notice that follows a minute later doesn't free it.
+func TestHookStopFailure(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq not on PATH")
+	}
+	file := filepath.Join(t.TempDir(), "claude.json")
+	for _, payload := range []string{
+		`{"hook_event_name":"UserPromptSubmit"}`,
+		`{"hook_event_name":"StopFailure","error":"unknown","last_assistant_message":"API Error: 500 overloaded"}`,
+		`{"hook_event_name":"Notification","notification_type":"idle_prompt"}`,
+	} {
+		cmd := exec.Command("bash", claudeHook)
+		cmd.Stdin = strings.NewReader(payload)
+		cmd.Env = append(withoutStatus(os.Environ()), "RAILSWITCH_STATUS_FILE="+file)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v: %s", payload, err, out)
+		}
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"state":"done","message":"Stopped by an error: API Error: 500 overloaded. Go on?"`; !strings.Contains(string(data), want) {
+		t.Errorf("got %s, want %s", data, want)
+	}
+	entrypoint, err := os.ReadFile("builtin/agents/claude/entrypoints/entrypoint-claude.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(entrypoint), `"StopFailure"`) {
+		t.Error("the entrypoint doesn't register the hook for StopFailure")
+	}
+}
+
 // TestHookUsage: Stop counts the session's tokens from its transcript, one
 // usage per message id; the next events carry the count over.
 func TestHookUsage(t *testing.T) {

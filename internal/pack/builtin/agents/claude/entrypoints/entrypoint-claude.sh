@@ -84,7 +84,7 @@ jq '
   def entry: {hooks: [{type: "command", command: hook, timeout: 5}]};
   def runs_hook: any(.[]?.hooks[]?; .command == hook);
   .hooks = reduce ("SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",
-                   "PermissionRequest", "Stop", "Notification", "SessionEnd") as $e
+                   "PermissionRequest", "Stop", "StopFailure", "Notification", "SessionEnd") as $e
     (.hooks // {}; if (.[$e] // []) | runs_hook then . else .[$e] = ((.[$e] // []) + [entry]) end)
   | def notes: "/usr/local/bin/railswitch-notes";
     if any(.hooks.SessionStart[]?.hooks[]?; .command == notes) then .

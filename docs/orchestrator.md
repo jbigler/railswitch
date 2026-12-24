@@ -303,8 +303,8 @@ and the queue: `railswitch -w orchestrator agent request ls`.
 
 ## Worktree agents
 
-Two changes make "waiting for you" more reliable, for the orchestrator
-and for today's queue (D283):
+Three changes make "waiting for you" more reliable, for the orchestrator
+and for today's queue (D283, D299):
 
 - railswitch's instructions tell each agent to end its message with a
   direct question when it needs something from you. An agent is taken to
@@ -313,6 +313,8 @@ and for today's queue (D283):
   workflow still run. It reports `working` until they finish, when Claude
   goes on by itself. Nothing else counts. A background shell doesn't: a
   dev server never ends, and would hold the queue for good.
+- A turn that an API error ended asks "Go on?" (D299), so it waits for you
+  instead of looking idle a minute later.
 
 An agent can still stop to ask without a `?`, and the queue's next item is
 then typed as if it were your answer. Agents reporting `done` or `needs

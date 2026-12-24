@@ -118,6 +118,10 @@ jq -c --arg prev "$prev" --argjson ts "$(date +%s)" --argjson usage "$usage" '
       # do that count; a shell may never end and would hold the queue for good.
       out(if any(.background_tasks[]?.type?; IN("subagent", "workflow")) then "working" else "done" end;
         (.last_assistant_message // "") | flat | tail(600))
+    elif $e == "StopFailure" then
+      # D299: an API error ended the turn, and no Stop follows. As a question it
+      # holds the queue, and the idle_prompt a minute later keeps it.
+      out("done"; "Stopped by an error: " + ((.last_assistant_message // .error // "unknown") | flat | tail(500) | sub("[.!?]?$"; ".")) + " Go on?")
     elif $e == "SessionEnd" then out("off"; "")
     else empty
     end

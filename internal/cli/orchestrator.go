@@ -253,9 +253,9 @@ func (e *env) orchestratorTools(ws string) []mcp.Tool {
 		}}
 	}
 	return []mcp.Tool{
-		read("overview", "Every worktree: its branch, state, how much has changed, its agent's state and last message, and its queue.", cmdOverview),
+		read("overview", "Every worktree: its branch, state, how much has changed, its agent's state and last message, and its open and waiting requests.", cmdOverview),
 		of("agent_screen", "What a worktree's agent shows on its screen now.", cmdAgent, "screen"),
-		of("requests", "The requests the user sent to a worktree's agent from the browser.", cmdAgent, "request", "ls"),
+		of("requests", "The requests the user handed to a worktree's agent: the one it has, those that wait and the finished ones.", cmdAgent, "request", "ls"),
 		read("issues", "The project's open GitHub issues.", cmdIssue, "ls"),
 		{Name: "issue", Description: "One GitHub issue with its text and comments.", Schema: byNumber, ReadOnly: true,
 			Call: func(ctx context.Context, raw json.RawMessage) (string, error) {

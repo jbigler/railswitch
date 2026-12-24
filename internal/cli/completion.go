@@ -32,9 +32,8 @@ var completionFiles = map[string]string{
 // ("dashboard colors") nests. A command with completionArgs too (agent)
 // offers both for its first word.
 var completionSubs = map[string][]string{
-	"agent":               {"add", "default", "ls", "queue", "request", "screen", "send", "setup", "stop", "update", "usage"},
-	"agent queue":         {"add", "clear", "ls", "next", "rm"},
-	"agent request":       {"ls", "process", "rm", "show"},
+	"agent":               {"add", "default", "ls", "request", "screen", "send", "setup", "stop", "update", "usage"},
+	"agent request":       {"add", "edit", "ls", "move", "next", "pause", "process", "resume", "rm", "show"},
 	"agent default":       {"apply", "changes", "promote", "rm"},
 	"containerfile":       {"eject", "list", "new", "show", "write"},
 	"dashboard":           {"colors", "serve"},
@@ -81,7 +80,7 @@ var completionFlags = map[string][]string{
 	"":                         {"-C=", "-w=", "--json"},
 	"agent":                    {"--new-term", "--no-token", "--watch"},
 	"agent add":                {"--run=", "--use="},
-	"agent queue add":          {"--issue="},
+	"agent request add":        {"--issue="},
 	"agent request":            {"--orchestrator", "--recording"},
 	"agent default apply":      {"--all"},
 	"agent default changes":    {"--shared"},
@@ -139,7 +138,7 @@ var completionFlags = map[string][]string{
 	"pr review":                {"--approve", "--comment", "--request-changes"},
 	"orchestrator config save": {"--hash=", "--item="},
 	"proposal approve":         {"--edit", "--hash="},
-	"pr agent":                 {"--queue", "--thread="},
+	"pr agent":                 {"--thread="},
 	"settings apply":           {"--accept-install=", "--if-hash=", "--restart"},
 	"task":                     {"--new-term"},
 	"tidy":                     {"--all", "--days=", "--force", "--rm"},

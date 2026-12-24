@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/attachments"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/transcribe"
 )
@@ -92,8 +92,8 @@ func TestProcessRecording(t *testing.T) {
 	if err != nil || rec.Status != attachments.Processing || rec.Kind != attachments.KindRecorded {
 		t.Fatalf("recording: %+v %v", rec, err)
 	}
-	if q, _ := agentqueue.Read(ws, "feat"); len(q.Items) != 0 {
-		t.Fatalf("queued before processing: %+v", q.Items)
+	if l, _ := requests.Read(ws, "feat"); len(l.Requests) != 0 {
+		t.Fatalf("in the list before processing: %+v", l)
 	}
 
 	// nothing said and no note: failed, with its reason
@@ -109,7 +109,7 @@ func TestProcessRecording(t *testing.T) {
 	// processed again with speech: queued, with its timeline
 	e.f.Before = fakeTranscriber(t, `{"duration_ms":12000,"segments":[{"start_ms":3000,"end_ms":5000,"text":"save should be green"}],"scenes_ms":[6000]}`)
 	done, err := e.l.ProcessRequest(ctx, "feat", rec.ID)
-	if err != nil || done.Status != attachments.Queued || done.Queue == 0 {
+	if err != nil || done.Status != attachments.Queued {
 		t.Fatalf("processed: %+v %v", done, err)
 	}
 	dir := filepath.Join(attachments.Dir(ws, "feat"), rec.ID)
@@ -125,9 +125,12 @@ func TestProcessRecording(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, attachments.UploadFile)); err == nil {
 		t.Error("the upload was kept after processing")
 	}
-	q, _ := agentqueue.Read(ws, "feat")
-	if len(q.Items) != 1 || q.Items[0].Request != rec.ID || !strings.Contains(q.Items[0].Text, "[Recorded request "+rec.ID+": 0:12") {
-		t.Fatalf("queue: %+v", q.Items)
+	l, _ := requests.Read(ws, "feat")
+	if len(l.Waiting()) != 1 || l.Requests[0].ID != rec.ID || l.Requests[0].Kind != attachments.KindRecorded {
+		t.Fatalf("list: %+v", l)
+	}
+	if text, err := e.l.requestText("feat", l.Requests[0]); err != nil || !strings.Contains(text, "[Recorded request "+rec.ID+": 0:12") {
+		t.Fatalf("typed as %q %v", text, err)
 	}
 	// locked down: no network, every capability dropped, the video read-only
 	var runs [][]string

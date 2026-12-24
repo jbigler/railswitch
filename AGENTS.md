@@ -81,7 +81,7 @@ This file lists the rules a change can break. To learn how a feature behaves, re
 - `internal/naming`: sanitized names, object and unit names, and worktree paths.
 - `internal/agentstatus`: the agents' status files (D58), read as hostile.
 - `internal/agentconfig`: compares a worktree's agent config with the saved one, item by item, and merges what was picked (D286); it knows no agent's files, only its package's `[config]`.
-- `internal/agentqueue`: a worktree's agent work queue (D159), host-side; `lifecycle.QueueNext` delivers it.
+- `internal/requests`: a worktree's requests (D300), host-side: the one list of work for its agent; `lifecycle.RequestNext` delivers it.
 - `internal/mcp`: the Model Context Protocol over stdin and stdout, tools only; `internal/cli/orchestrator.go` holds the orchestrator's (D274); its container is `internal/render/orchestrator.go` (D288) and its socket `internal/machine/orchestrator.go`. None of them may do more than read or propose (D272, `TestOrchestratorTools`).
 - `internal/proposals`: what the orchestrator proposes (D272, D275), host-side: the store and the hash an approval takes; `internal/cli/proposal.go` checks and runs one.
 - `internal/extension`: the browser extension's files (`files/`, embedded), which `extension path` writes out; its logic's `node:test` tests in `jstest/`.

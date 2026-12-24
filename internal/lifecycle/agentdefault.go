@@ -18,11 +18,11 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/jbigler/railswitch/internal/agentconfig"
-	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/render"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/safefile"
 	"github.com/jbigler/railswitch/internal/tomlfile"
 )
@@ -171,7 +171,7 @@ func lockConfig(dir string) (unlock func(), err error) {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
 		return nil, err
 	}
-	unlock, _, err = agentqueue.Lock(filepath.Join(filepath.Dir(dir), "."+filepath.Base(dir)+".lock"), false)
+	unlock, _, err = requests.Lock(filepath.Join(filepath.Dir(dir), "."+filepath.Base(dir)+".lock"), false)
 	return unlock, err
 }
 

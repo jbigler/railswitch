@@ -124,7 +124,7 @@ func TestProcessDue(t *testing.T) {
 		t.Fatalf("ran %q, want %q", got, want)
 	}
 	// a worktree job starts beside it, and the same overview again starts nothing
-	if w := f.do(req("POST", "/p/ftest/b/queue/clear", form())); w.Code != http.StatusAccepted {
+	if w := f.do(req("POST", "/p/ftest/b/requests/pause", form())); w.Code != http.StatusAccepted {
 		t.Errorf("a job beside processing: %d %s", w.Code, w.Body)
 	}
 	f.s.applyOverview("ftest", ov, nil)
@@ -174,9 +174,9 @@ func TestRequestsTabRecordings(t *testing.T) {
 	f.cli.set("--json -C "+ws+" overview", ftestOverview("jb/b", "up", agentJSON("idle", "", false)))
 	pre := "--json -C " + ws + " -w b agent request "
 	f.cli.set(pre+"ls", `{"slug":"b","requests":[
-		{"schema":1,"id":"20261221-101500-a3f9","kind":"recorded","created_ms":1797750000000,"status":"queued","text":"","annotations":0,"duration_ms":83000,"bytes":9000000},
-		{"schema":1,"id":"20261221-090000-0000","kind":"recorded","created_ms":1797740000000,"status":"failed","text":"x","annotations":0,"error":"nothing was said \u001b[2J and there is no note","bytes":5000}]}`)
-	f.cli.set(pre+"show 20261221-101500-a3f9", `{"slug":"b","request":{},"timeline":{"duration_ms":83000,"narrated":true,"entries":[
+		{"schema":1,"id":"20261221-101500-a3f9","files":"20261221-101500-a3f9","kind":"recorded","created_ms":1797750000000,"status":"done","text":"","annotations":0,"duration_ms":83000,"bytes":9000000},
+		{"schema":1,"id":"20261221-090000-0000","files":"20261221-090000-0000","kind":"recorded","created_ms":1797740000000,"status":"failed","text":"x","annotations":0,"error":"nothing was said \u001b[2J and there is no note","bytes":5000}]}`)
+	f.cli.set(pre+"show 20261221-101500-a3f9", `{"slug":"b","request":{"files":"20261221-101500-a3f9"},"timeline":{"duration_ms":83000,"narrated":true,"entries":[
 		{"start_ms":12000,"end_ms":19000,"path":"/products","said":"this <b>button</b> should be bigger","steps":[{"t_ms":12500,"kind":"click","text":"clicked \"Buy\""}],"frames":[{"name":"4.jpg","t_ms":12350,"why":"before the click"},{"name":"../x","t_ms":1,"why":"bad"}]}]}}`)
 	w := f.do(req("GET", "/p/ftest/b/requests-panel", nil))
 	body := w.Body.String()
@@ -240,10 +240,10 @@ func TestRequestsTabRecordings(t *testing.T) {
 func TestProcessAgain(t *testing.T) {
 	f := newFixture(t)
 	f.cli.set("--json -C /ws/ftest -w b agent request ls", `{"slug":"b","requests":[
-		{"schema":1,"id":"20261221-101500-a3f9","kind":"recorded","created_ms":1797750000000,"status":"queued","text":"","annotations":0,"duration_ms":83000,"bytes":9000000},
-		{"schema":1,"id":"20261221-090000-0000","kind":"recorded","created_ms":1797740000000,"status":"failed","text":"x","annotations":0,"error":"no","bytes":5000}]}`)
+		{"schema":1,"id":"20261221-101500-a3f9","files":"20261221-101500-a3f9","kind":"recorded","created_ms":1797750000000,"status":"done","text":"","annotations":0,"duration_ms":83000,"bytes":9000000},
+		{"schema":1,"id":"20261221-090000-0000","files":"20261221-090000-0000","kind":"recorded","created_ms":1797740000000,"status":"failed","text":"x","annotations":0,"error":"no","bytes":5000}]}`)
 	if w := f.do(req("POST", "/p/ftest/b/requests/process", form("process", "20261221-101500-a3f9"))); w.Code != http.StatusBadRequest {
-		t.Errorf("process a queued one: %d", w.Code)
+		t.Errorf("process a finished one: %d", w.Code)
 	}
 	if w := f.do(req("POST", "/p/ftest/b/requests/process", form("process", "20261221-090000-0000"))); w.Code != http.StatusAccepted {
 		t.Fatalf("process again: %d %s", w.Code, w.Body)
@@ -259,7 +259,7 @@ func TestProcessAgain(t *testing.T) {
 func TestProcessStuck(t *testing.T) {
 	f := newFixture(t)
 	f.cli.set("--json -C /ws/ftest -w b agent request ls", `{"slug":"b","requests":[
-		{"schema":1,"id":"20261221-090000-0000","kind":"recorded","created_ms":1797740000000,"status":"processing","text":"x","annotations":0,"bytes":5000}]}`)
+		{"schema":1,"id":"20261221-090000-0000","files":"20261221-090000-0000","kind":"recorded","created_ms":1797740000000,"status":"processing","text":"x","annotations":0,"bytes":5000}]}`)
 	if w := f.do(req("GET", "/p/ftest/b/requests-panel", nil)); !strings.Contains(w.Body.String(), "Process now") {
 		t.Errorf("a stuck recording has no Process now:\n%s", w.Body)
 	}

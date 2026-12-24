@@ -7,48 +7,45 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/render"
+	"github.com/jbigler/railswitch/internal/requests"
 )
 
 // AgentRequest checks annotated request data (D259) made on worktree page's
-// app, writes its attachments to worktree slug's folder and queues its
-// message for the default agent; slug is page, or the orchestrator's (D282).
-// It returns at once with the request's record, queued:
-// the dashboard types the queue's next item when the agent has been idle
-// QueueSettle (D159), and that marks the request sent. A running default
-// agent started before it had the attachments mount refuses it.
-func (l *L) AgentRequest(ctx context.Context, page, slug string, data []byte) (attachments.Record, error) {
+// app, writes its attachments to worktree slug's folder and sends it; slug
+// is page, or the orchestrator's (D282). It returns at once with the
+// request, waiting: the dashboard delivers it. A running default agent
+// started before it had the attachments mount refuses it.
+func (l *L) AgentRequest(ctx context.Context, page, slug string, data []byte) (requests.Request, error) {
 	_, in, err := l.load(ctx, page)
 	if err != nil {
-		return attachments.Record{}, err
+		return requests.Request{}, err
 	}
 	c, err := attachments.Parse(data, in.Values["worktree.host"])
 	if err != nil {
-		return attachments.Record{}, err
+		return requests.Request{}, err
 	}
 	if err := l.checkAttachmentsMount(ctx, slug); err != nil {
-		return attachments.Record{}, err
+		return requests.Request{}, err
 	}
-	ws := l.WS.Root
 	now := time.Now()
-	id := attachments.NewID(now)
-	rec, err := attachments.Write(ws, slug, id, c, render.AttachmentsMount, now)
+	rec, err := attachments.Write(l.WS.Root, slug, attachments.NewID(now), c, render.AttachmentsMount, now)
 	if err != nil {
-		return attachments.Record{}, err
+		return requests.Request{}, err
 	}
-	msg := attachments.Message(c.Text, id, len(c.Annotations), "~/attachments")
-	it, err := agentqueue.AddRequest(ws, slug, msg, id, now)
+	r, err := l.sendRecord(ctx, slug, rec)
 	if err != nil {
-		return attachments.Record{}, errors.Join(err, attachments.Remove(ws, slug, id, true))
+		return r, errors.Join(err, attachments.Remove(l.WS.Root, slug, rec.ID, true))
 	}
-	if err := attachments.Update(ws, slug, id, func(r *attachments.Record) { r.Queue = it.ID }); err != nil {
-		return attachments.Record{}, err
-	}
-	rec.Queue = it.ID
-	return rec, nil
+	return r, nil
+}
+
+// sendRecord sends the request whose files rec is.
+func (l *L) sendRecord(ctx context.Context, slug string, rec attachments.Record) (requests.Request, error) {
+	r := requests.Request{ID: rec.ID, Kind: rec.Kind, Status: requests.Waiting, Text: rec.Text, Files: rec.ID, Created: rec.Created}
+	return r, l.SendRequest(ctx, slug, r)
 }
 
 // checkAttachmentsMount refuses a request when worktree slug has no default

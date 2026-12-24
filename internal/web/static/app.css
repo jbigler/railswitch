@@ -369,13 +369,6 @@ html { scroll-padding-top: var(--hd-h, 0px); }
 .pr-reply textarea{flex:1;font:inherit}
 .pr-review{flex-wrap:wrap}
 .pr-review .btns{display:flex;gap:.4rem}
-/* agent work queue (D159) */
-.queue{margin-top:4px}
-.queue form{display:inline}
-.queue .quiet-link{margin-left:6px;color:var(--muted);text-decoration:none;background:none;border:0;padding:0;font:inherit;cursor:pointer}
-.queue .quiet-link:hover{color:var(--blue);text-decoration:underline}
-.queue-items{margin:2px 0 0;padding-left:1.2em}
-.queue-add textarea{display:block;width:100%;font:inherit}
 /* D161: a running service's memory against its limit (stats.js) */
 .svc .mem{display:block;width:3.5rem;height:6px;margin-top:2px;background:var(--bg2);border:1px solid var(--border);border-radius:3px;overflow:hidden}
 .svc .mem>span{display:block;height:100%;background:var(--green)}
@@ -520,9 +513,8 @@ body[data-pane=list] .grid>.pane,body[data-pane=detail] .grid>.left{display:none
 .ag-acts form{display:inline}
 .ag-note{padding:6px 0 0}
 .ag-end{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin-top:8px}
-.ag-end .queue{margin:0}
-.ag-end>.quiet-link{color:var(--muted);text-decoration:none}
-.ag-end>.quiet-link:hover{color:var(--blue);text-decoration:underline}
+.ag-end .quiet-link{color:var(--muted);text-decoration:none}
+.ag-end .quiet-link:hover{color:var(--blue);text-decoration:underline}
 .t-detail{font-size:13px;margin-top:2px}
 .svc-fold>summary{cursor:pointer;color:var(--muted)}
 .svc-fold[open]>summary{margin-bottom:6px}
@@ -696,7 +688,19 @@ starts at the top of its row. */
 /* A narrow pane keeps the request readable: Sent wraps, and What and Size
 (the heading has the total) go. */
 @container reqpanel (max-width:40rem){.req-table .req-when{width:6rem}.req-table .req-status{width:6rem}.req-table .req-what,.req-table .req-size{display:none}}
-.req-table summary{cursor:pointer}
+.req-panel{display:grid;gap:14px}
+.req-panel summary{cursor:pointer}
+.req-panel h3{margin:14px 0 6px;font-size:13px}
+.req-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.req-head .btns{margin:0}
+.req-head form,.req-acts form{display:inline}
+.req-open{padding:8px 10px;border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:6px}
+.req-wait{margin:0;padding-left:1.6em}
+.req-wait>li{padding:6px 0;border-top:1px solid var(--border)}
+.req-acts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;margin-top:6px}
+.req-edit>summary{display:inline-block;list-style:none}
+.req-edit[open]{flex-basis:100%}
+.req-new textarea,.req-edit textarea{display:block;width:100%;margin:6px 0;font:inherit}
 .req-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:inherit}
 .req-shots{display:flex;flex-wrap:wrap;gap:8px}
 .req-shots img{max-width:16rem;max-height:10rem;border:1px solid var(--border);border-radius:6px;background:var(--bg2)}

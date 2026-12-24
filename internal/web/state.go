@@ -84,9 +84,9 @@ type projectState struct {
 	fetchErrAt time.Time
 	kinds      map[string]string // agentKind per slug at the last overview
 	known      bool              // kinds holds a first overview (the baseline)
-	// queueTried is the agent status ts (by slug) a queue delivery last
-	// started at: one try per status (D159).
-	queueTried map[string]int64
+	// nextTried is the agent status and requests (by slug) that agent
+	// request next was last started on, so a hold isn't tried again.
+	nextTried map[string]string
 	// processTried is the recorded requests this dashboard started
 	// processing (D266): each once, so one a run leaves `processing`
 	// (killed) isn't run again and again; Process again runs it.
@@ -433,7 +433,7 @@ func (s *Server) applyOverview(prefix string, ov overview, err error) {
 				} else if id := proposalOf(spec); id != "" {
 					delete(p.stepTried, id) // busy
 				} else {
-					delete(p.queueTried, spec.Slug) // busy
+					delete(p.nextTried, spec.Slug) // busy
 				}
 			}
 			s.mu.Unlock()
@@ -442,40 +442,51 @@ func (s *Server) applyOverview(prefix string, ov overview, err error) {
 }
 
 // queueSettle is lifecycle.QueueSettle: how long an agent stays idle
-// before the dashboard asks for its queue's next item (D159).
+// before the dashboard has its requests move on (D300).
 const queueSettle = 5 * time.Second
 
-// queueLabel is the label of a job delivering a queued prompt.
-const queueLabel = "agent queue next"
+// nextLabel is the label of a job that moves a worktree's requests on.
+const nextLabel = "agent request next"
 
-// queueDue is the worktrees of ov whose agent may take its queue's next
-// item: running, idle or its turn over (not asking anything), QueueSettle
-// so, with a status not tried since. It marks them tried. s.mu is held.
-func (s *Server) queueDue(p *projectState, ov overview) []jobs.Spec {
+// requestsDue is the worktrees of ov whose requests may move on: the agent
+// runs and is idle or its turn over (not asking anything), queueSettle so,
+// with a status not tried since; or it is off and a request was sent
+// meanwhile, which starts it (D306). It marks them tried. s.mu is held.
+func (s *Server) requestsDue(p *projectState, ov overview) []jobs.Spec {
 	var out []jobs.Spec
-	for _, wt := range ov.queued() {
-		a := wt.Agent
-		if len(wt.Queue) == 0 || a == nil || !a.Running {
+	for _, wt := range ov.withRequests() {
+		a, req := wt.Agent, wt.Requests
+		goes := req.Waiting > 0 && !req.Paused
+		if req.Open == nil && !goes {
 			continue
 		}
-		if k := agentKind(a); k != "idle" && k != "turn" {
+		if a != nil && a.Running {
+			if k := agentKind(a); k != "idle" && k != "turn" {
+				continue
+			}
+			if s.c.Now().Sub(time.Unix(a.TS, 0)) < queueSettle {
+				continue
+			}
+			// a request sent since is another try: the agent may be free still
+			try := fmt.Sprint(a.TS, req.key())
+			if p.nextTried[wt.Slug] == try {
+				continue
+			}
+			if p.nextTried == nil {
+				p.nextTried = map[string]string{}
+			}
+			p.nextTried[wt.Slug] = try
+		} else if !goes || !req.Start { // Start is cleared by the try itself
 			continue
 		}
-		if s.c.Now().Sub(time.Unix(a.TS, 0)) < queueSettle || p.queueTried[wt.Slug] == a.TS {
-			continue
-		}
-		if p.queueTried == nil {
-			p.queueTried = map[string]int64{}
-		}
-		p.queueTried[wt.Slug] = a.TS
-		out = append(out, jobs.Spec{Project: p.row.Prefix, Slug: wt.Slug, Label: queueLabel, Dir: p.row.Workspace,
-			Argv: []string{s.c.Exe, "-C", p.row.Workspace, "-w", wt.Slug, "agent", "queue", "next"}})
+		out = append(out, jobs.Spec{Project: p.row.Prefix, Slug: wt.Slug, Label: nextLabel, Dir: p.row.Workspace,
+			Argv: []string{s.c.Exe, "-C", p.row.Workspace, "-w", wt.Slug, "agent", "request", "next"}})
 	}
 	return out
 }
 
-// storeOverview is applyOverview under s.mu; it returns the queue
-// deliveries to start.
+// storeOverview is applyOverview under s.mu; it returns the jobs
+// to start.
 func (s *Server) storeOverview(prefix string, ov overview, err error) []jobs.Spec {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -554,7 +565,7 @@ func (s *Server) storeOverview(prefix string, ov overview, err error) []jobs.Spe
 		}
 	}
 	s.publish()
-	due := slices.Concat(s.queueDue(p, ov), s.processDue(p, ov))
+	due := slices.Concat(s.requestsDue(p, ov), s.processDue(p, ov))
 	// Zero: a job ended, or a proposal was approved, since this overview was
 	// asked for. It may show the ended step as running; the next one is due.
 	if !p.ovAt.IsZero() {
@@ -580,7 +591,7 @@ func (s *Server) processSpec(row projectRow, slug, id string) jobs.Spec {
 // it. It marks them tried. s.mu is held (the jobs hub never takes it).
 func (s *Server) processDue(p *projectState, ov overview) []jobs.Spec {
 	var out []jobs.Spec
-	for _, wt := range ov.queued() {
+	for _, wt := range ov.withRequests() {
 		for _, id := range wt.Processing {
 			if !attachments.ValidID(id) || p.processTried[id] || s.processing(p.row.Prefix, wt.Slug, id) {
 				continue

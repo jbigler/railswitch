@@ -186,6 +186,10 @@ function afterSwap(id) {
     const state = slug + ("stopped" in $("#detail").dataset ? " stopped" : " running");
     if (wtState && state !== wtState && wtState.startsWith(slug + " ") && panelShown === "database " + slug) loadPanel();
     wtState = state;
+    // Its requests moved on: the Requests tab reads them again.
+    const reqs = slug + " " + ($("#req-key")?.dataset.key || "");
+    if (reqs !== reqShown && reqShown.startsWith(slug + " ") && panelShown === "requests " + slug) loadPanel();
+    reqShown = reqs;
     if (slug && focusOn === slug) {
       focusOn = null;
       focusShownTerm();
@@ -248,6 +252,13 @@ const tabPanels = {
 };
 let panelShown = ""; // "<tab> <worktree>" of the panel shown; "": none
 let wtState = ""; // "<worktree> stopped|running" of the detail last shown
+let reqShown = ""; // "<worktree> <key>" of the requests last shown
+
+// panelBusy: a text being written or a recording playing in box, which a
+// reload would lose; the next change or a form's job loads it instead.
+function panelBusy(box) {
+  return $$("textarea", box).some((t) => t.value !== t.defaultValue) || $$("video", box).some((v) => !v.paused);
+}
 async function loadPanel() {
   const want = panelShown;
   if (!want) return;
@@ -264,7 +275,9 @@ async function loadPanel() {
     if (panelShown === want) box.textContent = what + " did not load: " + e.message;
     return;
   }
-  if (panelShown === want) box.innerHTML = html; // still the one shown
+  if (panelShown !== want) return; // another is shown by now
+  if ($(".req-panel", box)?.dataset.slug === slug && panelBusy(box)) return;
+  box.innerHTML = html;
 }
 
 // The list's filter: a worktree shows while its name or branch holds the
@@ -359,6 +372,12 @@ document.addEventListener("click", (e) => {
   $$("details.menu[open]").forEach((d) => {
     if (!d.contains(t) || t.closest(".menu-pop a, .menu-pop button")) d.open = false;
   });
+  const goTab = t.closest("[data-goto-tab]");
+  if (goTab) {
+    e.preventDefault();
+    showTab(goTab.dataset.gotoTab);
+    return;
+  }
   const tabBtn = t.closest("#detail [data-tab]");
   if (tabBtn) {
     showTab(tabBtn.dataset.tab);
@@ -515,8 +534,9 @@ async function post(f, data, url = f.action) {
     const j = await r.json().catch(() => ({}));
     // A job the Database or Requests tab started rereads it when it ends (#222).
     // The agent config dialog does too, while it is open.
-    if (j.id) followJob(j, f.hasAttribute("data-show-job"), f.closest("#dbpanel, #reqpanel") ? loadPanel : f.closest("#agentdefault") ? configSaved : null);
+    if (j.id) followJob(j, f.hasAttribute("data-show-job"), f.closest("#dbpanel, #reqpanel, #newrequest") ? loadPanel : f.closest("#agentdefault") ? configSaved : null);
     else toast(j.label ? "Started: " + j.label : "Done", false);
+    if (f.closest("#reqpanel")) f.reset(); // sent: nothing to lose any more (panelBusy)
     if (f.hasAttribute("data-close")) {
       const d = f.closest("dialog");
       if (d) d.close();

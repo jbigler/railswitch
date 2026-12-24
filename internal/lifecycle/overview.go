@@ -14,7 +14,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/agentusage"
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/diffstat"
@@ -22,6 +21,7 @@ import (
 	"github.com/jbigler/railswitch/internal/proposals"
 	"github.com/jbigler/railswitch/internal/prs"
 	"github.com/jbigler/railswitch/internal/render"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/safefile"
 	"github.com/jbigler/railswitch/internal/signing"
 	"github.com/jbigler/railswitch/internal/template"
@@ -62,7 +62,7 @@ type OverviewWorktree struct {
 	Links    []render.Link     `json:"links"`
 	Stale    bool              `json:"stale"` // a running container was created from an older unit (D85)
 	Tests    *TestStatus       `json:"tests"` // its test task's last run (D158); nil: the project has no test task
-	Queue    []agentqueue.Item `json:"queue"` // its agent work queue, in order (D159); never nil
+	Requests OverviewRequests  `json:"requests"`
 	// Processing is its recorded requests waiting to be processed (D266),
 	// oldest first: the dashboard runs agent request process for each one
 	// with no job running. Never nil.
@@ -118,13 +118,13 @@ type OverviewOrchestrator struct {
 	Running bool   `json:"running"`
 	// Tools: something in its container holds a connection to its tools.
 	Tools bool `json:"tools"`
-	// State, Reply and TS are its status, Queue and Processing the requests
+	// State, Reply and TS are its status, Requests and Processing the requests
 	// sent to it (D282), all as a worktree's.
-	State      string            `json:"state"`
-	Reply      bool              `json:"reply"`
-	TS         int64             `json:"ts"`
-	Queue      []agentqueue.Item `json:"queue"`
-	Processing []string          `json:"processing"`
+	State      string           `json:"state"`
+	Reply      bool             `json:"reply"`
+	TS         int64            `json:"ts"`
+	Requests   OverviewRequests `json:"requests"`
+	Processing []string         `json:"processing"`
 }
 
 // OverviewProposal is a proposal in an Overview, as in `proposal ls`.
@@ -246,7 +246,7 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 		}
 		a := agentRows(o, in, nil)[0]
 		ov.Orchestrator = &OverviewOrchestrator{Agent: a.Name, Running: run, Tools: n != "" && n != "0", State: a.State, Reply: a.Reply, TS: a.TS}
-		ov.Orchestrator.Queue, ov.Orchestrator.Processing = l.agentWaiting(naming.OrchestratorSlug)
+		ov.Orchestrator.Requests, ov.Orchestrator.Processing = l.agentWaiting(naming.OrchestratorSlug)
 	}
 	ov.Proposals = []OverviewProposal{}
 	if f, err := proposals.Read(l.WS.Root); err == nil { // a broken file: proposal ls says why
@@ -327,7 +327,7 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 		rows := agentRows(m, in, agents)
 		samples = usageSamples(samples, w.Slug, rows)
 		ow.Agent = chooseAgent(rows)
-		ow.Queue, ow.Processing = l.agentWaiting(w.Slug)
+		ow.Requests, ow.Processing = l.agentWaiting(w.Slug)
 		ov.Worktrees = append(ov.Worktrees, ow)
 	}
 	// The dashboard's poll is the usage history's sampler (D162); a sample
@@ -336,12 +336,21 @@ func (l *L) Overview(ctx context.Context) (Overview, error) {
 	return ov, nil
 }
 
-// agentWaiting is worktree slug's agent queue, and its recorded requests
-// waiting to be processed, oldest first; never nil.
-func (l *L) agentWaiting(slug string) ([]agentqueue.Item, []string) {
-	queue, processing := []agentqueue.Item{}, []string{}
-	if q, err := agentqueue.Read(l.WS.Root, slug); err == nil { // a broken one: agent queue ls says why
-		queue = q.Items
+// OverviewRequests is a worktree's list of requests (D300) in an Overview.
+type OverviewRequests struct {
+	Waiting int               `json:"waiting"`
+	Open    *requests.Request `json:"open"` // the one its agent has; nil: none
+	Paused  bool              `json:"paused"`
+	Start   bool              `json:"start"` // one was sent while the agent was off: the next delivery starts it
+}
+
+// agentWaiting is worktree slug's requests, and its recorded ones waiting to
+// be processed, oldest first; never nil.
+func (l *L) agentWaiting(slug string) (OverviewRequests, []string) {
+	var or OverviewRequests
+	processing := []string{}
+	if list, err := requests.Read(l.WS.Root, slug); err == nil { // a broken one: agent request ls says why
+		or = OverviewRequests{Waiting: len(list.Waiting()), Open: list.Open(), Paused: list.Paused, Start: list.Start}
 	}
 	if recs, err := attachments.List(l.WS.Root, slug); err == nil { // a broken one: agent request ls says why
 		for i := len(recs) - 1; i >= 0; i-- { // List is newest first
@@ -350,7 +359,7 @@ func (l *L) agentWaiting(slug string) ([]agentqueue.Item, []string) {
 			}
 		}
 	}
-	return queue, processing
+	return or, processing
 }
 
 // chooseAgent is a worktree's agent for the overview: the running one,

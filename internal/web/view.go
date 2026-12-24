@@ -788,10 +788,10 @@ type detailView struct {
 	RunningAgent                      *agentTerm   // the agent running in this worktree (one at most, D62); nil: none
 	RemoveURL, TasksURL               string       // RemoveURL "" for the base worktree
 	DownURL                           string
-	PRPageURL                         string // the worktree's PR page (D152)
-	AgentDefaultURL                   string // the worktree agent config dialog (D284)
-	QueuedRequests                    int    // annotated requests waiting in its queue (D260)
-	SnapshotsURL                      string // the database snapshots dialog (D157); "" without a data service
+	PRPageURL                         string        // the worktree's PR page (D152)
+	AgentDefaultURL                   string        // the worktree agent config dialog (D284)
+	Requests                          requestsState // its list (D300), for the tab and the Agent tab's line
+	SnapshotsURL                      string        // the database snapshots dialog (D157); "" without a data service
 	Stacked                           *stackedView
 	SwitchURL                         string // with Stacked: posts a branch to check out
 	GetStackURL                       string // its open PR, in no stack read: stack checkout <pr> (D230)
@@ -799,7 +799,6 @@ type detailView struct {
 	Merged, Stale                     bool
 	Tests                             *testsView // nil: no test task
 	TaskURL                           string     // posts a task to run as a job
-	Queue                             queueList  // the agent work queue (D159)
 	UsageCard                         *usageCard // its agents' usage (D162, D187); nil before it is read
 }
 
@@ -812,6 +811,24 @@ type tabsView struct {
 	Stab  bool
 	Tabs  []tabView
 }
+
+// Line is the Agent tab's words for r.
+func (r requestsState) Line() string {
+	words := "none waiting"
+	if r.Waiting > 0 {
+		words = fmt.Sprintf("%d waiting", r.Waiting)
+	}
+	if r.Paused {
+		words += ", paused"
+	}
+	if r.Open != nil {
+		words = "one in progress, " + words
+	}
+	return words
+}
+
+// Key is key, for the template.
+func (r requestsState) Key() string { return r.key() }
 
 // tabView is one tab; BadgeID names an empty count the script fills.
 type tabView struct{ Key, Label, BadgeID string }
@@ -827,8 +844,8 @@ func (v detailView) Tabs() tabsView {
 	}
 	if len(v.AgentTerms) > 0 { // D260: the project has agents
 		label := "Requests"
-		if v.QueuedRequests > 0 {
-			label = fmt.Sprintf("Requests · %d queued", v.QueuedRequests)
+		if v.Requests.Waiting > 0 {
+			label = fmt.Sprintf("Requests · %d waiting", v.Requests.Waiting)
 		}
 		t = append(t, tabView{Key: "requests", Label: label})
 	}
@@ -948,12 +965,7 @@ func newDetail(prefix string, r row, repo string) detailView {
 			v.Agent.Message = a.Message
 		}
 	}
-	v.Queue = newQueue(prefix, wt)
-	for _, it := range wt.Queue {
-		if it.Request != "" {
-			v.QueuedRequests++
-		}
-	}
+	v.Requests = wt.Requests
 	// What the worktree's state allows: a stopped one starts, a running one
 	// restarts or stops, a partial or failed one any of the three.
 	acts := []string{"restart", "stop"}

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/attachments"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/sys"
 )
 
@@ -34,9 +34,9 @@ func requestJSON(t *testing.T, host string) []byte {
 	return data
 }
 
-// D259: a request is queued for the default agent and typed at once when
-// the queue allows; an agent started before the attachments mount is
-// refused; a request that can't be typed waits in the queue.
+// D259: a request waits for the default agent and is typed by the next
+// delivery; an agent started before the attachments mount is
+// refused; a request that can't be typed waits.
 func TestAgentRequest(t *testing.T) {
 	old := settle
 	t.Cleanup(func() { settle = old })
@@ -52,20 +52,23 @@ func TestAgentRequest(t *testing.T) {
 	host := in.Values["worktree.host"]
 	ws := e.l.WS.Root
 
-	// not running: queued, nothing typed
-	rec, err := e.l.AgentRequest(ctx, "feat", "feat", requestJSON(t, host))
-	if err != nil || rec.Status != attachments.Queued || rec.Queue != 1 {
-		t.Fatalf("stopped agent: %+v %v", rec, err)
+	// not running: it waits, nothing typed
+	r, err := e.l.AgentRequest(ctx, "feat", "feat", requestJSON(t, host))
+	if err != nil || r.Status != requests.Waiting || r.Files != r.ID {
+		t.Fatalf("stopped agent: %+v %v", r, err)
 	}
-	q, _ := agentqueue.Read(ws, "feat")
-	if len(q.Items) != 1 || q.Items[0].Request != rec.ID || !strings.Contains(q.Items[0].Text, "~/attachments/"+rec.ID+"/request.md") {
-		t.Fatalf("queue: %+v", q)
+	if l, _ := requests.Read(ws, "feat"); len(l.Requests) != 1 || l.Requests[0].ID != r.ID || l.Requests[0].Text != "Make it blue" {
+		t.Fatalf("list: %+v", l)
 	}
-	if _, err := os.Stat(filepath.Join(attachments.Dir(ws, "feat"), rec.ID, "1.png")); err != nil {
+	shot := filepath.Join(attachments.Dir(ws, "feat"), r.ID, "1.png")
+	if _, err := os.Stat(shot); err != nil {
 		t.Fatal(err)
 	}
-	if err := agentqueue.Update(ws, "feat", func(q *agentqueue.Queue) error { q.Items = nil; return nil }); err != nil {
+	if err := requests.Update(ws, "feat", func(l *requests.List) error { l.Remove(r.ID); return nil }); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat(shot); err == nil {
+		t.Error("a removed request's files are still there")
 	}
 
 	// running without the mount: refused, nothing written
@@ -76,12 +79,12 @@ func TestAgentRequest(t *testing.T) {
 	if _, err := e.l.AgentRequest(ctx, "feat", "feat", requestJSON(t, host)); err == nil || !strings.Contains(err.Error(), "stop it") {
 		t.Fatalf("no mount: %v", err)
 	}
-	if recs, _ := attachments.List(ws, "feat"); len(recs) != 1 {
+	if recs, _ := attachments.List(ws, "feat"); len(recs) != 0 {
 		t.Fatalf("a refused request was written: %+v", recs)
 	}
 
-	// running, mounted, idle: queued and nothing typed yet; the queue's
-	// delivery types it and marks it sent
+	// running, mounted, idle: it waits and nothing is typed yet; the
+	// delivery types it
 	e.f.On(mounts, sys.Result{Stdout: []byte("/app\n/home/appuser/attachments\n")}, nil)
 	e.f.On([]string{"podman", "exec", probeCtr, "tmux", "-L", "agent", "capture-pane"}, sys.Result{Stdout: []byte("> ready\n")}, nil)
 	dir := filepath.Join(ws, ".railswitch", "status", "feat")
@@ -91,19 +94,21 @@ func TestAgentRequest(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "probe.json"), fmt.Appendf(nil, `{"v":1,"state":"idle","message":"","ts":%d}`, time.Now().Add(-time.Minute).Unix()), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	rec, err = e.l.AgentRequest(ctx, "feat", "feat", requestJSON(t, host))
-	if err != nil || rec.Status != attachments.Queued {
+	rec, err := e.l.AgentRequest(ctx, "feat", "feat", requestJSON(t, host))
+	if err != nil {
 		t.Fatalf("idle agent: %+v %v", rec, err)
 	}
 	if strings.Contains(fmt.Sprint(e.calls()), "[Annotated request "+rec.ID) {
 		t.Error("agent request typed the request itself")
 	}
-	if _, _, err := e.l.QueueNext(ctx, "feat", nil); err != nil {
+	if _, _, err := e.l.RequestNext(ctx, "feat", nil); err != nil {
 		t.Fatal(err)
 	}
-	recs, _ := attachments.List(ws, "feat")
-	if len(recs) != 2 || recs[0].ID != rec.ID || recs[0].Status != attachments.Sent || recs[0].Queue != 0 {
-		t.Fatalf("after delivery: %+v", recs)
+	if l, _ := requests.Read(ws, "feat"); l.Open() == nil || l.Open().ID != rec.ID {
+		t.Fatalf("after delivery: %+v", l)
+	}
+	if f, err := attachments.Get(ws, "feat", rec.ID); err != nil || f.Status != attachments.Queued {
+		t.Errorf("the open request's files may go: %+v %v", f, err)
 	}
 	if !strings.Contains(fmt.Sprint(e.calls()), "Make it blue\n\n[Annotated request "+rec.ID) {
 		t.Error("the request's message was not typed")

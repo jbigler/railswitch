@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/render"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/safefile"
 	"github.com/jbigler/railswitch/internal/transcribe"
 )
@@ -49,7 +49,7 @@ var ErrProcessed = errors.New("already processed")
 // D268): it waits its turn on the machine, builds the transcription image
 // the first time, runs the transcriber and the frames in locked-down
 // containers, checks what they wrote, writes request.md and
-// timeline.json, and queues the request for the default agent. A failure
+// timeline.json, and sends the request (SendRequest). A failure
 // marks it Failed with the reason; it can be processed again.
 func (l *L) ProcessRequest(ctx context.Context, slug, id string) (attachments.Record, error) {
 	ws := l.WS.Root
@@ -95,6 +95,12 @@ func (l *L) ProcessRequest(ctx context.Context, slug, id string) (attachments.Re
 			err = fmt.Errorf("agent request %s failed: %s", id, r.Error)
 		}
 		return r, err
+	}
+	// before the work: a processed one that can't join the list would be lost
+	if list, err := requests.Read(ws, slug); err != nil {
+		return r, l.failRecording(slug, id, err)
+	} else if len(list.Waiting()) >= requests.MaxWaiting {
+		return r, l.failRecording(slug, id, fmt.Errorf("%d requests wait already", requests.MaxWaiting))
 	}
 	if err := transcribe.Ensure(ctx, l.R, l.Err); err != nil {
 		return r, l.failRecording(slug, id, fmt.Errorf("preparing transcription: %w", err))
@@ -234,16 +240,10 @@ func (l *L) processRecording(ctx context.Context, slug, id string) (attachments.
 	if err != nil {
 		return attachments.Record{}, err
 	}
-	msg := attachments.RecordedMessage(rec.Text, id, an.DurationMS, "~/attachments")
-	it, err := agentqueue.AddRequest(ws, slug, msg, id, time.Now())
-	if err != nil {
+	if _, err := l.sendRecord(ctx, slug, done); err != nil {
 		return done, err
 	}
-	if err := attachments.Update(ws, slug, id, func(r *attachments.Record) { r.Queue = it.ID }); err != nil {
-		return done, err
-	}
-	done.Queue = it.ID
-	fmt.Fprintf(l.Err, "queued %s for the agent: %d frames, %s\n", id, len(frames), attachments.Clock(an.DurationMS))
+	fmt.Fprintf(l.Err, "processed %s: %d frames, %s\n", id, len(frames), attachments.Clock(an.DurationMS))
 	return done, nil
 }
 

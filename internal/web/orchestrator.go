@@ -26,23 +26,23 @@ type orchestrator struct {
 	Running bool   `json:"running"`
 	Tools   bool   `json:"tools"` // its agent is connected to railswitch's tools
 	// Its status, and the requests sent to it (D282).
-	State      string      `json:"state"`
-	Reply      bool        `json:"reply"`
-	TS         int64       `json:"ts"`
-	Queue      []queueItem `json:"queue"`
-	Processing []string    `json:"processing"`
+	State      string        `json:"state"`
+	Reply      bool          `json:"reply"`
+	TS         int64         `json:"ts"`
+	Requests   requestsState `json:"requests"`
+	Processing []string      `json:"processing"`
 }
 
-// worktree is o as the worktree its requests and queue are kept under: with
+// worktree is o as the worktree its requests are kept under: with
 // -w orchestrator the commands for them work as a worktree's.
 func (o *orchestrator) worktree() worktree {
-	return worktree{Slug: naming.OrchestratorSlug, Queue: o.Queue, Processing: o.Processing,
+	return worktree{Slug: naming.OrchestratorSlug, Requests: o.Requests, Processing: o.Processing,
 		Agent: &agent{Name: o.Agent, Running: o.Running, State: o.State, Reply: o.Reply, TS: o.TS}}
 }
 
-// queued is ov's worktrees, and its orchestrator as one: all that have a
-// queue and requests.
-func (ov overview) queued() []worktree {
+// withRequests is ov's worktrees, and its orchestrator as one: all that have
+// requests.
+func (ov overview) withRequests() []worktree {
 	if ov.Orchestrator == nil {
 		return ov.Worktrees
 	}
@@ -82,10 +82,7 @@ func newOrchHeader(prefix string, ov overview) *orchHeader {
 		return nil
 	}
 	o := ov.Orchestrator
-	h := &orchHeader{URL: orchestratorURL(prefix), Key: fmt.Sprint(o.Running, o.Tools, o.Processing)}
-	for _, it := range o.Queue {
-		h.Key += fmt.Sprint(" q", it.ID)
-	}
+	h := &orchHeader{URL: orchestratorURL(prefix), Key: fmt.Sprint(o.Running, o.Tools, o.Processing, o.Requests.key())}
 	for _, p := range ov.Proposals {
 		if p.State == "waiting" || p.Error != "" {
 			h.Waiting++

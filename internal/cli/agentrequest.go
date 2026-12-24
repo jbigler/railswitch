@@ -1,57 +1,135 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"slices"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 
-	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/lifecycle"
 	"github.com/jbigler/railswitch/internal/naming"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/safefile"
 )
 
-const agentRequestUsage = "usage: railswitch [--json] agent request [--recording] (the request on stdin) | railswitch [--json] agent request ls | railswitch [--json] agent request show <id> | railswitch [--json] agent request process <id> | railswitch agent request rm <id>..."
+const agentRequestUsage = `usage: railswitch [--json] agent request [--recording] [--orchestrator] (the request on stdin)
+       railswitch agent request add [--issue <n>] [<text>...] (else the text on stdin)
+       railswitch [--json] agent request ls
+       railswitch [--json] agent request show <id>
+       railswitch agent request edit <id> (the text on stdin)
+       railswitch agent request move <id> <position>
+       railswitch agent request rm <id>...
+       railswitch agent request pause | resume | next
+       railswitch [--json] agent request process <id>`
 
 // requestsDoc is agent request ls --json.
 type requestsDoc struct {
-	Slug     string               `json:"slug"`
-	Requests []attachments.Record `json:"requests"`
+	Slug     string       `json:"slug"`
+	Paused   bool         `json:"paused"`
+	Requests []requestRow `json:"requests"`
 }
 
-// requestDoc is agent request show --json: a request's record and, for a
-// processed recording, its timeline.
+// requestRow is a request with what its files are (zero without any).
+type requestRow struct {
+	requests.Request
+	Annotations int    `json:"annotations"`
+	DurationMS  int64  `json:"duration_ms"`
+	Bytes       int64  `json:"bytes"`
+	Error       string `json:"error"` // why a recording failed
+}
+
+// requestDoc is agent request show --json: a request and, for a processed
+// recording, its timeline.
 type requestDoc struct {
 	Slug     string                `json:"slug"`
-	Request  attachments.Record    `json:"request"`
+	Request  requestRow            `json:"request"`
 	Timeline *attachments.Timeline `json:"timeline"`
 }
 
-// railswitch agent request [ls|show|process|rm]: the worktree's annotated
-// and recorded requests (D255–D259, D263–D268). Without a subcommand it
-// reads one from stdin, as the dashboard passes on what the browser
-// extension sent: an annotated request is written and queued for the
-// default agent; a recorded one (--recording) is written for process.
+// requestRows is worktree slug's requests: the open one, the waiting in
+// their order, recordings that aren't processed, then the finished, the
+// last one first.
+func requestRows(ws, slug string) (*requests.List, []requestRow, error) {
+	list, err := requests.Read(ws, slug)
+	if err != nil {
+		return nil, nil, err
+	}
+	recs, err := attachments.List(ws, slug)
+	if err != nil {
+		return nil, nil, err
+	}
+	files := map[string]attachments.Record{}
+	for _, r := range recs {
+		files[r.ID] = r
+	}
+	rows := []requestRow{}
+	listed := map[string]bool{}
+	add := func(r requests.Request) {
+		f := files[r.Files]
+		rows = append(rows, requestRow{Request: r, Annotations: f.Annotations, DurationMS: f.DurationMS, Bytes: f.Bytes, Error: f.Error})
+	}
+	for _, r := range list.Requests {
+		listed[r.Files] = true
+		add(r)
+	}
+	for _, f := range recs {
+		if listed[f.ID] {
+			continue
+		}
+		// not in the list: a recording not processed yet, else one sent
+		// before there was a list
+		r := requests.Request{ID: f.ID, Kind: f.Kind, Status: requests.Done, Text: f.Text, Files: f.ID, Created: f.Created, Ended: f.Created}
+		if f.Status == attachments.Processing || f.Status == attachments.Failed {
+			r.Status, r.Ended = f.Status, 0
+		}
+		add(r)
+	}
+	rank := func(r requestRow) int {
+		switch {
+		case r.Finished():
+			return 3
+		case r.Status == attachments.Processing || r.Status == attachments.Failed:
+			return 2
+		case r.Status == requests.Waiting:
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(rows, func(a, b requestRow) int {
+		return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(b.Ended, a.Ended))
+	})
+	return list, rows, nil
+}
+
+// railswitch agent request [<subcommand>]: the worktree's requests (D300).
+// Without a subcommand it reads one from stdin, as the dashboard passes on
+// what the browser extension sent: an annotated request is written and
+// waits for the default agent; a recorded one (--recording) is written for
+// process.
 func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 	sub := ""
-	if len(args) > 0 && slices.Contains([]string{"ls", "rm", "show", "process"}, args[0]) {
+	if len(args) > 0 && slices.Contains([]string{"add", "edit", "ls", "move", "next", "pause", "process", "resume", "rm", "show"}, args[0]) {
 		sub, args = args[0], args[1:]
 	}
 	var fs *flag.FlagSet
 	var recording, orchestrator *bool
+	issue := new(int)
 	switch sub {
 	case "":
 		fs = e.flags("agent request")
 		recording = fs.Bool("recording", false, "a recorded request: a JSON line, then the video")
 		orchestrator = fs.Bool("orchestrator", false, "for the project's orchestrator, not the agent of the worktree the page is from")
+	case "add":
+		fs = e.flags("agent request add")
+		issue = fs.Int("issue", 0, "send GitHub issue `n` as wt add --issue --agent words it")
 	default:
 		fs = e.flags("agent request " + sub)
 	}
@@ -59,21 +137,34 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 	if !ok {
 		return code
 	}
+	ids := pos // the ones that must be a request's
 	switch sub {
+	case "add":
+		if *issue < 0 || *issue > 0 && len(pos) > 0 {
+			return e.usageErr("%s", agentRequestUsage)
+		}
+		ids = nil
 	case "rm":
 		if len(pos) == 0 {
 			return e.usageErr("%s", agentRequestUsage)
 		}
-	case "show", "process":
+	case "show", "process", "edit":
 		if len(pos) != 1 {
 			return e.usageErr("%s", agentRequestUsage)
 		}
-		if !attachments.ValidID(pos[0]) {
-			return e.usageErr("agent request %s: %q is not a request id (agent request ls)", sub, pos[0])
+	case "move":
+		if len(pos) != 2 {
+			return e.usageErr("%s", agentRequestUsage)
 		}
+		ids = pos[:1]
 	default:
 		if len(pos) > 0 {
 			return e.usageErr("%s", agentRequestUsage)
+		}
+	}
+	for _, id := range ids {
+		if !attachments.ValidID(id) {
+			return e.usageErr("agent request %s: %q is not a request id (agent request ls)", sub, id)
 		}
 	}
 	l, slug, code := e.lifecycle(ctx, "agent request")
@@ -115,29 +206,90 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 				Status string `json:"status"`
 			}{rec.ID, rec.Status})
 		}
-		fmt.Fprintf(e.stdout, "queued request %s for the agent in %s (#%d): the dashboard types it when the agent is idle\n", rec.ID, slug, rec.Queue)
+		fmt.Fprintf(e.stdout, "request %s waits for the agent in %s: the dashboard types it when the agent is free\n", rec.ID, slug)
+	case "add":
+		text, err := e.requestText(ctx, l.WS.Project.Project.Repo, *issue, pos)
+		if err != nil {
+			return e.fail(err)
+		}
+		kind := requests.KindText
+		if *issue > 0 {
+			kind = requests.KindIssue
+		}
+		r := lifecycle.NewRequest(kind, text)
+		if err := l.SendRequest(ctx, slug, r); err != nil {
+			return e.fail(err)
+		}
+		fmt.Fprintf(e.stdout, "request %s waits for the agent in %s: the dashboard types it when the agent is free\n", r.ID, slug)
+	case "edit":
+		text, err := e.requestText(ctx, "", 0, nil)
+		if err != nil {
+			return e.fail(err)
+		}
+		if err := l.EditRequest(slug, pos[0], text); err != nil {
+			return e.fail(err)
+		}
+		fmt.Fprintf(e.stdout, "changed request %s\n", pos[0])
+	case "move":
+		n, err := strconv.Atoi(pos[1])
+		if err != nil || n < 1 {
+			return e.usageErr("agent request move: %q is not a position (1 goes first)", pos[1])
+		}
+		if err := requests.Update(ws, slug, func(l *requests.List) error { return l.Move(pos[0], n) }); err != nil {
+			return e.fail(err)
+		}
+		fmt.Fprintf(e.stdout, "moved request %s\n", pos[0])
+	case "pause", "resume":
+		if err := requests.Update(ws, slug, func(l *requests.List) error { l.Paused = sub == "pause"; return nil }); err != nil {
+			return e.fail(err)
+		}
+		if sub == "pause" {
+			fmt.Fprintf(e.stdout, "no request goes to the agent in %s until: railswitch -w %s agent request resume\n", slug, slug)
+		} else {
+			fmt.Fprintf(e.stdout, "the requests of %s go on\n", slug)
+		}
+	case "next":
+		lead := func(ctx context.Context) string { return e.prLead(ctx, l.WS, slug) }
+		if slug == naming.OrchestratorSlug { // it is on no branch
+			lead = nil
+		}
+		r, why, err := l.RequestNext(ctx, slug, lead)
+		if err != nil {
+			return e.fail(err)
+		}
+		if r == nil {
+			fmt.Fprintf(e.stdout, "held: %s\n", why)
+			return 0
+		}
+		fmt.Fprintf(e.stdout, "gave request %s to the agent in %s\n", r.ID, slug)
 	case "ls":
-		recs, err := attachments.List(ws, slug)
+		list, rows, err := requestRows(ws, slug)
 		if err != nil {
 			return e.fail(err)
 		}
 		if e.json {
-			return e.writeJSON(requestsDoc{Slug: slug, Requests: recs})
+			return e.writeJSON(requestsDoc{Slug: slug, Paused: list.Paused, Requests: rows})
+		}
+		if list.Paused {
+			fmt.Fprintln(e.stdout, "paused: none goes until agent request resume")
 		}
 		tw := tabwriter.NewWriter(e.stdout, 0, 4, 2, ' ', 0)
 		fmt.Fprintln(tw, "ID\tKIND\tSTATUS\tWHAT\tSIZE\tTEXT")
-		for _, r := range recs {
+		for _, r := range rows {
 			first, _, _ := strings.Cut(r.Text, "\n")
-			what := fmt.Sprintf("%d marked", r.Annotations)
-			if r.Kind == attachments.KindRecorded {
-				what = attachments.Clock(r.DurationMS)
+			what, bytes := "-", "-"
+			if r.Bytes > 0 {
+				what, bytes = fmt.Sprintf("%d marked", r.Annotations), size(r.Bytes)
+				if r.DurationMS > 0 {
+					what = attachments.Clock(r.DurationMS)
+				}
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Kind, r.Status, what, size(r.Bytes), safefile.Printable(first))
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Kind, statusWords(r.Status), what, bytes, safefile.Printable(first))
 		}
 		if err := tw.Flush(); err != nil {
 			return e.fail(err)
 		}
-		for _, r := range recs {
+		for _, r := range rows {
 			if r.Status == attachments.Failed {
 				fmt.Fprintf(e.stdout, "%s failed: %s\n", r.ID, safefile.Printable(r.Error))
 			}
@@ -151,7 +303,11 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 			return e.writeJSON(doc)
 		}
 		r := doc.Request
-		fmt.Fprintf(e.stdout, "%s  %s  %s  %s\n", r.ID, r.Kind, r.Status, size(r.Bytes))
+		fmt.Fprintf(e.stdout, "%s  %s  %s", r.ID, r.Kind, statusWords(r.Status))
+		if r.Bytes > 0 {
+			fmt.Fprintf(e.stdout, "  %s", size(r.Bytes))
+		}
+		fmt.Fprintln(e.stdout)
 		if r.Error != "" {
 			fmt.Fprintf(e.stdout, "failed: %s\n", safefile.Printable(r.Error))
 		}
@@ -180,23 +336,20 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 		if e.json {
 			return e.writeJSON(rec)
 		}
-		fmt.Fprintf(e.stdout, "queued request %s for the agent in %s (#%d): the dashboard types it when the agent is idle\n", rec.ID, slug, rec.Queue)
+		fmt.Fprintf(e.stdout, "request %s waits for the agent in %s: the dashboard types it when the agent is free\n", rec.ID, slug)
 	case "rm":
-		for _, id := range pos {
-			if !attachments.ValidID(id) {
-				return e.usageErr("agent request rm: %q is not a request id (agent request ls)", id)
-			}
-		}
 		var errs []error
 		for _, id := range pos {
-			if err := agentqueue.Update(ws, slug, func(q *agentqueue.Queue) error {
-				q.Items = slices.DeleteFunc(q.Items, func(it agentqueue.Item) bool { return it.Request == id })
+			listed := false
+			err := requests.Update(ws, slug, func(l *requests.List) error {
+				listed = l.Find(id) != nil
+				l.Remove(id)
 				return nil
-			}); err != nil {
-				errs = append(errs, err)
-				continue
+			})
+			if err == nil && !listed { // a recording that isn't processed
+				err = attachments.Remove(ws, slug, id, false)
 			}
-			if err := attachments.Remove(ws, slug, id, false); err != nil {
+			if err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -209,18 +362,22 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 	return 0
 }
 
+// statusWords is status for a person.
+func statusWords(status string) string { return strings.ReplaceAll(status, "_", " ") }
+
 // showRequest is request id with its timeline when it has one.
 func showRequest(ws, slug, id string) (requestDoc, error) {
-	r, err := attachments.Get(ws, slug, id)
-	if errors.Is(err, fs.ErrNotExist) {
-		return requestDoc{}, fmt.Errorf("agent request: %s has no request %s", slug, id)
-	}
+	_, rows, err := requestRows(ws, slug)
 	if err != nil {
 		return requestDoc{}, err
 	}
-	doc := requestDoc{Slug: slug, Request: r}
-	if r.Kind == attachments.KindRecorded && (r.Status == attachments.Queued || r.Status == attachments.Sent) {
-		tl, err := attachments.ReadTimeline(ws, slug, id)
+	i := slices.IndexFunc(rows, func(r requestRow) bool { return r.ID == id })
+	if i < 0 {
+		return requestDoc{}, fmt.Errorf("agent request: %s has no request %s", slug, id)
+	}
+	doc := requestDoc{Slug: slug, Request: rows[i]}
+	if r := rows[i]; r.DurationMS > 0 && r.Status != attachments.Processing && r.Status != attachments.Failed {
+		tl, err := attachments.ReadTimeline(ws, slug, r.Files)
 		if err != nil {
 			return requestDoc{}, err
 		}

@@ -236,7 +236,7 @@ func TestWtAddPrompt(t *testing.T) {
 		if err := os.MkdirAll(status, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(status, "probe.json"), []byte(`{"v":1,"state":"working","message":"","ts":1}`), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(status, "probe.json"), []byte(`{"v":1,"state":"idle","message":"","ts":1}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		f := fakeHost()

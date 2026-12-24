@@ -347,7 +347,7 @@ checkboxes wrap under its command together, and an add row wraps.
     is a new release, else without the cache (D250). The image is the
     project's, so every worktree takes it; a running agent keeps the old
     version until it stops. The running agent's message is under
-    the table, then the queue, the **Worktree agent config…** link and how
+    the table, then a line on the requests that links to their tab, the **Worktree agent config…** link and how
     many config changes are unsaved. Above it, on
     the Agent tab only, **Usage · this worktree** (D187) with the same
     7 / 14 / 30 switch as the project chart: a table, rows Today and
@@ -367,18 +367,25 @@ checkboxes wrap under its command together, and an add row wraps.
     table, the bars and the share.
   - **Tests:** as the list says, with the exit code, time and commit,
     and **run tests**.
-  - **Requests** (its own tab, D260; only when the project has agents,
-    titled "Requests · N queued" while any wait): the annotated and
-    recorded requests the browser extension sent (`docs/extension.md`,
-    `docs/recordings.md`), from `railswitch --json agent request ls`,
-    with **Delete selected**. Opening a processed recording loads its
-    player and timeline (`GET /p/<prefix>/<slug>/request-timeline?id=`,
-    from `agent request show`; the video from `request-video?id=`, by
-    exact name with range requests); a failed one, or one processing
-    with no job on it, has **Process again** (`POST
-    /p/<prefix>/<slug>/requests/process`). The tab reloads when a
-    recording's processing job starts or ends. A link to the worktree
-    page ending `#requests` (or any tab's key) opens on that tab.
+  - **Requests** (its own tab, D300, D260; only when the project has
+    agents, titled "Requests · N waiting" while any wait): the worktree's
+    requests (`docs/requests.md`) from `railswitch --json agent request
+    ls`. **New request…** opens a dialog (`GET
+    /p/<prefix>/<slug>/new-request`) with a text and an issue number
+    field, and **Pause** or **Resume** holds the next one or lets it go.
+    Then the one in progress; the waiting in order, each with ↑, ↓,
+    **Edit** and **Remove**; and the rest with **Delete selected**. Each
+    button is `POST /p/<prefix>/<slug>/requests/<verb>`, which runs
+    `agent request add|edit|move|pause|resume|rm` as a job. Opening a
+    processed recording loads its player and timeline (`GET
+    /p/<prefix>/<slug>/request-timeline?id=`, from `agent request show`;
+    the video from `request-video?id=`, by exact name with range
+    requests); a failed one, or one processing with no job on it, has
+    **Process again** (`requests/process`). The tab reloads when
+    `overview`'s `requests` changes or a recording's processing job
+    starts or ends, but not over a text you are editing or a recording
+    you are playing. A link to the worktree page ending `#requests` (or
+    any tab's key) opens on that tab.
   - **Database** (its own tab, D208): the snapshots (D157), below, and
     the starting data: the workspace's `db-dumps/`, which a new worktree
     starts from (`railswitch --json db dump ls`): its files, their size
@@ -507,7 +514,7 @@ explanation is behind a disclosure.
   `project.toml` marks `default = true`, else the only one whose package
   is the built-in default; "not set" when there is none). Choosing another stages
   `agent.default`, which marks it and unmarks the others. The default
-  runs for `railswitch agent` without a name and takes the work queue. A
+  runs for `railswitch agent` without a name and gets the requests. A
   running agent keeps running: `up` starts the default agent, when it
   runs as a service, only in a worktree where no agent runs. The
   worktree's Agent card marks the default agent "default".
@@ -1374,25 +1381,22 @@ Every action is a job (below).
   starting data's **Use this worktree's data** need the database
   running: while the worktree is stopped they are greyed (#255), and the
   tab reads its content again when the worktree starts or stops.
-- **Queue** (under the detail's Agent, D159): the worktree's agent work
-  queue from `overview`'s `queue`, each item's first line (the whole text
-  as its tooltip) with **remove** (`agent queue rm <id>`), **clear**
-  (`agent queue clear`, asked first) and **Add to queue…**, a dialog with
-  a prompt box and an issue number field (`agent queue add`, the text on
-  stdin, or `agent queue add --issue <n>`). The dashboard delivers the
-  queue: when an overview shows a worktree with a queue whose agent runs
-  and is `idle`, or its turn is over without a question to you, with a
-  status at least 5 s old, it runs `agent queue next` as a job (label
-  `agent queue next`), once per status `ts` (a job of that worktree
-  already running: at the next overview). `next` checks the same again
-  and types the first item through `agent prompt`, removing it only once
-  typed; an agent working, or waiting on a permission or a question, is
-  never typed into. Each delivery shows in Jobs. `next` types one line
-  before the item, the state now of the worktree's pull request (D213):
-  "Pull request status: #123 open (draft), head `abc1234`. Checked
-  14:02." (open, draft, merged with when and by whom, closed, or no pull
-  request for the branch). When `gh` fails or takes over 5 s the line
-  says the state is unknown and to run `gh pr view`; the item is typed
+- **Delivering requests** (D300, D306): when an overview shows a worktree
+  with a request open, or one waiting and not paused, whose agent runs and
+  is `idle`, or its turn is over without a question to you, with a status
+  at least 5 s old, the dashboard runs `agent request next` as a job (that
+  is its label), once per status `ts` and list (a job of that worktree
+  already running: at the next overview). An agent that is off is started
+  this way only when a request was sent since (`requests.start`), once.
+  `next` checks the same again, closes the open request, and types the
+  first waiting one through `agent prompt`; an agent working, or waiting
+  on a permission or a question, is never typed into, and a delivery that
+  fails leaves the request waiting. Each delivery shows in Jobs. `next`
+  types one line before the text, the state now of the worktree's pull
+  request (D213): "Pull request status: #123 open (draft), head `abc1234`.
+  Checked 14:02." (open, draft, merged with when and by whom, closed, or no
+  pull request for the branch). When `gh` fails or takes over 5 s the line
+  says the state is unknown and to run `gh pr view`; the request is typed
   all the same. A project on no GitHub repo, or a line that would take
   the text past 4096 bytes, gets no line; nor does a text that starts with
   `/`, a command, which must come first (D276).
@@ -1461,14 +1465,11 @@ Every action is a job (below).
   **Review threads** (the conversations on lines of the diff, unresolved
   first) show the end of their diff hunk and their comments; each has
   **Reply**, **Resolve** or **Unresolve**, and **Send to agent**, which
-  types the thread into the worktree's default agent (`pr agent`: its
-  session is started if it has none, then typed into once its screen
-  settles, or at once while it works; an agent waiting on a permission
-  or a question is refused, since the text's Enter would answer it). **Send all unresolved to the agent** does it for every open
-  thread, as much as fits in one input (4096 bytes; the rest are counted
-  and pointed to on GitHub). **Queue for agent**, by each, adds the same
-  text to the worktree's agent queue instead (`pr agent --queue`, D159),
-  typed in once the agent is idle. The page also adds a **Comment** to the
+  makes the thread a request for the worktree's agent (`pr agent`,
+  D300): the agent gets it once it is free, and is started when it is
+  off. **Send all unresolved to the agent** makes one request of every
+  open thread, as much as fits in one input (4096 bytes; the rest are
+  counted and pointed to on GitHub). The page also adds a **Comment** to the
   conversation and submits a **Review** (comment only, request changes,
   approve). Typed text goes to `gh` on stdin, never in its arguments.
 - **Command palette** (`:`, D155; `/p/<prefix>/<slug>/tasks`, or
@@ -2063,9 +2064,10 @@ docs/json.md.
   [<name>]`, `db snapshot restore --yes <name>` and `db snapshot rm
   <name>`: the Database tab's snapshots (D157); `[--json] db dump ls`
   and `db dump rm` (workspace): its starting data, and clearing it.
-- `railswitch agent queue add [--issue <n>]` (text on stdin), `agent
-  queue rm <id>`, `agent queue clear` and `agent queue next` (worktree):
-  the agent work queue (D159), above; `overview`'s `queue` shows it.
+- `railswitch agent request add [--issue <n>]` and `agent request edit
+  <id>` (text on stdin), `agent request move <id> <position>`, `rm
+  <id>…`, `pause`, `resume` and `next` (worktree): its requests (D300),
+  above; `overview`'s `requests` sums them up.
 - `railswitch --json tidy` (project) and `tidy --rm [--force] <id>...`:
   the Tidy page.
 - `railswitch [--json] pack ls`: the built-in packs, options (with slot

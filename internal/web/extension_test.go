@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/jbigler/railswitch/internal/attachments"
 )
 
 func extReq(method, target, token, origin, body string) *http.Request {
@@ -87,10 +85,10 @@ func TestExtensionRoutes(t *testing.T) {
 	}
 	// a request goes to agent request on stdin
 	f.cli.mu.Lock()
-	f.cli.out["--json -C /ws/ftest -w b agent request"] = `{"id":"20261220-150000-abcd","status":"queued"}`
+	f.cli.out["--json -C /ws/ftest -w b agent request"] = `{"id":"20261220-150000-abcd","status":"waiting"}`
 	f.cli.mu.Unlock()
 	w = f.do(extReq("POST", "/ext/requests?host=b.ftest.localhost", tok, moz, `{"v":1}`))
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"status":"queued"`) || !strings.Contains(w.Body.String(), "/p/ftest/b#requests") {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"status":"waiting"`) || !strings.Contains(w.Body.String(), "/p/ftest/b#requests") {
 		t.Fatalf("request: %d %s", w.Code, w.Body)
 	}
 	f.cli.mu.Lock()
@@ -124,11 +122,11 @@ func TestExtensionRoutes(t *testing.T) {
 func TestRequestsTab(t *testing.T) {
 	f := newFixture(t)
 	f.cli.mu.Lock()
-	f.cli.out["--json -C /ws/ftest -w b agent request ls"] = `{"slug":"b","requests":[{"schema":1,"id":"20261220-150000-abcd","created_ms":1797750000000,"status":"queued","text":"Make it <b>blue</b>\nplease","annotations":2,"bytes":2048,"queue":3}]}`
+	f.cli.out["--json -C /ws/ftest -w b agent request ls"] = `{"slug":"b","requests":[{"schema":1,"id":"20261220-150000-abcd","files":"20261220-150000-abcd","kind":"annotated","created_ms":1797750000000,"status":"done","text":"Make it <b>blue</b>\nplease","annotations":2,"bytes":2048}]}`
 	f.cli.mu.Unlock()
 	w := f.do(req("GET", "/p/ftest/b/requests-panel", nil))
 	body := w.Body.String()
-	for _, want := range []string{"Make it &lt;b&gt;blue&lt;/b&gt;", "/p/ftest/b/request-file?id=20261220-150000-abcd&amp;file=2.png", "1 queued", `value="20261220-150000-abcd"`, `data-select-all="id"`} {
+	for _, want := range []string{"Make it &lt;b&gt;blue&lt;/b&gt;", "/p/ftest/b/request-file?id=20261220-150000-abcd&amp;file=2.png", "2 marked", `value="20261220-150000-abcd"`, `data-select-all="id"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("panel lacks %q:\n%s", want, body)
 		}
@@ -143,26 +141,6 @@ func TestRequestsTab(t *testing.T) {
 	}
 	if w := f.do(req("POST", "/p/ftest/b/requests/rm", url.Values{"id": {"20261220-150000-abcd"}})); w.Code != http.StatusAccepted {
 		t.Errorf("rm: %d %s", w.Code, w.Body)
-	}
-}
-
-// The Requests tab reads the records agent request ls prints: every field
-// it shows comes through, a failed recording's too (the contract fixture's
-// request didn't fail, D197).
-func TestRequestRecordRoundTrip(t *testing.T) {
-	in := attachments.Record{Schema: 1, ID: "20261220-150000-abcd", Created: 1797750000123, Status: attachments.Failed, Text: "t", Annotations: 3, Bytes: 4096, Queue: 2,
-		Kind: attachments.KindRecorded, DurationMS: 83000, Error: "why"}
-	data, err := json.Marshal(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out requestRecord
-	if err := json.Unmarshal(data, &out); err != nil {
-		t.Fatal(err)
-	}
-	want := requestRecord{ID: in.ID, Kind: in.Kind, CreatedMS: in.Created, Status: in.Status, Text: in.Text, Annotations: in.Annotations, DurationMS: in.DurationMS, Error: in.Error, Bytes: in.Bytes}
-	if out != want {
-		t.Errorf("got %+v, want %+v", out, want)
 	}
 }
 

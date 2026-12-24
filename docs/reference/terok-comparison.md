@@ -65,7 +65,7 @@ closed. Until this note, nothing in this repo mentioned terok.
 | Harvest → promote; clearance prompts | `blocked4`/`blocked6` sets, `fw show`, the Firewall card's Allow button |
 | Repo hooks never run on the host | `core.hooksPath=/dev/null` and `core.fsmonitor=false` on every host git call; `internal/gitshadow`; `internal/gitguard` |
 | Agent status file read as untrusted | `internal/agentstatus` (D58) |
-| Host-only command queue | `internal/agentqueue` (D159) |
+| Host-only command queue | `internal/requests` (D159, D300) |
 | Untrusted-filesystem I/O, terminal escape stripping | `safefile.Read`, `safefile.Printable` |
 | Token on the web UI | dashboard token cookie plus `Origin` check |
 

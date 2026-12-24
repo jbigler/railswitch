@@ -19,6 +19,7 @@ import (
 	"github.com/jbigler/railswitch/internal/pack"
 	"github.com/jbigler/railswitch/internal/proposals"
 	"github.com/jbigler/railswitch/internal/prs/prstest"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/sys"
 	"github.com/jbigler/railswitch/internal/testfixture"
 )
@@ -82,12 +83,25 @@ func TestDashboardContract(t *testing.T) {
 	f.On([]string{"podman", "exec", "filial-feat-db"}, sys.Result{Stdout: []byte("PGDMP")}, nil)
 	f.On([]string{"podman", "exec", "filial-feat-db", "psql"}, sys.Result{Stdout: []byte("filial_dev\n")}, nil)
 	mustRunStdin(t, f, "", "-C", ws, "-w", "feat", "db", "snapshot", "s1")
-	mustRunStdin(t, f, "", "-C", ws, "-w", "feat", "agent", "queue", "add", "fix", "the", "build")
-	mustRunStdin(t, f, "", "-C", ws, "-w", "orchestrator", "agent", "queue", "add", "sort", "the", "issues")
 	// A whiteboard with both pictures (D218).
 	mustRunStdin(t, f, `{"scene":{"type":"excalidraw","version":2,"elements":[{"id":"a"}],"appState":{},"files":{}},"png":"`+pngB64(t, 2, 1)+`","png_light":"`+pngB64(t, 1, 2)+`"}`, "-C", ws, "-w", "feat", "whiteboard", "write", "--if-hash", "")
 	// A processed recording (D268), for agent request ls and show.
 	recordingFixture(t, ws, "feat")
+	// Requests: the agent has one, a text and the recording wait.
+	const day = 1797778800000
+	for slug, rs := range map[string][]requests.Request{
+		"feat": {
+			{ID: "20261220-145900-0003", Kind: requests.KindIssue, Status: requests.InProgress, Text: "Work on GitHub issue #42", Created: day - 60000, Sent: day - 50000},
+			{ID: "20261220-145930-0004", Kind: requests.KindText, Status: requests.Waiting, Text: "fix the build", Created: day - 30000},
+			{ID: "20261220-150000-0001", Kind: attachments.KindRecorded, Status: requests.Waiting, Text: "make it green", Files: "20261220-150000-0001", Created: day},
+			{ID: "20261220-145800-0002", Kind: requests.KindReview, Status: requests.Done, Text: "Address the threads", Created: day - 120000, Sent: day - 110000, Ended: day - 70000},
+		},
+		"orchestrator": {{ID: "20261220-150100-0005", Kind: requests.KindText, Status: requests.Waiting, Text: "sort the issues", Created: day + 60000}},
+	} {
+		if err := requests.Update(ws, slug, func(l *requests.List) error { l.Requests = rs; return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// The orchestrator's proposals: one waits, one is an issue it opened.
 	for _, p := range []proposals.Proposal{
 		{Kind: proposals.Worktree, FromPR: 7, Branch: "feat-2", Base: "master", Text: "Fix the build", Warnings: []string{"from a fork"}},

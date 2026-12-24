@@ -2,15 +2,14 @@ package lifecycle
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/jbigler/railswitch/internal/agentqueue"
 	"github.com/jbigler/railswitch/internal/attachments"
 	"github.com/jbigler/railswitch/internal/naming"
+	"github.com/jbigler/railswitch/internal/requests"
 )
 
 // QueueSettle is how long an agent's status must have said idle (or a
@@ -40,16 +39,18 @@ func QueueHold(a *AgentRow, delivered int64, now time.Time) string {
 	return ""
 }
 
-// QueueNext types worktree slug's next queued item into its default agent
-// through AgentPrompt (so its refusals apply), and removes the item only
-// once it was typed. It returns the item delivered, or nil and why it
-// held. One delivery runs at a time per worktree; another is a hold.
-// lead (nil: none) is asked once the item may go, for a line to type before
-// it (D213: the PR's state now); a line that would take the text past
-// MaxSend is left out, and a / command gets none.
-func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Context) string) (*agentqueue.Item, string, error) {
+// RequestNext moves worktree slug's requests on (D300): the open one is done
+// once its agent is free, and the first waiting one is typed into the
+// default agent through AgentPrompt (so its refusals apply). It returns the
+// request it typed, or nil and why it held. One delivery runs at a time per
+// worktree; another is a hold. An agent that is off is started only when a
+// request was sent since (requests.List.Start, D306), and that is tried
+// once. lead (nil: none) is asked once the request may go, for a line to
+// type before it (D213: the PR's state now); a line that would take the
+// text past MaxSend is left out, and a / command gets none.
+func (l *L) RequestNext(ctx context.Context, slug string, lead func(context.Context) string) (*requests.Request, string, error) {
 	ws := l.WS.Root
-	unlock, ok, err := agentqueue.TryDeliver(ws, slug)
+	unlock, ok, err := requests.TryDeliver(ws, slug)
 	if err != nil {
 		return nil, "", err
 	}
@@ -57,23 +58,53 @@ func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Contex
 		return nil, "another delivery runs", nil
 	}
 	defer unlock()
-	q, err := agentqueue.Read(ws, slug)
+	list, err := requests.Read(ws, slug)
 	if err != nil {
 		return nil, "", err
 	}
-	if len(q.Items) == 0 {
-		return nil, "the queue is empty", nil
+	open, waiting := list.Open(), list.Waiting()
+	if open == nil && len(waiting) == 0 {
+		return nil, "no request waits", nil
 	}
 	a, err := l.DefaultAgentRow(ctx, slug)
 	if err != nil {
 		return nil, "", err
 	}
 	start := time.Now()
-	if why := QueueHold(a, q.Delivered, start); why != "" {
+	why := QueueHold(a, list.Delivered, start)
+	off := a != nil && !a.Running
+	if why != "" && !off {
 		return nil, why, nil
 	}
-	it := q.Items[0]
-	text := it.Text
+	if open != nil {
+		id := open.ID
+		if err := requests.Update(ws, slug, func(l *requests.List) error {
+			if r := l.Find(id); r != nil && r.Open() {
+				r.Status, r.Ended = requests.Done, start.UnixMilli()
+			}
+			return nil
+		}); err != nil {
+			return nil, "", err
+		}
+	}
+	switch {
+	case len(waiting) == 0:
+		return nil, "no request waits", nil
+	case list.Paused:
+		return nil, "the requests are paused", nil
+	case off && !list.Start:
+		return nil, why, nil
+	}
+	if list.Start {
+		if err := requests.Update(ws, slug, func(l *requests.List) error { l.Start = false; return nil }); err != nil {
+			return nil, "", err
+		}
+	}
+	r := waiting[0]
+	text, err := l.requestText(slug, r)
+	if err != nil {
+		return nil, "", err
+	}
 	if lead != nil && !strings.HasPrefix(text, "/") { // D276: a command must come first
 		if line := lead(ctx); line != "" && len(line)+2+len(text) <= MaxSend {
 			text = line + "\n\n" + text
@@ -86,16 +117,93 @@ func (l *L) QueueNext(ctx context.Context, slug string, lead func(context.Contex
 	if err := give(ctx, slug, a.Name, text); err != nil {
 		return nil, "", err
 	}
-	err = agentqueue.Update(ws, slug, func(q *agentqueue.Queue) error {
-		q.Delivered = start.Unix()
-		return agentqueue.Remove(q, it.ID, true) // removed meanwhile: typed all the same
+	err = requests.Update(ws, slug, func(l *requests.List) error {
+		l.Delivered = start.Unix()
+		if d := l.Find(r.ID); d != nil { // nil: removed meanwhile, typed all the same
+			d.Status, d.Sent = requests.InProgress, start.UnixMilli()
+		}
+		return nil
 	})
-	if it.Request != "" { // D259: the request was typed
-		err = errors.Join(err, attachments.Update(ws, slug, it.Request, func(r *attachments.Record) {
-			r.Status, r.Queue = attachments.Sent, 0
-		}))
+	return &r, "", err
+}
+
+// requestText is what the agent is typed for r: its text, then the line that
+// names its files.
+func (l *L) requestText(slug string, r requests.Request) (string, error) {
+	if r.Files == "" {
+		return r.Text, nil
 	}
-	return &it, "", err
+	rec, err := attachments.Get(l.WS.Root, slug, r.Files)
+	if err != nil {
+		return "", fmt.Errorf("the files of request %s: %w", r.ID, err)
+	}
+	return rec.Message(r.Text, "~/attachments"), nil
+}
+
+// SendRequest puts r last among worktree slug's waiting requests, after
+// checking that its agent can be typed it. The dashboard delivers it
+// (RequestNext), which starts the agent when it is off now; the
+// orchestrator's page alone starts that (D298).
+func (l *L) SendRequest(ctx context.Context, slug string, r requests.Request) error {
+	if slug != naming.OrchestratorSlug {
+		if err := l.CheckPromptAgent(ctx); err != nil {
+			return err
+		}
+	}
+	text, err := l.requestText(slug, r)
+	if err != nil {
+		return err
+	}
+	if err := CheckSendText(text); err != nil {
+		return err
+	}
+	if r.Files != "" {
+		if err := l.checkAttachmentsMount(ctx, slug); err != nil {
+			return err
+		}
+	}
+	a, err := l.DefaultAgentRow(ctx, slug)
+	if err != nil {
+		return err
+	}
+	return requests.Update(l.WS.Root, slug, func(l *requests.List) error {
+		l.Start = l.Start || slug != naming.OrchestratorSlug && (a == nil || !a.Running)
+		return l.Add(r)
+	})
+}
+
+// StartWork sends r to worktree slug and delivers it now when its agent is
+// off or free: a new worktree's first prompt. It returns why r waits, "" when
+// it was typed. One already in the list, from a try cut short, isn't sent
+// twice.
+func (l *L) StartWork(ctx context.Context, slug string, r requests.Request) (why string, err error) {
+	if _, err := l.AgentWork(ctx, slug, r, 0); err != nil {
+		return "", err
+	}
+	_, why, err = l.RequestNext(ctx, slug, nil)
+	return why, err
+}
+
+// EditRequest gives waiting request id of worktree slug another text.
+func (l *L) EditRequest(slug, id, text string) error {
+	return requests.Update(l.WS.Root, slug, func(list *requests.List) error {
+		r := list.Find(id)
+		if r == nil || r.Status != requests.Waiting {
+			return fmt.Errorf("agent request: %s does not wait", id)
+		}
+		r.Text = text
+		full, err := l.requestText(slug, *r)
+		if err != nil {
+			return err
+		}
+		return CheckSendText(full)
+	})
+}
+
+// NewRequest is a request of kind with text, sent now.
+func NewRequest(kind, text string) requests.Request {
+	now := time.Now()
+	return requests.Request{ID: attachments.NewID(now), Kind: kind, Text: text, Created: now.UnixMilli()}
 }
 
 // DefaultAgentRow is worktree slug's default agent, nil when AgentList
@@ -146,36 +254,30 @@ func (l *L) CheckAnswer(ctx context.Context, slug string, asked int64) error {
 	return nil
 }
 
-// AgentWork gives text to worktree slug's default agent (D277): typed at
-// once when asked says which question it answers (CheckAnswer), queued
-// while the agent has a session, else the agent is started on it. queued is
-// the queue's item, 0 when the text was typed. request ("": none) is the
-// request the text delivers, which the worktree has by now (D282).
-func (l *L) AgentWork(ctx context.Context, slug, text, request string, asked int64) (queued int, err error) {
-	if err := l.CheckPromptAgent(ctx); err != nil {
-		return 0, err
-	}
-	if request != "" {
-		if err := l.checkAttachmentsMount(ctx, slug); err != nil {
-			return 0, err
-		}
-	}
+// AgentWork gives approved work r to worktree slug (D277): typed at once
+// when asked says which question it answers (CheckAnswer), else sent as a
+// request. It reports whether it was typed. One already in the list, from a
+// try cut short, isn't sent twice.
+func (l *L) AgentWork(ctx context.Context, slug string, r requests.Request, asked int64) (typed bool, err error) {
 	if asked != 0 {
+		text, err := l.requestText(slug, r)
+		if err != nil {
+			return false, err
+		}
 		if err := l.CheckAnswer(ctx, slug, asked); err != nil {
-			return 0, err
+			return false, err
 		}
-		return 0, l.AgentSend(ctx, slug, "", text)
+		return true, l.AgentSend(ctx, slug, "", text)
 	}
-	a, err := l.DefaultAgentRow(ctx, slug)
+	list, err := requests.Read(l.WS.Root, slug)
 	if err != nil {
-		return 0, err
+		return false, err
 	}
-	if a != nil && a.Running && a.State != "off" {
-		it, err := agentqueue.AddRequest(l.WS.Root, slug, text, request, time.Now())
-		if err == nil && request != "" {
-			err = attachments.Update(l.WS.Root, slug, request, func(r *attachments.Record) { r.Status, r.Queue = attachments.Queued, it.ID })
+	if have := list.Find(r.ID); have != nil {
+		if have.Status != requests.Waiting {
+			return false, nil
 		}
-		return it.ID, err
+		return false, requests.Update(l.WS.Root, slug, func(l *requests.List) error { l.Start = true; return nil })
 	}
-	return 0, l.AgentPrompt(ctx, slug, "", text)
+	return false, l.SendRequest(ctx, slug, r)
 }

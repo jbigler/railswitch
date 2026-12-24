@@ -19,6 +19,7 @@ import (
 	"github.com/jbigler/railswitch/internal/naming"
 	"github.com/jbigler/railswitch/internal/proposals"
 	"github.com/jbigler/railswitch/internal/prs"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/safefile"
 	"github.com/jbigler/railswitch/internal/workspace"
 )
@@ -412,22 +413,30 @@ func checkProposalRequest(ws string, p proposals.Proposal) error {
 // attachmentsHome is an agent's attachments as it is told of them.
 const attachmentsHome = "~/attachments"
 
-// handRequest gives the request p was made from to p's worktree, and
-// returns the text to type for it: p's, then the line that names its files.
-// The orchestrator keeps it while another proposal needs it.
-func handRequest(ws string, p proposals.Proposal) (string, error) {
+// workRequest is the request p's text is for its worktree, with the files of
+// the one p was made from, which it hands over. The orchestrator keeps them
+// while another proposal needs them. Its id is the same at every try.
+func workRequest(ws string, p proposals.Proposal) (requests.Request, error) {
+	at := time.Unix(p.Created, 0)
+	w := requests.Request{ID: attachments.IDAt(at, uint16(p.ID)), Kind: requests.KindWork, Text: p.Text, Files: p.Request, Created: at.UnixMilli()}
 	if p.Request == "" {
-		return p.Text, nil
+		return w, nil
 	}
 	f, err := proposals.Read(ws)
 	if err != nil {
-		return "", err
+		return w, err
 	}
 	needed := slices.ContainsFunc(f.Proposals, func(q proposals.Proposal) bool {
 		return q.ID != p.ID && q.Ended == 0 && q.Request == p.Request
 	})
-	r, err := attachments.Hand(ws, naming.OrchestratorSlug, p.Worktree, p.Request, !needed)
-	return r.Message(p.Text, attachmentsHome), err
+	_, err = attachments.Hand(ws, naming.OrchestratorSlug, p.Worktree, p.Request, !needed)
+	if err != nil || needed {
+		return w, err
+	}
+	return w, requests.Update(ws, naming.OrchestratorSlug, func(l *requests.List) error {
+		l.Remove(p.Request)
+		return nil
+	})
 }
 
 // proposalRun does approved proposal id's next step. The step is marked
@@ -514,25 +523,27 @@ func (e *env) proposalStep(ctx context.Context, p *proposals.Proposal) (string, 
 		p.Worktree = w.Slug
 		return fmt.Sprintf("added worktree %s (branch %s)", w.Slug, safefile.Printable(w.Branch)), nil
 	case proposals.Start:
-		text, err := handRequest(l.WS.Root, *p)
+		r, err := workRequest(l.WS.Root, *p)
 		if err != nil {
 			return "", err
 		}
-		if err := l.AgentPrompt(ctx, p.Worktree, "", text); err != nil {
+		if why, err := l.StartWork(ctx, p.Worktree, r); err != nil {
 			return "", err
+		} else if why != "" {
+			return fmt.Sprintf("it waits for the agent in %s: %s", p.Worktree, why), nil
 		}
 		return fmt.Sprintf("the agent works in %[1]s: railswitch -w %[1]s agent joins it", p.Worktree), nil
 	case proposals.Send:
-		text, err := handRequest(l.WS.Root, *p)
+		r, err := workRequest(l.WS.Root, *p)
 		if err != nil {
 			return "", err
 		}
-		n, err := l.AgentWork(ctx, p.Worktree, text, p.Request, p.Asked)
+		typed, err := l.AgentWork(ctx, p.Worktree, r, p.Asked)
 		if err != nil {
 			return "", err
 		}
-		if n != 0 {
-			return fmt.Sprintf("queued #%d for the agent in %s", n, p.Worktree), nil
+		if !typed {
+			return fmt.Sprintf("request %s waits for the agent in %s", r.ID, p.Worktree), nil
 		}
 		return fmt.Sprintf("typed it into the agent in %s", p.Worktree), nil
 	case proposals.Open:

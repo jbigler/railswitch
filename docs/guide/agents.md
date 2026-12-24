@@ -149,9 +149,12 @@ review threads to it. `docs/requests.md` has the details.
 - **Cost.** An agent waiting at its prompt spends no tokens; an idle
   container holds only memory.
 
-A project that ejected `agent-base` before this needs `tmux` added to the
-file's package list (`railswitch containerfile show agent-base` shows the
-default's change).
+A project with its own `agent-base` needs tmux 3.6 or later in it, as the
+default has (`railswitch containerfile show agent-base` shows the default's
+change). With an older one, an agent started without a terminal, by a request
+say, takes dark colours and keeps them when you open it in a light one.
+Other projects get it once they accept the agent base update (Review update)
+and the agent's container is restarted.
 
 **Updating it.** An agent's image holds the agent's version from when it
 was built (Claude Code's own updater is off). To take the latest release,

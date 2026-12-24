@@ -5,6 +5,29 @@
 # (railswitch containerfile eject agent-base).
 ARG BASE_IMAGE
 
+# tmux, for the agent's session, from the tmux project's own static builds:
+# before 3.6 it doesn't tell a program that a terminal joined, so an agent
+# started without one kept its dark colours in a light terminal, and Debian's
+# is 3.5a (D320). Checked against the SHA-256s GitHub lists for the release.
+FROM docker.io/library/debian:trixie-slim AS tmux
+ARG DEBIAN_FRONTEND=noninteractive
+ARG TMUX_VERSION=3.8a
+ARG TMUX_SHA256_X64=246a351ab97115f5ed73b76e34cf483e7fdfbee36ba0b1d2ccac6b3210b59c20
+ARG TMUX_SHA256_ARM64=8ded7724c932105d36caa6a3ba841f9dd4f31ae825c4c5e1edce8fd9a30ecca2
+RUN apt-get update -qq && \
+  apt-get install -y --no-install-recommends ca-certificates curl && \
+  rm -rf /var/lib/apt/lists/*
+RUN case "$(dpkg --print-architecture)" in \
+    amd64) TM=x86_64; TM_SHA="${TMUX_SHA256_X64}" ;; \
+    arm64) TM=arm64; TM_SHA="${TMUX_SHA256_ARM64}" ;; \
+    *) echo "unsupported architecture: $(dpkg --print-architecture)" >&2; exit 1 ;; \
+  esac && \
+  cd /tmp && \
+  curl -fsSL -o tmux.tar.gz "https://github.com/tmux/tmux-builds/releases/download/v${TMUX_VERSION}/tmux-${TMUX_VERSION}-linux-${TM}.tar.gz" && \
+  echo "${TM_SHA}  tmux.tar.gz" | sha256sum -c - && \
+  tar -xzf tmux.tar.gz --no-same-owner tmux && \
+  install -m 755 tmux /usr/local/bin/tmux
+
 # The GitHub CLI from GitHub's own package repository (Debian's is too old
 # for gh skill), its current release on every build: the ADD of its latest
 # release's record, fetched on every build (its download counts change),
@@ -28,8 +51,9 @@ FROM ${BASE_IMAGE}
 ARG DEBIAN_FRONTEND=noninteractive
 USER root
 RUN apt-get update -qq && \
-  apt-get install --no-install-recommends -y git curl ca-certificates jq ripgrep fd-find socat openssh-client less procps tmux && \
+  apt-get install --no-install-recommends -y git curl ca-certificates jq ripgrep fd-find socat openssh-client less procps && \
   rm -rf /var/lib/apt/lists/*
+COPY --from=tmux /usr/local/bin/tmux /usr/local/bin/tmux
 # gh (the gh stage): agents get a github.com secret as GH_TOKEN (D133).
 COPY --from=gh /usr/bin/gh /usr/local/bin/gh
 USER appuser

@@ -7,8 +7,8 @@ Requires=railswitch-orchestrator-filial.socket
 After=railswitch-orchestrator-filial.socket
 
 [Container]
-Label=filial.unit-hash=f7ee40439fdc
-Image=localhost/filial/agent-claude:ruby3.3.6-node22.11.0-0bf27923
+Label=filial.unit-hash=ef1e211a2a15
+Image=localhost/filial/agent-claude:ruby3.3.6-node22.11.0-2e4c75d1
 ContainerName=filial-orchestrator-agent-claude
 Network=filial-orchestrator-dev.network:alias=agent-claude
 UserNS=keep-id:uid=1000,gid=1000

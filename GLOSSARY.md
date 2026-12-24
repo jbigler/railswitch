@@ -1,6 +1,6 @@
 # railswitch
 
-railswitch runs Rails development environments on rootless podman. This glossary fixes the words the project uses for its own concepts.
+railswitch runs development environments for web applications, in any language, on rootless podman. This glossary fixes the words the project uses for its own concepts.
 
 ## Language
 

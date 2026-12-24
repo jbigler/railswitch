@@ -57,7 +57,7 @@
 <details class="more"><summary>How they run</summary><p class="note">Each hook command runs in its own shell in <code>/app</code>. A failing <b>deps</b> or <b>start</b> command stops the app's start; a failing <b>create</b> command runs again on the next up. Agent setup is for tools an agent's home keeps, like gh extensions and agent skills. A failing setup command is reported and the agent starts anyway; the next start goes on from it (the ones before don't run again). Setup commands run without a terminal: pass the flags that answer their questions (gh skill install: a skill or --all, and --agent). Agents are yours: templates leave them out.</p></details>
 <h3>App hooks</h3>
 {{range .Hooks}}<label class="field hook cmd-row" data-list="{{.Name}}" data-orig="{{.Text}}"><span><span class="mono">{{.Name}}</span><br><span class="muted">{{.Note}}</span></span>
-<textarea class="mono hook-cmds" rows="2" spellcheck="false" autocomplete="off" placeholder="e.g. {{if eq .Name "deps"}}gem list -i retest >/dev/null || gem install retest{{else if eq .Name "start"}}bin/rails db:test:prepare{{else}}bin/rails db:seed{{end}}">{{.Text}}</textarea></label>
+<textarea class="mono hook-cmds" rows="2" spellcheck="false" autocomplete="off" placeholder="e.g. {{if eq .Name "deps"}}make tools{{else if eq .Name "start"}}make test-db{{else}}make seed{{end}}">{{.Text}}</textarea></label>
 {{end}}{{if gt (len .AgentSetups) 1}}<h3 id="agent-default">Default agent <span class="muted">· runs for <code>railswitch agent</code> without a name, and gets the requests</span></h3>
 <label class="field agent-default-pick" data-orig="{{.DefaultAgent}}">Agent <select class="agent-default-sel">{{if not .DefaultAgent}}<option value="">not set</option>{{end}}{{range .AgentSetups}}<option value="{{.Name}}"{{if eq .Name $.DefaultAgent}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
 <p class="note">A running agent keeps running. <code>up</code> starts the default agent, when it runs as a service, only in a worktree where no agent runs: stop the old one first to switch.</p>
@@ -118,7 +118,7 @@
 {{end}}</ul>
 <form class="add-row" data-stage="task">
 <input name="name" placeholder="name" class="mono" autocomplete="off" spellcheck="false" required aria-label="Task name" value="{{.NewTask}}">
-<input name="value" placeholder="e.g. bin/rails db:seed" class="mono" autocomplete="off" spellcheck="false" required aria-label="Task command"{{if .NewTask}} autofocus{{end}}>
+<input name="value" placeholder="e.g. make seed" class="mono" autocomplete="off" spellcheck="false" required aria-label="Task command"{{if .NewTask}} autofocus{{end}}>
 <span class="t-opts"><label class="fresh"><input type="checkbox" name="fresh"> New container</label>
 <label class="fresh"><input type="checkbox" name="terminal"> Terminal</label>
 <button class="ln" disabled>Add</button></span>

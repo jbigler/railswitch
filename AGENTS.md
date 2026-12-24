@@ -1,6 +1,6 @@
 # AGENTS.md: railswitch
 
-railswitch is a Go CLI (module `github.com/jbigler/railswitch`) that runs Rails development environments on rootless podman through Quadlet.
+railswitch is a Go CLI (module `github.com/jbigler/railswitch`) that runs development environments for web applications, in any language, on rootless podman through Quadlet.
 This file lists the rules a change can break. To learn how a feature behaves, read its doc:
 
 - Decisions D1 and later, each with its reason: `docs/roadmap.md`. Search for `| D<n> |`.

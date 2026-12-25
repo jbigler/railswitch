@@ -47,7 +47,8 @@ what is no longer true. `up` never starts it, and stopping a worktree
 never stops it.
 
 It acts when you type to it, and when a request you marked **Follow up** is
-done or stuck ([Follow-ups](#follow-ups)). It doesn't watch
+done or stuck, or the checks of a pull request you marked fail
+([Follow-ups](#follow-ups)). It doesn't watch
 the worktrees, or go on by itself when any other one finishes.
 
 ## Proposals
@@ -60,6 +61,13 @@ the worktrees, or go on by itself when any other one finishes.
 
 A new worktree starts from an issue, a PR, an existing branch or a new
 branch from the base branch, as `wt add` does.
+
+**How it splits work** (D325). A piece that stands alone, on a branch from the
+base branch or with its own app or database, gets a worktree. What builds on
+itself stays in one, whose agent can run subagents side by side. Several pull
+requests can be one worktree: a stack (`gh stack`) belongs to the worktree that
+holds it, and so does work on any of its pull requests and what goes on top.
+Say how you want it split and it does that.
 
 **The orchestrator doesn't wait for your click.** "Start issues 12, 14
 and 15" gives three cards at once, and you can go on typing. It isn't
@@ -150,6 +158,8 @@ It reads, through railswitch:
 - the requests of each worktree, with their agents' summaries and suggested
   answers, and those you sent it;
 - open issues and PRs with their text;
+- each worktree's stack: its branches, and their pull requests' checks and
+  reviews;
 - the project's notes, read-only at `~/notes`.
 
 It has no checkout of the project, and can't ask for files, diffs, logs or
@@ -215,7 +225,7 @@ start. The page says so when nothing in the container is connected. A
 change to its `settings.json` doesn't end the connection.
 
 Tools that read: `overview`, `agent_screen`, `issues`, `issue`,
-`pull_requests`, `pull_request`, `requests`, `request`, `proposals`. Each returns
+`pull_requests`, `pull_request`, `stacks`, `requests`, `request`, `proposals`. Each returns
 what the matching `railswitch --json` command prints. Tools that write
 only proposals: `propose_worktree`, `propose_work`, `propose_issue` (each
 can name the waiting proposal it replaces, and the first two the request
@@ -332,9 +342,13 @@ orchestrator is typed nothing.
   belongs to a request that has its own.
 - **On a request:** the Requests tab has the tick in **New request**, and on
   the open and the waiting ones. **Send again** keeps it.
+- **On a worktree's pull request:** the Requests tab has **Follow up on failed
+  checks** (D326). It is for the pull request of the branch the worktree is on
+  and every other in its stack (at most 50), also those opened later, and stays
+  until you clear it.
 
-In a terminal: `agent request add --follow-up` and `agent request follow-up
-<id> on|off`.
+In a terminal: `agent request add --follow-up`, `agent request follow-up
+<id> on|off` and `agent request follow-up checks on|off`.
 
 The request shows "follow up" until the orchestrator was told that it is
 done, then when it was told.
@@ -348,6 +362,16 @@ done, then when it was told.
 | is `cancelled`, or removed with its worktree | no, and the mark is gone |
 
 A question answered before the follow-up goes is left out of it.
+
+A marked pull request, open or a draft, wakes it when one of its checks fails:
+once per commit, so a re-run that fails again doesn't, and the mark stays. It
+is left out while the worktree's agent works, which may be on the fix, and when
+the checks no longer fail. It goes at the first failed check, so others may
+still run.
+
+The dashboard learns of it as it reads the pull requests (D235): every 5
+minutes, or every minute while checks run. For a marked one it does so with no
+page open too, as long as the orchestrator runs.
 
 ### How it goes
 
@@ -381,9 +405,12 @@ you open its page. The page says that a follow-up waits, and for what.
 [Follow-up from railswitch: request 20261224-101502-a3f9 of cart-drawer is done; request 20261224-094410-77c2 of search needs the user. Read these with the request tool, then propose what comes next, or say in one line that nothing is needed.]
 ```
 
-Only railswitch's own words, the worktrees' names and the requests' ids: no
-summary, no text of an agent. It names at most 20 requests; the rest go in
-the next one.
+Only railswitch's own words, the worktrees' names, the requests' ids and pull
+requests' numbers: no summary, no text of an agent, no check's name. It names at
+most 20 requests and pull requests; the rest go in the next one. Failed checks
+read `checks failed on pull request #323 of search`, and the orchestrator looks
+the pull request up with the `pull_request` tool, which has no logs: the
+worktree's agent reads those.
 
 The `request` tool gives one request of one worktree: its text, state,
 summary and suggested answers. The `requests` tool gives the whole list,
@@ -462,8 +489,8 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
   the matching command checks it, refused with invisible characters
   (D290), escaped on the page and passed through `safefile.Printable`
   before a terminal shows it.
-- **A follow-up carries no agent's text**, only names and
-  ids. The orchestrator still reads the agent's summary when it looks the
+- **A follow-up carries no agent's text**, only names, ids and
+  numbers. The orchestrator still reads the agent's summary when it looks the
   request up, now without you there, so a tricked agent can get a bad card
   made. It runs only when you approve it, and each round of proposal, work
   and follow-up needs your click, so none goes on by itself.
@@ -476,12 +503,14 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
 ## Later
 
 - A chat over ACP in place of the terminal.
-- A new worktree on top of another worktree's branch.
+- A new worktree on top of another worktree's branch, outside its stack.
 - The tools for an agent you run on the host.
 - Its own config in one project.
 - A line of your own with **Follow up** ("then propose a review"), for the
   orchestrator that has a new conversation by then.
 - The **Follow up** tick in the browser extension.
+- Follow-ups on a pull request's new review comments.
+- The orchestrator marking a pull request itself.
 
 ## Not checked yet
 

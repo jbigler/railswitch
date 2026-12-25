@@ -27,7 +27,7 @@ var synopses = map[string]string{
 	"agent request cancel":        "agent request cancel <id>  (stops the agent; what it changed stays)",
 	"agent request done":          "agent request done <id>  (interrupts nothing)",
 	"agent request edit":          "agent request edit <id>  (the text on stdin)",
-	"agent request follow-up":     "agent request follow-up <id> on|off  (tell the orchestrator when it is done or needs you)",
+	"agent request follow-up":     "agent request follow-up <id>|checks on|off  (tell the orchestrator when it is done or needs you, or when checks fail on the worktree's PRs)",
 	"agent request move":          "agent request move <id> <position>  (1 goes first)",
 	"agent request next":          "agent request next  (type the next request into a free agent)",
 	"agent request pause":         "agent request pause",

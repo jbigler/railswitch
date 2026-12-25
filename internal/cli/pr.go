@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jbigler/railswitch/internal/lifecycle"
@@ -73,6 +74,13 @@ func cmdPr(ctx context.Context, e *env, args []string) int {
 	for _, wt := range m.Inputs.Worktrees {
 		branches = append(branches, wt.Branch)
 	}
+	followed, err := followedBranches(w.Root, m)
+	if err != nil {
+		fmt.Fprintf(e.stderr, "warning: follow-ups on failed checks: %v\n", err)
+	}
+	for _, bs := range followed {
+		branches = append(branches, bs...)
+	}
 	list, err := prs.List(ctx, e.run, repo, branches)
 	if err != nil {
 		return e.fail(err)
@@ -84,6 +92,12 @@ func cmdPr(ctx context.Context, e *env, args []string) int {
 			r.PR = prs.ForBranch(list, wt.Branch, e.headCommit(ctx, wt.Dir))
 		}
 		rows = append(rows, r)
+		// The dashboard's poll is what sees a marked PR's checks fail (D326).
+		if bs, ok := followed[wt.Slug]; ok {
+			if err := requests.NoteChecks(w.Root, wt.Slug, checksOf(list, bs)); err != nil {
+				fmt.Fprintf(e.stderr, "warning: follow-up on %s's checks: %v\n", wt.Slug, err)
+			}
+		}
 	}
 	var found []*prs.PR
 	for _, r := range rows {
@@ -116,6 +130,50 @@ func cmdPr(ctx context.Context, e *env, args []string) int {
 		return e.fail(err)
 	}
 	return 0
+}
+
+// followedBranches is, by slug, the branches whose PRs each worktree marked
+// Follow up on failed checks is about (D326): its own and its stack's.
+func followedBranches(ws string, m *render.Model) (map[string][]string, error) {
+	out := map[string][]string{}
+	var errs []error
+	for _, wt := range m.Inputs.Worktrees {
+		l, err := requests.Read(ws, wt.Slug)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if !l.FollowChecks {
+			continue
+		}
+		in, err := m.Instance(wt)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		bs := prs.StackMates(in.Values["base.git"], wt.Branch)
+		if !slices.Contains(bs, wt.Branch) { // in no stack, or past its cap
+			bs = append(slices.Clone(bs), wt.Branch)
+		}
+		out[wt.Slug] = bs
+	}
+	return out, errors.Join(errs...)
+}
+
+// checksOf is the checks of the open PRs in list of branches.
+func checksOf(list []prs.PR, branches []string) (out []requests.Checks) {
+	for _, b := range branches {
+		p := prs.ForBranch(list, b, "") // open or a draft
+		if p == nil {
+			continue
+		}
+		c := requests.Checks{PR: p.Number, Head: p.Head}
+		if p.Checks == "fail" {
+			c.Failed = time.Now().UnixMilli()
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // headCommit is the commit checked out in worktree dir, "" when git can't

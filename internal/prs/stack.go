@@ -73,6 +73,19 @@ func StackOf(gitDir string) (map[string]int, bool) {
 	return out, ok
 }
 
+// StackMates is the branches of the one stack holding branch, as gh-stack's
+// catalog has them, bottom to top, at most maxDetail; nil for a branch in
+// none, or when that can't be told.
+func StackMates(gitDir, branch string) []string {
+	cat, _ := readCatalog(gitDir)
+	of, ok := StackOf(gitDir)
+	i, in := of[branch]
+	if !ok || !in || i < 0 || i >= len(cat) {
+		return nil
+	}
+	return cat[i].branches[:min(len(cat[i].branches), maxDetail)]
+}
+
 type catalogStack struct {
 	number   int
 	trunk    string

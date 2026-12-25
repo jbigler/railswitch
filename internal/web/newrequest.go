@@ -60,7 +60,8 @@ func (s *Server) requestsAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "edit", "move", "follow-up", "answer", "done", "cancel", "again":
-		if !attachments.ValidID(id) {
+		checks := verb == "follow-up" && id == "checks" // its pull request's (D326)
+		if !checks && !attachments.ValidID(id) {
 			http.Error(w, "no such request", http.StatusBadRequest)
 			return
 		}
@@ -82,7 +83,9 @@ func (s *Server) requestsAction(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			argv = append(argv, on)
-			label = "follow up " + on + " for request " + id
+			if label = "follow up " + on + " for request " + id; checks {
+				label = followChecksLabel + on
+			}
 			break
 		}
 		if verb != "move" {

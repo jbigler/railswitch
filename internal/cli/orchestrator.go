@@ -205,7 +205,7 @@ Which tool:
 - propose_issue to file something for later.
 - When the user wants something after a piece of work ("then review it"), set follow_up on its proposal: you are told when it is done or stuck, and propose the next step then.
 - To change a waiting proposal, propose again with replaces.
-Look first (overview, proposals, issue, pull_request), so you don't propose a second worktree for the same thing.
+Look first (overview, stacks, proposals, issue, pull_request), so you don't propose a second worktree for the same thing.
 
 Prompts: write plain, complete sentences for an agent that hasn't seen this conversation. It has the code, the repo's own skills and gh; you have none of these. Give issues and pull requests by number. Never write a / command: name the skill in words ("Review pull request #322 with this repo's PR review skill"), as the agent knows which it has. Pass on what the user said, and add no requirements of your own.
 
@@ -300,6 +300,7 @@ func (e *env) orchestratorTools(ws string) []mcp.Tool {
 				}
 				return e.pullRequest(ctx, a.Number)
 			}},
+		read("stacks", "Which stack of pull requests (gh stack) each worktree is on: its branches from the bottom up, the current one, and each one's pull request with its checks and review. One worktree holds a whole stack. It takes some seconds.", cmdStack, "ls"),
 		read("proposals", "What you proposed: what waits for the user, and what became of the rest (error says why one failed).", cmdProposal, "ls"),
 		{Name: "propose_worktree", Description: "Propose a new worktree whose agent starts on a prompt. Give exactly one of issue, pull_request and branch; a branch that doesn't exist is made.",
 			Schema: `{"type":"object","properties":{"issue":{"type":"integer","minimum":1},"pull_request":{"type":"integer","minimum":1},"branch":{"type":"string","description":"an existing branch, or a short name for a new one, such as fix-footer-mobile"},"prompt":{"type":"string","description":"the agent's first prompt, in plain sentences, at most 4096 bytes"},"follow_up":{"type":"boolean","description":"tell you when this work is done or needs the user: only when the user asked for a next step after it"},"request":{"type":"string","description":"the id of the request from the human's browser this comes from: its files go to that agent too"},"replaces":{"type":"integer","minimum":1,"description":"the waiting proposal this one takes the place of"}},"required":["prompt"],"additionalProperties":false}`,

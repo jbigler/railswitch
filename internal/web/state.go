@@ -21,7 +21,7 @@ import (
 const (
 	overviewOpen  = 2 * time.Second  // a project with a page open
 	overviewIdle  = 10 * time.Second // every other project
-	prIdle        = 5 * time.Minute  // PRs and stacks, only with a page open (D235)
+	prIdle        = 5 * time.Minute  // PRs and stacks, with a page open (D235) or a PR to follow up (D326)
 	prPending     = 60 * time.Second // the same while a shown PR's checks run, or after a failed read
 	usageEvery    = 30 * time.Second // agent usage, only with a page open
 	fetchEvery    = 5 * time.Minute  // git fetch --prune origin, only with a page open (D228)
@@ -277,8 +277,16 @@ func (s *Server) pollOverviews(ctx context.Context) {
 	}
 }
 
-// pollPRs refreshes the PRs of each project with a page open, every
-// prEvery or at once after Refresh PRs, a branch switch or a PR action.
+// followsChecks reports whether an orchestrator that runs is to be told when a
+// worktree's PR's checks fail: the PRs are then read with no page open (D326).
+func (p *projectState) followsChecks() bool {
+	return p.ov != nil && p.ov.Orchestrator != nil && p.ov.Orchestrator.Running &&
+		slices.ContainsFunc(p.ov.Worktrees, func(wt worktree) bool { return wt.Requests.FollowUpChecks })
+}
+
+// pollPRs refreshes the PRs of each project with a page open or a PR to
+// follow up, every prEvery or at once after Refresh PRs, a branch switch or a
+// PR action.
 func (s *Server) pollPRs(ctx context.Context) {
 	now := s.c.Now()
 	type job struct{ prefix, ws string }
@@ -286,7 +294,7 @@ func (s *Server) pollPRs(ctx context.Context) {
 	s.mu.Lock()
 	for _, row := range s.projects {
 		p := s.state[row.Prefix]
-		if p.prNow || s.watched(row.Prefix) && (p.prAt.IsZero() || now.Sub(p.prAt) >= p.prEvery(now) || p.pushDue(now)) {
+		if p.prNow || (s.watched(row.Prefix) || p.followsChecks()) && (p.prAt.IsZero() || now.Sub(p.prAt) >= p.prEvery(now) || p.pushDue(now)) {
 			p.prNow, p.prAt = false, now
 			todo = append(todo, job{row.Prefix, row.Workspace})
 		}

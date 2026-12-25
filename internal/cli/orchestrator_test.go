@@ -81,7 +81,7 @@ func TestOrchestratorTools(t *testing.T) {
 			}
 		}
 	}
-	want := "overview agent_screen requests request issues issue pull_requests pull_request proposals propose_worktree* propose_work* propose_issue* withdraw_proposal*"
+	want := "overview agent_screen requests request issues issue pull_requests pull_request stacks proposals propose_worktree* propose_work* propose_issue* withdraw_proposal*"
 	if strings.Join(got, " ") != want {
 		t.Errorf("tools %s\nwant  %s", strings.Join(got, " "), want)
 	}

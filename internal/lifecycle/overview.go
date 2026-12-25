@@ -358,14 +358,19 @@ type OverviewRequests struct {
 	Open    *requests.Request `json:"open"` // the one its agent has; nil: none
 	Paused  bool              `json:"paused"`
 	Next    bool              `json:"next"` // agent request next would move them on now
+	// FollowUpChecks: the orchestrator is told when checks fail on the
+	// worktree's pull request, or one of its stack (D326).
+	FollowUpChecks bool `json:"follow_up_checks"`
 	// FollowUp is the orchestrator's follow-up that waits; nil: none.
 	FollowUp *OverviewFollowUp `json:"follow_up,omitempty"`
 }
 
-// OverviewFollowUp is a follow-up not written yet: how many requests it is
-// on so far, and what it waits for ("": it goes now).
+// OverviewFollowUp is a follow-up not written yet: how many requests and pull
+// requests with failed checks it is on so far, and what it waits for ("": it
+// goes now).
 type OverviewFollowUp struct {
 	Requests int    `json:"requests"`
+	Checks   int    `json:"checks"`
 	Hold     string `json:"hold"`
 }
 
@@ -379,7 +384,8 @@ func (l *L) overviewFollowUp(ctx context.Context, a *AgentRow, told []change) *O
 	if err != nil {
 		hold = safefile.Printable(err.Error())
 	}
-	return &OverviewFollowUp{Requests: len(told), Hold: hold}
+	n := failedChecks(told)
+	return &OverviewFollowUp{Requests: len(told) - n, Checks: n, Hold: hold}
 }
 
 // agentWaiting is worktree slug's requests, and its recorded ones waiting to
@@ -390,7 +396,7 @@ func (l *L) agentWaiting(slug string, a *AgentRow) (OverviewRequests, []string, 
 	var told []change
 	processing := []string{}
 	if list, err := requests.Read(l.WS.Root, slug); err == nil { // a broken one: agent request ls says why
-		or = OverviewRequests{Waiting: len(list.Waiting()), Open: list.Open(), Paused: list.Paused, Next: RequestsDue(list, a, time.Now())}
+		or = OverviewRequests{Waiting: len(list.Waiting()), Open: list.Open(), Paused: list.Paused, Next: RequestsDue(list, a, time.Now()), FollowUpChecks: list.FollowChecks}
 		told = toTell(slug, list, a)
 		if or.Open != nil {
 			*or.Open = RequestShown(*or.Open, a)

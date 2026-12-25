@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/jbigler/railswitch/internal/prs/prstest"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/sys"
 )
 
@@ -21,6 +22,46 @@ const ghFixture = `[
   {"number": 9, "title": "Other", "url": "https://github.com/o/n/pull/9", "headRefName": "other", "isDraft": true, "state": "OPEN", "reviewDecision": "", "statusCheckRollup": []},
   {"number": 11, "title": "Fork's master", "url": "https://github.com/o/n/pull/11", "headRefName": "master", "isCrossRepository": true, "isDraft": false, "state": "OPEN", "reviewDecision": "", "statusCheckRollup": []}
 ]`
+
+// D326: pr ls records which open PRs of a marked worktree's branch and its
+// stack failed their checks.
+func TestPrLsNotesFailedChecks(t *testing.T) {
+	ws, _ := gitWS(t)
+	f := fakeHost()
+	f.Passthrough = []string{"git"}
+	f.On([]string{"gh", "api", "graphql"}, sys.Result{Stdout: []byte(`{"data":{"repository":{}}}`)}, nil) // review apps
+	see := func(checks string) []requests.Checks {
+		t.Helper()
+		pr := strings.Replace(strings.Replace(ghFixture, `"number": 7,`, `"number": 7, "headRefOid": "abc",`, 1), "SUCCESS", checks, 1)
+		f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(pr))}, nil)
+		if code, _, errs := runWith(t, f, "-C", ws, "pr", "ls"); code != 0 || errs != "" {
+			t.Fatal(code, errs)
+		}
+		l, err := requests.Read(ws, "feat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l.Checks
+	}
+	if c := see("FAILURE"); c != nil {
+		t.Errorf("not marked: %+v", c)
+	}
+	if err := requests.Update(ws, "feat", func(l *requests.List) error { l.FollowChecks = true; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if c := see("FAILURE"); len(c) != 1 || c[0].PR != 7 || c[0].Head != "abc" || c[0].Failed == 0 {
+		t.Errorf("failed: %+v", c)
+	}
+	if c := see("SUCCESS"); len(c) != 1 || c[0].Failed != 0 {
+		t.Errorf("they pass: %+v", c)
+	}
+	// feat sits on other in a stack: other's PR counts, though no worktree is
+	// on it.
+	writeCatalog(t, ws, []string{"other", "feat"})
+	if c := see("FAILURE"); len(c) != 2 || c[0].PR != 9 || c[1].PR != 7 || c[0].Failed != 0 || c[1].Failed == 0 {
+		t.Errorf("a stack: %+v", c)
+	}
+}
 
 func TestPrLsJSON(t *testing.T) {
 	ws, _ := gitWS(t)

@@ -113,6 +113,13 @@ func TestAgentRequestCLI(t *testing.T) {
 	}
 	do("", 2, "follow-up", one)
 	do("", 2, "follow-up", one, "yes")
+	do("", 2, "follow-up", "checks", "yes")
+	do("", 2, "done", "checks")
+	do("", 0, "follow-up", "checks", "on")
+	if l, err := requests.Read(ws, "feat"); err != nil || !l.FollowChecks {
+		t.Errorf("failed checks aren't marked: %+v %v", l, err)
+	}
+	do("", 0, "follow-up", "checks", "off")
 	do("", 1, "follow-up", "20261220-150001-ffff", "on")
 	if code, _, errs := runWith(t, f, "-C", ws, "-w", "orchestrator", "agent", "request", "add", "--follow-up", "x"); code != 1 || !strings.Contains(errs, "has no follow-up") {
 		t.Errorf("to the orchestrator: %d %s", code, errs)

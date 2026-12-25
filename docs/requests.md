@@ -165,6 +165,10 @@ that turn ends.
 - **Follow up**, on a waiting or open request, tells the orchestrator when it
   is done or needs you (`docs/orchestrator.md`, Follow-ups).
 
+**Follow up on failed checks**, at the top of the tab, is for the worktree's
+pull request, and the others in its stack, instead of a request: it tells the
+orchestrator when their checks fail (D326). The mark is kept with the list.
+
 Pressing Esc in the terminal stops the agent but not the request. It stays
 `in progress`, with no time limit, until you type, mark it done or cancel
 it.
@@ -205,7 +209,8 @@ it is free, and one is `done` when its turn ends.
   `rm <id>…`.
 - `agent request answer <id>` (the answer on stdin), `done <id>`,
   `cancel <id>`, `again <id>`.
-- `agent request follow-up <id> on|off`.
+- `agent request follow-up <id> on|off`, and `follow-up checks on|off` for the
+  worktree's pull requests.
 - `agent request pause` and `resume`.
 - `agent request next`: delivers the next one when it may go. The dashboard
   runs it.

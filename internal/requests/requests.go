@@ -90,6 +90,47 @@ func (r Request) Open() bool { return !r.Finished() && r.Status != Waiting }
 // Asks reports whether r, still open, waits for the user.
 func (r Request) Asks() bool { return r.Status == NeedsYou || r.Status == NoReport }
 
+// Checks is what pr ls last saw of the checks of an open pull request of a
+// worktree marked Follow up on failed checks (D326).
+type Checks struct {
+	PR     int    `json:"pr"`
+	Head   string `json:"head"`                // its commit
+	Failed int64  `json:"failed_ms,omitempty"` // seen to have failed there; 0: they didn't
+	Told   string `json:"told,omitempty"`      // the commit whose failure the orchestrator was last told of
+}
+
+// NoteChecks records seen, all the open pull requests of worktree slug, when
+// it is marked; of what it knew it keeps since when each failed and what was
+// told.
+func NoteChecks(ws, slug string, seen []Checks) error {
+	l, err := Read(ws, slug)
+	if err != nil || !l.FollowChecks || slices.Equal(l.noted(seen), l.Checks) {
+		return err
+	}
+	return Update(ws, slug, func(l *List) error {
+		if l.FollowChecks {
+			l.Checks = l.noted(seen)
+		}
+		return nil
+	})
+}
+
+func (l *List) noted(seen []Checks) []Checks {
+	seen = slices.Clone(seen)
+	for i := range seen {
+		c := &seen[i]
+		for _, was := range l.Checks {
+			if was.PR != c.PR {
+				continue
+			}
+			if c.Told = was.Told; c.Failed != 0 && was.Failed != 0 && was.Head == c.Head {
+				c.Failed = was.Failed
+			}
+		}
+	}
+	return seen
+}
+
 // List is a worktree's list. The waiting requests go in their order in it.
 type List struct {
 	Schema int  `json:"schema"`
@@ -106,8 +147,12 @@ type List struct {
 	Free int64 `json:"free"`
 	// Sending is the request being typed now, which can take minutes when it
 	// starts the agent.
-	Sending  string    `json:"sending,omitempty"`
-	Requests []Request `json:"requests"`
+	Sending string `json:"sending,omitempty"`
+	// FollowChecks: the orchestrator is to be told when checks fail on the
+	// worktree's pull request, or one of its stack (D326). Checks are those.
+	FollowChecks bool      `json:"follow_checks,omitempty"`
+	Checks       []Checks  `json:"checks,omitempty"`
+	Requests     []Request `json:"requests"`
 }
 
 // Close ends open request id as status, Done or Cancelled; free is what

@@ -30,7 +30,7 @@ const agentRequestUsage = `usage: railswitch [--json] agent request [--recording
        railswitch agent request rm <id>...
        railswitch agent request answer <id> (the answer on stdin)
        railswitch agent request done | cancel | again <id>
-       railswitch agent request follow-up <id> on | off
+       railswitch agent request follow-up <id>|checks on | off
        railswitch agent request pause | resume | next
        railswitch [--json] agent request process <id>`
 
@@ -163,7 +163,9 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 		if len(pos) != 2 || sub == "follow-up" && pos[1] != "on" && pos[1] != "off" {
 			return e.usageErr("%s", agentRequestUsage)
 		}
-		ids = pos[:1]
+		if ids = pos[:1]; sub == "follow-up" && pos[0] == "checks" {
+			ids = nil
+		}
 	default:
 		if len(pos) > 0 {
 			return e.usageErr("%s", agentRequestUsage)
@@ -273,6 +275,17 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 		}
 		fmt.Fprintf(e.stdout, "moved request %s\n", pos[0])
 	case "follow-up":
+		if pos[0] == "checks" {
+			if err := l.MarkChecks(ctx, slug, pos[1] == "on"); err != nil {
+				return e.fail(err)
+			}
+			if pos[1] == "on" {
+				fmt.Fprintf(e.stdout, "the orchestrator is told when checks fail on the pull request of %s, or one of its stack\n", slug)
+			} else {
+				fmt.Fprintf(e.stdout, "the orchestrator isn't told of failed checks in %s\n", slug)
+			}
+			return 0
+		}
 		if err := l.MarkRequest(ctx, slug, pos[0], pos[1] == "on"); err != nil {
 			return e.fail(err)
 		}

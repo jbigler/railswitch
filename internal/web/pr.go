@@ -92,12 +92,14 @@ const (
 	readyLabel     = "mark #"
 	rerunLabel     = "rerun #"
 	reviewLabel    = "review #"
+	// Marked: checks that failed before are to be told of too (D326).
+	followChecksLabel = "follow up on failed checks: "
 )
 
 // prChanged reports whether a job labelled label changed a PR's state,
 // checks or review.
 func prChanged(label string) bool {
-	for _, p := range []string{mergeLabel, autoMergeLabel, readyLabel, rerunLabel, reviewLabel} {
+	for _, p := range []string{mergeLabel, autoMergeLabel, readyLabel, rerunLabel, reviewLabel, followChecksLabel} {
 		if strings.HasPrefix(label, p) {
 			return true
 		}

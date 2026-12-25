@@ -179,6 +179,65 @@ func TestFollowUp(t *testing.T) {
 	want("10 minutes apart", "until ")
 	status("feat", "probe", "working", now.Unix())
 	want("answered in its terminal", "none")
+
+	// D326: a marked worktree's pull request whose checks failed is told once
+	// per commit, not while its agent works, and the mark stays. 6 is under 7 in
+	// its stack.
+	note := func(failed bool, head string) {
+		t.Helper()
+		c := requests.Checks{PR: 7, Head: head}
+		if failed {
+			c.Failed = now.UnixMilli()
+		}
+		if err := requests.NoteChecks(ws, "feat", []requests.Checks{{PR: 6, Head: "low"}, c}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	note(true, "aaa")
+	status("feat", "probe", "done", long.Unix()+1)
+	change("feat", func(l *requests.List) { l.Find(asks).FollowUp = false })
+	want("failed, not marked", "none")
+	if err := e.l.MarkChecks(ctx, "orchestrator", true); err == nil {
+		t.Error("the orchestrator has a pull request to mark")
+	}
+	if err := e.l.MarkChecks(ctx, "feat", true); err != nil {
+		t.Fatal(err)
+	}
+	want("marked, none failed", "none")
+	note(true, "aaa")
+	want("a minute for others", "until ")
+	change("feat", func(l *requests.List) { l.Checks[1].Failed = long.UnixMilli() })
+	note(true, "aaa") // read again: since when it failed stays
+	change("orchestrator", func(l *requests.List) { l.Find(r.ID).Sent = long.UnixMilli() })
+	status("feat", "probe", "working", now.Unix())
+	want("its agent works", "none")
+	status("feat", "probe", "done", long.Unix()+1)
+	if h := hold(); h != "" {
+		t.Fatalf("failed checks hold: %q", h)
+	}
+	e.reset()
+	if r, why, err := e.l.RequestNext(ctx, "orchestrator", nil); err != nil || r == nil {
+		t.Fatalf("failed checks: %q %v", why, err)
+	}
+	text = "[Follow-up from railswitch: checks failed on pull request #7 of feat. Read these with the pull_request tool, then propose what comes next, or say in one line that nothing is needed.]"
+	if got := sent(); len(got) != 1 || got[0] != text {
+		t.Errorf("typed %q\nwant %q", got, text)
+	}
+	want("told", "none")
+	note(false, "aaa")
+	note(true, "aaa")
+	want("a re-run of the same commit failed", "none")
+	note(true, "bbb")
+	if hold() == "none" {
+		t.Error("the next commit's failure isn't told")
+	}
+	note(false, "bbb")
+	want("they pass now", "none")
+	note(true, "ccc")
+	if err := e.l.MarkChecks(ctx, "feat", false); err != nil {
+		t.Fatal(err)
+	}
+	want("unmarked", "none")
 }
 
 // D322: what goes in one follow-up is bounded.
@@ -189,5 +248,9 @@ func TestFollowUpText(t *testing.T) {
 	}
 	if text := followUpText(told); CheckSendText(text) != nil || len(text) > requests.MaxText {
 		t.Errorf("%d bytes", len(text))
+	}
+	told = []change{{Slug: "a", ID: "x", Status: requests.Done}, {Slug: "b", PR: 7}}
+	if text := followUpText(told); !strings.Contains(text, "request x of a is done; checks failed on pull request #7 of b. Read these with the request and pull_request tools,") {
+		t.Errorf("both: %s", text)
 	}
 }

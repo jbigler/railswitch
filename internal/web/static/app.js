@@ -1459,6 +1459,11 @@ function stagedChanged() {
   preview();
 }
 
+// envEdit is an env edit of a row's variable; no key: every service's.
+function envEdit(op, row, value) {
+  return { op, key: row.dataset.service || undefined, name: row.dataset.name, value };
+}
+
 function stagedFor(t) {
   return staged.find((x) => target(x) === t);
 }
@@ -1505,7 +1510,7 @@ function syncLeft() {
     input.classList.toggle("staged", !!e);
   });
   $$("tr.env").forEach((row) => {
-    const e = stagedFor("env " + row.dataset.name);
+    const e = stagedFor(target(envEdit("env.set", row)));
     const input = $(".env-value", row);
     if (document.activeElement !== input) input.value = e && e.op === "env.set" ? e.value : row.dataset.value;
     input.disabled = !!e && e.op === "env.unset";
@@ -1517,13 +1522,14 @@ function syncLeft() {
   const envBody = $("#env-table tbody");
   if (envBody) {
     $$("tr.env-new", envBody).forEach((row) => row.remove());
-    const known = new Set($$("tr.env", envBody).map((row) => row.dataset.name));
+    const known = new Set($$("tr.env", envBody).map((row) => target(envEdit("env.set", row))));
     for (const e of staged) {
-      if (e.op !== "env.set" || known.has(e.name)) continue;
+      if (e.op !== "env.set" || known.has(target(e))) continue;
       const row = document.createElement("tr");
       row.className = "env-new staged";
       row.dataset.name = e.name;
-      for (const text of [e.name, e.value]) {
+      row.dataset.service = e.key || "";
+      for (const text of [e.name, e.value, e.key || "every service"]) {
         const td = document.createElement("td");
         td.className = "mono";
         td.textContent = text;
@@ -1807,12 +1813,12 @@ if (view.startsWith("settings")) {
     }
     const envUndo = t.closest("[data-env-undo]");
     if (envUndo) {
-      staged = staged.filter((x) => target(x) !== "env " + envUndo.closest("tr").dataset.name);
+      staged = staged.filter((x) => target(x) !== target(envEdit("env.set", envUndo.closest("tr"))));
       stagedChanged();
       return $("form[data-stage=env] input[name=name]").focus(); // the row, and its button, are gone
     }
     const envRm = t.closest("[data-env-remove]");
-    if (envRm) return toggle({ op: "env.unset", name: envRm.closest("tr").dataset.name });
+    if (envRm) return toggle(envEdit("env.unset", envRm.closest("tr")));
     const fwRm = t.closest("[data-fw-remove]");
     if (fwRm) {
       const row = fwRm.closest("tr");
@@ -1860,7 +1866,7 @@ if (view.startsWith("settings")) {
     }
     if (t.classList.contains("env-value")) {
       const row = t.closest("tr");
-      return stage({ op: "env.set", name: row.dataset.name, value: t.value }, t.value === row.dataset.value);
+      return stage(envEdit("env.set", row, t.value), t.value === row.dataset.value);
     }
     if (t.classList.contains("task-cmd")) {
       const row = t.closest(".task");
@@ -1919,7 +1925,7 @@ if (view.startsWith("settings")) {
     if (f.matches("form[data-stage]")) {
       e.preventDefault();
       const v = (n) => f.elements[n].value.trim();
-      if (f.dataset.stage === "env") stage({ op: "env.set", name: v("name"), value: f.elements.value.value }, false);
+      if (f.dataset.stage === "env") stage({ op: "env.set", key: v("key") || undefined, name: v("name"), value: f.elements.value.value }, false);
       else if (f.dataset.stage === "service") stage({ op: "option", key: v("key"), ref: f.elements.ref.value }, false);
       else if (f.dataset.stage === "task") {
         for (const ed of addTaskEdits(v("name"), v("value"), f.elements.fresh.checked, f.elements.terminal.checked)) stage(ed, false);

@@ -68,17 +68,18 @@
 
 <section class="fold">{{template "fold-hd" (.Fold "env")}}
 <div class="spanel fold-body" data-spanel="env" hidden>
-<p class="note">The project's <code>[env]</code>, given to the app.</p>
+<p class="note">Environment variables for the project's containers, in every worktree. <b>Every service</b> is all of them but <code>deps</code>, which installs the dependencies; a variable set for one service wins there. Values are plain text in <code>project.toml</code>: a password belongs in Secrets.</p>
 <table class="set-table" id="env-table">
-<thead><tr><th>Name</th><th>Value</th><th></th></tr></thead>
+<thead><tr><th>Name</th><th>Value</th><th>For</th><th></th></tr></thead>
 <tbody>
-{{range .Project.Env}}<tr class="env" data-name="{{.Name}}" data-value="{{.Value}}"><td class="mono">{{.Name}}</td><td><input class="mono env-value" value="{{.Value}}" autocomplete="off" aria-label="{{.Name}}"></td><td class="act"><button type="button" class="ln rm" data-env-remove>Remove</button></td></tr>
-{{else}}<tr class="env-none"><td colspan="3" class="muted">No project env.</td></tr>
+{{range .Project.Env}}<tr class="env" data-service="{{.Service}}" data-name="{{.Name}}" data-value="{{.Value}}"><td class="mono">{{.Name}}</td><td><input class="mono env-value" value="{{.Value}}" autocomplete="off" aria-label="{{.Name}}{{with .Service}} for {{.}}{{end}}"></td><td>{{with .Service}}<span class="mono">{{.}}</span>{{else}}every service{{end}}</td><td class="act"><button type="button" class="ln rm" data-env-remove>Remove</button></td></tr>
+{{else}}<tr class="env-none"><td colspan="4" class="muted">No project env.</td></tr>
 {{end}}</tbody>
 </table>
 <form class="add-row" data-stage="env">
 <input name="name" placeholder="NAME" class="mono" autocomplete="off" required aria-label="Name">
 <input name="value" placeholder="value" class="mono" autocomplete="off" aria-label="Value">
+<label>For <select name="key"><option value="">every service</option>{{range .Services}}<option>{{.}}</option>{{end}}</select></label>
 <button class="ln" disabled>Add</button>
 </form>
 </div></section>

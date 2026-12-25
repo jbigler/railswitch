@@ -376,8 +376,9 @@ type optionRow struct {
 }
 
 type envRow struct {
-	Name  string `json:"name"`
-	Value string `json:"value"`
+	Service string `json:"service"` // "": [env], every service's but deps
+	Name    string `json:"name"`
+	Value   string `json:"value"`
 }
 
 type projectLink struct {

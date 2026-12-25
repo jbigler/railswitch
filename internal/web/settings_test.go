@@ -26,7 +26,7 @@ var projectShowJSON = `{"prefix":"ftest","name":"Ftest App","repo":"git@github.c
   {"key":"cache","slot":true,"ref":"kv@1","choices":["kv@1","local:kv2@1","none"]},
   {"key":"analytics","slot":false,"ref":"stats@1","choices":["stats@1","none"]}],
  "add_choices":["kv@1","stats@1","local:kv2@1"],
- "env":[{"name":"BIND","value":"0.0.0.0"}],
+ "env":[{"service":"","name":"BIND","value":"0.0.0.0"},{"service":"db","name":"PGTZ","value":"UTC"}],
  "links":[
   {"label":"Flipper","url":"{worktree.host}/flipper","from":"project","hidden":false},
   {"label":"Mailer previews","url":"{worktree.host}/rails/mailers","from":"pack web@1","hidden":true}],
@@ -754,6 +754,22 @@ func TestSettingsFold(t *testing.T) {
 	v.Secrets[1].Set = true
 	if got := v.Fold("secrets"); got.Sum != "All set" || got.Warn {
 		t.Errorf("secrets all set: %+v", got)
+	}
+}
+
+// A variable's title names the service it is for, and its old value is
+// that service's own.
+func TestEnvEditTitle(t *testing.T) {
+	show := projectShow{Env: []envRow{{Name: "A", Value: "1"}, {Service: "db", Name: "A", Value: "2"}}}
+	for want, e := range map[string]edit{
+		`Env A: "1" → "3"`:          {Op: "env.set", Name: "A", Value: "3"},
+		`Env A for db: "2" → "3"`:   {Op: "env.set", Key: "db", Name: "A", Value: "3"},
+		`Env A for web: added, "3"`: {Op: "env.set", Key: "web", Name: "A", Value: "3"},
+		`Env A for db: removed`:     {Op: "env.unset", Key: "db", Name: "A"},
+	} {
+		if got := editTitle(show, e); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
 	}
 }
 

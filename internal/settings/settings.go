@@ -39,12 +39,14 @@ var ops = map[string]opSpec{
 	"firewall.mode":         {optional: []string{"value"}},
 	"firewall.allow.add":    {required: []string{"key", "value"}},
 	"firewall.allow.remove": {required: []string{"key", "value"}},
-	"env.set":               {required: []string{"name"}, optional: []string{"value"}},
-	"env.unset":             {required: []string{"name"}},
-	"link.add":              {required: []string{"label", "url"}},
-	"link.remove":           {required: []string{"label"}},
-	"link.hide":             {required: []string{"label"}},
-	"link.show":             {required: []string{"label"}},
+	// key is the service whose own env it is; "" is [env], every service's
+	// but deps (D327).
+	"env.set":     {required: []string{"name"}, optional: []string{"key", "value"}},
+	"env.unset":   {required: []string{"name"}, optional: []string{"key"}},
+	"link.add":    {required: []string{"label", "url"}},
+	"link.remove": {required: []string{"label"}},
+	"link.hide":   {required: []string{"label"}},
+	"link.show":   {required: []string{"label"}},
 	// name is a task; value "" hides the pack's task of that name, and
 	// unset takes the project's entry out (D156).
 	"task.set":   {required: []string{"name"}, optional: []string{"value"}},
@@ -127,9 +129,9 @@ func ApplyText(data string, e Edit) (string, error) {
 	case "firewall.allow.remove":
 		return config.RemoveFirewallAllow(data, e.Key, e.Value)
 	case "env.set":
-		return config.SetEnv(data, e.Name, e.Value)
+		return config.SetEnv(data, e.Key, e.Name, e.Value)
 	case "env.unset":
-		return config.UnsetEnv(data, e.Name)
+		return config.UnsetEnv(data, e.Key, e.Name)
 	case "task.set":
 		return config.SetTask(data, e.Name, e.Value)
 	case "task.unset":

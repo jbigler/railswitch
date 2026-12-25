@@ -95,9 +95,12 @@ type optionRow struct {
 	Choices []string `json:"choices"`
 }
 
+// envPair is a variable of [env], or of [services.<service>.env] when
+// Service isn't "" (D327).
 type envPair struct {
-	Name  string `json:"name"`
-	Value string `json:"value"`
+	Service string `json:"service"`
+	Name    string `json:"name"`
+	Value   string `json:"value"`
 }
 
 type linkRow struct {
@@ -277,7 +280,12 @@ func buildProjectDoc(w *workspace.Workspace, data []byte) projectDoc {
 		d.Options = append(d.Options, optionRow{Key: key, Slot: slot, Ref: ref, Choices: choices(opts, key, slot, ref)})
 	}
 	for _, name := range slices.Sorted(maps.Keys(p.Env)) {
-		d.Env = append(d.Env, envPair{name, p.Env[name]})
+		d.Env = append(d.Env, envPair{"", name, p.Env[name]})
+	}
+	for _, id := range slices.Sorted(maps.Keys(p.Services)) {
+		for _, name := range slices.Sorted(maps.Keys(p.Services[id].Env)) {
+			d.Env = append(d.Env, envPair{id, name, p.Services[id].Env[name]})
+		}
 	}
 	for _, l := range p.Links {
 		d.Links = append(d.Links, linkRow{Label: l.Label, URL: l.URL, From: "project"})
@@ -336,7 +344,11 @@ func projectShow(ctx context.Context, e *env, args []string) int {
 		fmt.Fprintf(e.stdout, "%s = %s  (%s)\n", o.Key, o.Ref, strings.Join(o.Choices, ", "))
 	}
 	for _, v := range d.Env {
-		fmt.Fprintf(e.stdout, "env %s=%s\n", v.Name, v.Value)
+		who := ""
+		if v.Service != "" {
+			who = "  [" + v.Service + "]"
+		}
+		fmt.Fprintf(e.stdout, "env %s=%s%s\n", v.Name, v.Value, who)
 	}
 	for _, l := range d.Links {
 		hidden := ""

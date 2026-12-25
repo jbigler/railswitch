@@ -209,7 +209,7 @@ type projectShowDoc struct {
 		Ref     string
 		Choices []string
 	}
-	Env   []struct{ Name, Value string }
+	Env   []struct{ Service, Name, Value string }
 	Links []struct {
 		Label, URL, From string
 		Hidden           bool
@@ -258,7 +258,8 @@ service = "db"
 	if !slices.Contains(d.Used, "rails@1") || !slices.Contains(d.Used, "postgres@1") || slices.Contains(d.Used, "none") || slices.Contains(d.Used, "local:mariadb@1") {
 		t.Errorf("used %v; want the stack's pack and options only", d.Used)
 	}
-	if len(d.Env) != 1 || d.Env[0].Name != "TZ" || d.Env[0].Value != "Asia/Bangkok" {
+	if len(d.Env) != 2 || d.Env[0].Service != "" || d.Env[0].Name != "TZ" || d.Env[0].Value != "Asia/Bangkok" ||
+		d.Env[1].Service != "rails" || d.Env[1].Name != "HEADLESS_SYSTEM_TESTS" || d.Env[1].Value != "0" {
 		t.Errorf("env %+v", d.Env)
 	}
 	if len(d.Links) == 0 || d.Links[0].Label != "Admin" || d.Links[0].From != "project" || d.Links[0].Hidden {

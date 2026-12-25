@@ -177,7 +177,7 @@ type settingsView struct {
 	NewTask      string // ?task=: the Tasks card's Add name, from the palette
 	Secrets      []secretView
 	SecretsError string
-	Services     []string // for a new secret
+	Services     []string // for a new secret, and a variable's For
 	Staged       stagedView
 	Template     settingsTemplate
 
@@ -399,13 +399,18 @@ func editTitle(show projectShow, e edit) string {
 			old = show.Options[i].Ref
 		}
 		return fmt.Sprintf("%s: %s → %s", e.Key, old, e.Ref)
-	case "env.set":
-		if i := slices.IndexFunc(show.Env, func(r envRow) bool { return r.Name == e.Name }); i >= 0 {
-			return fmt.Sprintf("Env %s: %q → %q", e.Name, show.Env[i].Value, e.Value)
+	case "env.set", "env.unset":
+		title := "Env " + e.Name
+		if e.Key != "" {
+			title += " for " + e.Key
 		}
-		return fmt.Sprintf("Env %s: added, %q", e.Name, e.Value)
-	case "env.unset":
-		return "Env " + e.Name + ": removed"
+		if e.Op == "env.unset" {
+			return title + ": removed"
+		}
+		if i := slices.IndexFunc(show.Env, func(r envRow) bool { return r.Service == e.Key && r.Name == e.Name }); i >= 0 {
+			return fmt.Sprintf("%s: %q → %q", title, show.Env[i].Value, e.Value)
+		}
+		return fmt.Sprintf("%s: added, %q", title, e.Value)
 	case "link.add":
 		return "Link " + e.Label + ": added, " + e.URL
 	case "link.remove":

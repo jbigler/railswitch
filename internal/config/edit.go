@@ -690,17 +690,33 @@ func SetPack(data, ref string) (string, error) {
 	return d.setValue(s, QuoteString(ref)), nil
 }
 
-// SetEnv sets the project [env] name to value.
-func SetEnv(data, name, value string) (string, error) {
-	d, err := parseEdit(data, "env", false, false)
+// SetEnv sets name to value in [env], or in [services.<service>.env] when
+// service isn't "".
+func SetEnv(data, service, name, value string) (string, error) {
+	d, table, err := parseEnv(data, service)
 	if err != nil {
 		return "", err
 	}
-	table := []string{"env"}
 	if s := d.find(table, name); s != nil {
 		return d.setValue(s, QuoteString(value)), nil
 	}
 	return d.insertKey(table, keyTOML(name), QuoteString(value)), nil
+}
+
+// parseEnv is data and the path of the env table SetEnv and UnsetEnv edit.
+func parseEnv(data, service string) (*doc, []string, error) {
+	if service == "" {
+		d, err := parseEdit(data, "env", false, false)
+		return d, []string{"env"}, err
+	}
+	d, err := parseService(data, service)
+	if err != nil {
+		return nil, nil, err
+	}
+	if s := d.find([]string{"services", service}, "env"); s != nil {
+		return nil, nil, &BlockedError{d.line(s.start), "services." + service + ".env is an inline table, not a [services." + service + ".env] table"}
+	}
+	return d, []string{"services", service, "env"}, nil
 }
 
 // SetTemplateSHA sets [template] sha256 to sha (template check --accept,
@@ -720,15 +736,16 @@ func SetTemplateSHA(data, sha string) (string, error) {
 	return d.insertKey(table, "sha256", QuoteString(sha)), nil
 }
 
-// UnsetEnv removes the project [env] name; an absent name is an error.
-func UnsetEnv(data, name string) (string, error) {
-	d, err := parseEdit(data, "env", false, false)
+// UnsetEnv removes name from the table SetEnv sets it in; an absent name
+// is an error.
+func UnsetEnv(data, service, name string) (string, error) {
+	d, table, err := parseEnv(data, service)
 	if err != nil {
 		return "", err
 	}
-	s := d.find([]string{"env"}, name)
+	s := d.find(table, name)
 	if s == nil {
-		return "", fmt.Errorf("project.toml: [env] has no %s", name)
+		return "", fmt.Errorf("project.toml: [%s] has no %s", strings.Join(table, "."), name)
 	}
 	return d.removeStmt(s), nil
 }
@@ -1045,23 +1062,17 @@ func (d *doc) insertTop(line string) string {
 	return insertAt(d.data, at, line)
 }
 
-// SetServiceStart sets [services.<id>] start (D248): "on-demand" writes
-// it, "up" (the default) removes it. Every statement about services.<id>
-// must be a [services.<id>] or [services.<id>.env] header or a plain key
-// under one; an inline table or a dotted key is blocked. Whether id is a
-// tool is render's check, as for a hand edit.
-func SetServiceStart(data, id, value string) (string, error) {
+// parseService parses data to edit [services.<id>]. Every statement about
+// services.<id> must be a [services.<id>] or [services.<id>.env] header or
+// a plain key under one; an inline table or a dotted key is blocked.
+func parseService(data, id string) (*doc, error) {
 	if err := naming.ValidService(id); err != nil {
-		return "", fmt.Errorf("services.%s: %w", id, err)
-	}
-	if !slices.Contains(ServiceStarts, value) {
-		return "", fmt.Errorf("services.%s.start: %q must be \"up\" or \"on-demand\"", id, value)
+		return nil, fmt.Errorf("services.%s: %w", id, err)
 	}
 	d, err := parseDoc(data)
 	if err != nil {
-		return "", fmt.Errorf("project.toml: %w", err)
+		return nil, fmt.Errorf("project.toml: %w", err)
 	}
-	table := []string{"services", id}
 	for _, s := range d.stmts {
 		if len(s.path) == 0 || s.path[0] != "services" {
 			continue
@@ -1076,9 +1087,24 @@ func SetServiceStart(data, id, value string) (string, error) {
 			plain = len(s.table) >= 2 && s.table[1] == id && len(s.key) == 1
 		}
 		if !plain {
-			return "", &BlockedError{d.line(s.start), "services." + id + " is not a plain [services." + id + "] table with plain keys (an inline table, a dotted key or another table form)"}
+			return nil, &BlockedError{d.line(s.start), "services." + id + " is not a plain [services." + id + "] table with plain keys (an inline table, a dotted key or another table form)"}
 		}
 	}
+	return d, nil
+}
+
+// SetServiceStart sets [services.<id>] start (D248): "on-demand" writes
+// it, "up" (the default) removes it. Whether id is a tool is render's
+// check, as for a hand edit.
+func SetServiceStart(data, id, value string) (string, error) {
+	if !slices.Contains(ServiceStarts, value) {
+		return "", fmt.Errorf("services.%s.start: %q must be \"up\" or \"on-demand\"", id, value)
+	}
+	d, err := parseService(data, id)
+	if err != nil {
+		return "", err
+	}
+	table := []string{"services", id}
 	s := d.find(table, "start")
 	switch {
 	case value == "up" && s == nil:

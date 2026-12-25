@@ -1702,8 +1702,9 @@ Reads an edit list on stdin (a JSON array; ops `pack` (`ref`: sets
 `[stack] pack`, D115), `firewall.mode` (`value`: `log`, `enforce`, `off`,
 or absent for the default), `firewall.allow.add` and
 `firewall.allow.remove` (`key`: `app`, `deps` or `agent`; `value`: a
-host) (D119), `option`, `env.set`,
-`env.unset`, `link.add`, `link.remove`, `link.hide`, `link.show`,
+host) (D119), `option`, `env.set` and
+`env.unset` (`name`, and `value` to set; `key`: the service whose own
+`[services.<id>.env]` it edits, absent for `[env]`; D327), `link.add`, `link.remove`, `link.hide`, `link.show`,
 `task.set` (`name`; `value`: the command, absent or `""` to hide the
 pack's task of that name) and `task.unset` (`name`: takes the project's
 `[tasks]` entry out; D156), `task.fresh.add` and `task.fresh.remove`
@@ -1782,7 +1783,7 @@ What the settings page reads: the project's choices, env and links.
     {"key": "jobs", "slot": true, "ref": "none", "choices": ["sidekiq@1", "none"]}
   ],
   "used": ["rails@1", "postgres@1", "claude@1"],
-  "env": [{"name": "TZ", "value": "Asia/Bangkok"}],
+  "env": [{"service": "", "name": "TZ", "value": "Asia/Bangkok"}, {"service": "db", "name": "PGTZ", "value": "UTC"}],
   "links": [
     {"label": "Admin", "url": "{worktree.host}/admin", "from": "project", "hidden": false},
     {"label": "Mailer previews", "url": "{worktree.host}/rails/mailers", "from": "pack rails@1", "hidden": false},
@@ -1809,7 +1810,7 @@ What the settings page reads: the project's choices, env and links.
 | `add_choices` | string[] | Every option a new extra key (D81) can take: built-ins at their newest version, then the workspace's `local:<name>@N`. |
 | `options[].slot` | bool | The key is a slot (otherwise an extra service, D81). |
 | `options[].choices` | string[] | For a slot, the built-in options of that slot (newest version per name) then the workspace's `options/<name>/` ones as `local:<name>@N`; for an extra key every option; always ending in `none`. The current ref is always among them. |
-| `env[]` | array | The `[env]` table by name. |
+| `env[]` | array | The `[env]` table by name (`service: ""`), then each `[services.<id>.env]` by service and name (`service`: its id; D327). |
 | `links[]` | array | The project's `[[links]]` (`from: "project"`), then the packages': pack, options in key order, tools (`pack <ref>`, `option <ref>`, `tool <name>`). URLs keep their `{placeholders}`. |
 | `links[].hidden` | bool | The label is in `hide_links`. |
 | `tasks[]` | array | As `task ls`, by name, with the pack tasks the project hides too: `source: "hidden"`, `command: ""`, `pack` their command (D156). `[]` for none. |

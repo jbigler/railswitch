@@ -351,22 +351,38 @@ func dumps(ws *workspace.Workspace, svc string) bool {
 	})
 }
 
-// envReasons name the app service's env vars, in any registered worktree,
-// that next drops or changes.
+// envReasons name the app's env vars, in any registered worktree, that next
+// drops or changes, and those of a service whose own env was edited, new
+// ones too: a new PGDATA moves a database's data (D327).
 func envReasons(cur, next *rendered) []string {
 	app := cur.ws.Project.Stack.App
+	was, now := cur.ws.Project.Services, next.ws.Project.Services
+	svcs := []string{app}
+	for _, s := range cur.m.Services {
+		if s.ID != app && !maps.Equal(was[s.ID].Env, now[s.ID].Env) {
+			svcs = append(svcs, s.ID)
+		}
+	}
 	var reasons []string
 	for i := range cur.ins {
-		after := map[string]string{}
-		for _, v := range next.ins[i].Env[app] {
-			after[v.Name] = v.Value
-		}
-		for _, v := range cur.ins[i].Env[app] {
-			switch val, ok := after[v.Name]; {
-			case !ok:
-				reasons = appendNew(reasons, v.Name+" is no longer given to "+app)
-			case val != v.Value:
-				reasons = appendNew(reasons, v.Name+" changes for "+app)
+		for _, svc := range svcs {
+			before, after := map[string]string{}, map[string]string{}
+			for _, v := range next.ins[i].Env[svc] {
+				after[v.Name] = v.Value
+			}
+			for _, v := range cur.ins[i].Env[svc] {
+				before[v.Name] = v.Value
+				switch val, ok := after[v.Name]; {
+				case !ok:
+					reasons = appendNew(reasons, v.Name+" is no longer given to "+svc)
+				case val != v.Value:
+					reasons = appendNew(reasons, v.Name+" changes for "+svc)
+				}
+			}
+			for _, v := range next.ins[i].Env[svc] {
+				if _, ok := before[v.Name]; !ok && svc != app {
+					reasons = appendNew(reasons, v.Name+" is now given to "+svc)
+				}
 			}
 		}
 	}

@@ -231,7 +231,18 @@ sources, read in the worktree, first match wins; `fallback` is the value
 when none matches. The value becomes the placeholder `{<name>}` (and
 `{<name>.major}`, the part before the first `.` or `-`), used in image tags,
 build args, volume names and env. `[worktrees.<slug>.versions]` overrides a
-runtime for one worktree.
+runtime or an option's pin for one worktree, for example to try another
+PostgreSQL there:
+
+```toml
+[worktrees.pg18-trial.versions]
+postgres = "18"
+```
+
+`postgres@1` names its volume by major version, so that worktree starts with a
+new database, filled from `db-dumps/` when there are dumps (D122), and finds its
+old one when the override goes. Don't run `db dump` there: its files also fill
+new worktrees, whose older server may not read them. Use `db snapshot`.
 
 | Source | Reads |
 |---|---|

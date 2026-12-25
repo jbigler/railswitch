@@ -444,6 +444,11 @@ func TestWorktreeVersionOverride(t *testing.T) {
 	if got := master.Values["postgres.major"]; got != "16" {
 		t.Errorf(`master postgres.major = %q`, got)
 	}
+	// Postgres 18's image keeps its data elsewhere unless told where.
+	vol := service(t, m, "db").Volumes[0]
+	if e, ok := envVar(feat, "db", "PGDATA"); !ok || e.Value != vol.Mount {
+		t.Errorf("PGDATA %+v, the volume is at %s", e, vol.Mount)
+	}
 }
 
 func TestDigestPin(t *testing.T) {

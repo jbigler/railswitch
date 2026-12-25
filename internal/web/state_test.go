@@ -398,13 +398,26 @@ func TestPRCadence(t *testing.T) {
 			}
 		})
 	}
+	// D326: with no page open they are read only for a marked PR, and only
+	// while the orchestrator runs.
+	for _, c := range []struct {
+		running, marked bool
+		want            int
+	}{{true, true, 1}, {false, true, 0}, {true, false, 0}} {
+		f := newFixture(t)
+		f.cli.set("--json -C /ws/ftest overview", fmt.Sprintf(`{"prefix":"ftest","workspace":"/ws/ftest","worktrees":[{"slug":"b","branch":"jb/b","requests":{"follow_up_checks":%v}}],"orchestrator":{"agent":"bot","running":%v}}`, c.marked, c.running))
+		f.s.pollOnce(context.Background())
+		if n := f.cli.count(prLs); n != c.want {
+			t.Errorf("no page, %+v: pr ls read %d times", c, n)
+		}
+	}
 	// A merge that ended reads the PRs at once; a comment doesn't.
 	f := newFixture(t)
 	ctx := context.Background()
 	sub := f.s.subscribe("ftest", "b", parseSort("name"), usageDefault, "")
 	defer f.s.unsubscribe(sub)
 	f.s.pollOnce(ctx)
-	for i, label := range []string{"comment on #2141", mergeLabel + "2141", reviewLabel + "2141: approve", autoMergeLabel + "2141", readyLabel + "2141 ready", rerunLabel + "2141's failed checks"} {
+	for i, label := range []string{"comment on #2141", mergeLabel + "2141", reviewLabel + "2141: approve", autoMergeLabel + "2141", readyLabel + "2141 ready", rerunLabel + "2141's failed checks", followChecksLabel + "on"} {
 		f.s.jobEvent(jobs.Event{Job: jobs.Snapshot{ID: fmt.Sprintf("j%d", i), Spec: jobs.Spec{Project: "ftest", Slug: "b", Label: label}, State: jobs.StateOK}})
 		f.s.pollPRs(ctx)
 		want := i + 1

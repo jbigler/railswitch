@@ -90,6 +90,31 @@ func (r Request) Open() bool { return !r.Finished() && r.Status != Waiting }
 // Asks reports whether r, still open, waits for the user.
 func (r Request) Asks() bool { return r.Status == NeedsYou || r.Status == NoReport }
 
+// Checks is the Follow up mark of a worktree's pull request (D326), and what
+// pr ls last saw of its checks.
+type Checks struct {
+	PR   int    `json:"pr,omitempty"`    // the one whose checks failed; 0: none failed
+	Head string `json:"head,omitempty"`  // at this commit
+	At   int64  `json:"at_ms,omitempty"` // seen then
+	Told string `json:"told,omitempty"`  // the commit the orchestrator was last told of
+}
+
+// NoteChecks records that the checks of worktree slug's pull request pr
+// failed at commit head, or with pr 0 that none did, when it is marked.
+func NoteChecks(ws, slug string, pr int, head string) error {
+	same := func(l *List) bool { return l.Checks == nil || l.Checks.PR == pr && (pr == 0 || l.Checks.Head == head) }
+	l, err := Read(ws, slug)
+	if err != nil || same(l) {
+		return err
+	}
+	return Update(ws, slug, func(l *List) error {
+		if !same(l) {
+			l.Checks.PR, l.Checks.Head, l.Checks.At = pr, head, time.Now().UnixMilli()
+		}
+		return nil
+	})
+}
+
 // List is a worktree's list. The waiting requests go in their order in it.
 type List struct {
 	Schema int  `json:"schema"`
@@ -106,7 +131,10 @@ type List struct {
 	Free int64 `json:"free"`
 	// Sending is the request being typed now, which can take minutes when it
 	// starts the agent.
-	Sending  string    `json:"sending,omitempty"`
+	Sending string `json:"sending,omitempty"`
+	// Checks: the orchestrator is to be told when the checks of the
+	// worktree's pull request fail (D326); nil: it isn't.
+	Checks   *Checks   `json:"checks,omitempty"`
 	Requests []Request `json:"requests"`
 }
 

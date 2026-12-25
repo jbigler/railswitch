@@ -1684,7 +1684,8 @@ above an open dialog too.
 - Polling: `railswitch --json overview` every 2 s for a project with a page open,
   every 10 s for the others (so their waiting agents reach the strip);
   `railswitch --json pr ls`, then `railswitch --json stack ls`, for a
-  project with a page open (D235): when the page opens, then every 5 min,
+  project with a page open (D235), or whose orchestrator runs and has a pull
+  request to follow up (D326): when the page opens, then every 5 min,
   or every 60 s while a PR the page shows (a worktree's or a stack
   branch's) has checks running, the last read failed, or for 3 min
   after a push (D252: an overview whose `pushed` moved for a worktree
@@ -2196,7 +2197,7 @@ docs/json.md.
   and `db dump rm` (workspace): its starting data, and clearing it.
 - `railswitch agent request add [--issue <n>] [--follow-up]` and `agent request
   edit <id>` (text on stdin), `agent request move <id> <position>`,
-  `follow-up <id> on|off`, `rm
+  `follow-up <id>|checks on|off`, `rm
   <id>…`, `pause`, `resume` and `next` (worktree): its requests (D300),
   above; `overview`'s `requests` sums them up. `agent request answer <id>`
   (text on stdin), `done <id>`, `cancel <id>` and `again <id>`: its open or

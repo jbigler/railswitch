@@ -474,7 +474,9 @@ your screenshots or recording along to the worktree's agent.
 
 It acts when you type to it. To have it go on after a piece of work, tick
 **Follow up** on a proposal's card or a request: when that request is done or
-needs you, the orchestrator is told, and proposes what comes next. A browser
+needs you, the orchestrator is told, and proposes what comes next. **Follow up on
+failed checks**, on a worktree's Requests tab, does the same when CI fails on its
+pull request. A browser
 notification says so. It is told only while it runs and is free, and at most
 every 10 minutes; **Pause** on its page holds follow-ups back.
 

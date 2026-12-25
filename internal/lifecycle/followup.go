@@ -17,8 +17,8 @@ import (
 )
 
 // Follow-ups (D321, D322): the orchestrator is told when a request marked
-// Follow up is done or stuck, as a request of its own that is written when it
-// goes.
+// Follow up is done or stuck, or a marked pull request's checks failed (D326),
+// as a request of its own that is written when it goes.
 
 // How long a follow-up waits: after the first change, after the last
 // follow-up, and after someone typed in the orchestrator's terminal.
@@ -26,27 +26,34 @@ const (
 	followUpGather = time.Minute
 	followUpEvery  = 10 * time.Minute
 	followUpTyped  = 2 * time.Minute
-	followUpMax    = 20 // requests one names
+	followUpMax    = 20 // changes one names
 )
 
-// change is a marked request the orchestrator wasn't told of as it is now.
+// change is a marked request the orchestrator wasn't told of as it is now, or
+// with PR the marked pull request whose checks failed at commit Head.
 type change struct {
 	Slug, ID, Status string
 	Turn             int64 // the request's Judged
 	At               int64 // since when, Unix milliseconds
+	PR               int
+	Head             string
 }
 
 // toTell is what list, of worktree slug with default agent a, has to tell.
-// One that asked something its agent is at work on again has nothing.
+// One that asked something its agent is at work on again has nothing, nor have
+// failed checks while it works: it may be fixing them.
 func toTell(slug string, list *requests.List, a *AgentRow) (out []change) {
 	for _, r := range list.Requests {
 		switch r = RequestShown(r, a); {
 		case !r.FollowUp:
 		case r.Status == requests.Done:
-			out = append(out, change{slug, r.ID, r.Status, r.Judged, r.Ended})
+			out = append(out, change{Slug: slug, ID: r.ID, Status: r.Status, Turn: r.Judged, At: r.Ended})
 		case r.Asks() && r.Judged != r.ToldTurn:
-			out = append(out, change{slug, r.ID, r.Status, r.Judged, r.Judged * 1000})
+			out = append(out, change{Slug: slug, ID: r.ID, Status: r.Status, Turn: r.Judged, At: r.Judged * 1000})
 		}
+	}
+	if c := list.Checks; c != nil && c.PR != 0 && c.Head != c.Told && (a == nil || !a.Running || a.State != "working") {
+		out = append(out, change{Slug: slug, PR: c.PR, Head: c.Head, At: c.At})
 	}
 	return out
 }
@@ -138,20 +145,49 @@ func (l *L) followUp(ctx context.Context, list *requests.List, a *AgentRow, now 
 // and ids, and nothing an agent wrote (D323).
 func followUpText(told []change) string {
 	var is []string
+	prs, tools := failedChecks(told), "the request tool"
+	switch prs {
+	case 0:
+	case len(told):
+		tools = "the pull_request tool"
+	default:
+		tools = "the request and pull_request tools"
+	}
 	for _, c := range told {
+		if c.PR != 0 {
+			is = append(is, fmt.Sprintf("checks failed on pull request #%d of %s", c.PR, c.Slug))
+			continue
+		}
 		is = append(is, fmt.Sprintf("request %s of %s %s", c.ID, c.Slug, map[string]string{
 			requests.Done: "is done", requests.NeedsYou: "needs the user", requests.NoReport: "ended without a report",
 		}[c.Status]))
 	}
-	return "[Follow-up from railswitch: " + strings.Join(is, "; ") + ". Read these with the request tool, then propose what comes next, or say in one line that nothing is needed.]"
+	return "[Follow-up from railswitch: " + strings.Join(is, "; ") + ". Read these with " + tools + ", then propose what comes next, or say in one line that nothing is needed.]"
+}
+
+// failedChecks is how many of told are pull requests.
+func failedChecks(told []change) (n int) {
+	for _, c := range told {
+		if c.PR != 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // markTold records that the orchestrator was told of told: a done request's
-// mark is used up, one that waits for the user keeps it.
+// mark is used up, one that waits for the user keeps it, as does a pull
+// request.
 func (l *L) markTold(told []change, now time.Time) error {
 	var errs []error
 	for _, c := range told {
 		errs = append(errs, requests.Update(l.WS.Root, c.Slug, func(list *requests.List) error {
+			if c.PR != 0 {
+				if list.Checks != nil { // nil: unmarked meanwhile
+					list.Checks.Told = c.Head
+				}
+				return nil
+			}
 			switch r := list.Find(c.ID); {
 			case r == nil: // removed meanwhile
 			case c.Status == requests.Done:
@@ -205,6 +241,25 @@ func (l *L) MarkRequest(ctx context.Context, slug, id string, on bool) error {
 			return fmt.Errorf("agent request: %s has no waiting or open request %s", slug, id)
 		}
 		r.FollowUp = on
+		return nil
+	})
+}
+
+// MarkChecks sets or clears the mark of worktree slug's pull request: the one
+// of the branch it is on, whichever that is (D326).
+func (l *L) MarkChecks(ctx context.Context, slug string, on bool) error {
+	if on {
+		if err := l.checkFollowUp(ctx, slug); err != nil {
+			return err
+		}
+	}
+	return requests.Update(l.WS.Root, slug, func(list *requests.List) error {
+		switch {
+		case !on:
+			list.Checks = nil
+		case list.Checks == nil:
+			list.Checks = &requests.Checks{}
+		}
 		return nil
 	})
 }

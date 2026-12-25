@@ -110,9 +110,12 @@ type requestsState struct {
 	Open    *openRequest `json:"open"`
 	Paused  bool         `json:"paused"`
 	Next    bool         `json:"next"` // agent request next would move them on
+	// FollowUpChecks: the orchestrator is told when its PR's checks fail (D326).
+	FollowUpChecks bool `json:"follow_up_checks"`
 	// FollowUp is the orchestrator's follow-up that waits (D322).
 	FollowUp *struct {
 		Requests int    `json:"requests"`
+		Checks   int    `json:"checks"`
 		Hold     string `json:"hold"`
 	} `json:"follow_up"`
 }
@@ -149,7 +152,7 @@ func (r requestsState) Asks() bool { return r.Open != nil && r.Open.asks() }
 
 // key changes whenever the Requests tab does.
 func (r requestsState) key() string {
-	k := fmt.Sprint(r.Waiting, r.Paused)
+	k := fmt.Sprint(r.Waiting, r.Paused, r.FollowUpChecks)
 	if r.Open != nil {
 		k += fmt.Sprint(" ", r.Open.ID, r.Open.Status, r.Open.Judged, r.Open.Summary, r.Open.FollowUp)
 	}

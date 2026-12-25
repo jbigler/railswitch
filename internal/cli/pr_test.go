@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/jbigler/railswitch/internal/prs/prstest"
+	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/sys"
 )
 
@@ -21,6 +22,39 @@ const ghFixture = `[
   {"number": 9, "title": "Other", "url": "https://github.com/o/n/pull/9", "headRefName": "other", "isDraft": true, "state": "OPEN", "reviewDecision": "", "statusCheckRollup": []},
   {"number": 11, "title": "Fork's master", "url": "https://github.com/o/n/pull/11", "headRefName": "master", "isCrossRepository": true, "isDraft": false, "state": "OPEN", "reviewDecision": "", "statusCheckRollup": []}
 ]`
+
+// D326: pr ls records that a marked worktree's open PR failed its checks, and
+// that it no longer does.
+func TestPrLsNotesFailedChecks(t *testing.T) {
+	ws, _ := gitWS(t)
+	f := fakeHost()
+	f.Passthrough = []string{"git"}
+	see := func(old, new string) *requests.Checks {
+		t.Helper()
+		pr := strings.Replace(ghFixture, `"number": 7,`, `"number": 7, "headRefOid": "abc",`, 1)
+		f.On(prstest.List, sys.Result{Stdout: []byte(prstest.Answer(strings.Replace(pr, old, new, 1)))}, nil)
+		if code, _, errs := runWith(t, f, "-C", ws, "pr", "ls"); code != 0 {
+			t.Fatal(errs)
+		}
+		l, err := requests.Read(ws, "feat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l.Checks
+	}
+	if c := see("SUCCESS", "FAILURE"); c != nil {
+		t.Errorf("not marked: %+v", c)
+	}
+	if err := requests.Update(ws, "feat", func(l *requests.List) error { l.Checks = &requests.Checks{}; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if c := see("SUCCESS", "FAILURE"); c == nil || c.PR != 7 || c.Head != "abc" || c.At == 0 {
+		t.Errorf("failed: %+v", c)
+	}
+	if c := see("", ""); c == nil || c.PR != 0 {
+		t.Errorf("they pass: %+v", c)
+	}
+}
 
 func TestPrLsJSON(t *testing.T) {
 	ws, _ := gitWS(t)

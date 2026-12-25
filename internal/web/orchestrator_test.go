@@ -217,6 +217,9 @@ func TestFollowUp(t *testing.T) {
 	if body := f.do(req("GET", "/p/ftest/b/requests-panel", nil)).Body.String(); !strings.Contains(body, `value="off" role="checkbox" aria-checked="true"`) || !strings.Contains(body, "Orchestrator told ") {
 		t.Errorf("the Requests tab: %s", body)
 	}
+	if body := f.do(req("GET", "/p/ftest/b/requests-panel", nil)).Body.String(); !strings.Contains(body, `name="id" value="checks"><button class="ln" name="on" value="on" role="checkbox" aria-checked="false"`) {
+		t.Errorf("no tick for failed checks: %s", body)
+	}
 	ov := func(orch, steps string) overview {
 		var o overview
 		if err := json.Unmarshal([]byte(`{"prefix":"ftest","workspace":"/ws/ftest","worktrees":[],"orchestrator":{"agent":"bot","running":true,"state":"working","requests":`+orch+`},"proposals":[`+steps+`]}`), &o); err != nil {
@@ -228,6 +231,11 @@ func TestFollowUp(t *testing.T) {
 	f.s.mu.Lock()
 	f.s.state["ftest"].ovAt = time.Time{}
 	f.s.mu.Unlock()
+	f.s.applyOverview("ftest", ov(`{"follow_up":{"requests":1,"checks":1,"hold":""}}`, ""), nil)
+	f.cli.set("--json -C /ws/ftest -w orchestrator agent request ls", `{"slug":"orchestrator","requests":[]}`)
+	if body := f.do(req("GET", "/p/ftest/orchestrator/requests-panel", nil)).Body.String(); !strings.Contains(body, "A follow-up on 1 request and the failed checks of 1 pull request waits.") {
+		t.Errorf("both: %s", body)
+	}
 	f.s.applyOverview("ftest", ov(`{"follow_up":{"requests":2,"hold":"until 14:05"}}`, ""), nil)
 	f.cli.set("--json -C /ws/ftest -w orchestrator agent request ls", `{"slug":"orchestrator","requests":[]}`)
 	if body := f.do(req("GET", "/p/ftest/orchestrator/requests-panel", nil)).Body.String(); !strings.Contains(body, "A follow-up on 2 requests waits: until 14:05.") || !strings.Contains(body, "/requests/pause") || strings.Contains(body, `role="checkbox"`) {

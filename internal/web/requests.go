@@ -98,6 +98,8 @@ type requestsView struct {
 	Paused            bool
 	Orchestrator      bool
 	CanFollowUp       bool   // the project has an orchestrator to tell
+	CanFollowChecks   bool   // and the worktree can have a pull request
+	FollowUpChecks    bool   // it is told when that one's checks fail (D326)
 	FollowUp          string // the orchestrator's follow-up that waits, and for what
 	Asks              bool   // the open one needs the user, or its turn ended without a report
 	Cancel            bool   // the open one can be cancelled
@@ -154,9 +156,17 @@ func (s *Server) requestsPanel(w http.ResponseWriter, r *http.Request) {
 	v.Paused = doc.Paused
 	if ov, err := s.overviewOf(r.Context(), p.Prefix, p.Workspace); err == nil {
 		v.CanFollowUp = ov.Orchestrator != nil && !v.Orchestrator
+		v.CanFollowChecks, v.FollowUpChecks = v.CanFollowUp && !wt.Base, wt.Requests.FollowUpChecks
 	}
 	if f := wt.Requests.FollowUp; f != nil {
-		v.FollowUp = fmt.Sprintf("A follow-up on %d %s waits", f.Requests, plural(f.Requests, "request", "requests"))
+		var on []string
+		if f.Requests > 0 {
+			on = append(on, fmt.Sprintf("%d %s", f.Requests, plural(f.Requests, "request", "requests")))
+		}
+		if f.Checks > 0 {
+			on = append(on, fmt.Sprintf("the failed checks of %d %s", f.Checks, plural(f.Checks, "pull request", "pull requests")))
+		}
+		v.FollowUp = "A follow-up on " + strings.Join(on, " and ") + " waits"
 		if f.Hold != "" {
 			v.FollowUp += ": " + f.Hold
 		}

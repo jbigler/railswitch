@@ -84,6 +84,14 @@ func cmdPr(ctx context.Context, e *env, args []string) int {
 			r.PR = prs.ForBranch(list, wt.Branch, e.headCommit(ctx, wt.Dir))
 		}
 		rows = append(rows, r)
+		// The dashboard's poll is what sees a marked PR's checks fail (D326).
+		failed, head := 0, ""
+		if p := r.PR; p != nil && p.Checks == "fail" && (p.State == "open" || p.State == "draft") {
+			failed, head = p.Number, p.Head
+		}
+		if err := requests.NoteChecks(w.Root, wt.Slug, failed, head); err != nil {
+			fmt.Fprintf(e.stderr, "warning: follow-up on %s's checks: %v\n", wt.Slug, err)
+		}
 	}
 	var found []*prs.PR
 	for _, r := range rows {

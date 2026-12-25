@@ -141,7 +141,7 @@ The user's saved setup for the agents in worktrees: skills, plugins, instruction
 _Avoid_: default config, agent default (outside the command's name), seed, template, profile
 
 **Follow-up**:
-What railswitch tells the orchestrator when requests the user marked for it are done or stuck, so that it can propose what comes next.
+What railswitch tells the orchestrator when requests the user marked for it are done or stuck, or checks fail on a pull request they marked, so that it can propose what comes next.
 _Avoid_: wake-up, status update, notification (that is the browser's, to the user)
 
 **Orchestrator config**:

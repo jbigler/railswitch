@@ -21,7 +21,7 @@ const (
 	LayerPack     Layer = iota + 1 // the pack's [env] (and, for deps, [deps] frozen_env)
 	LayerOption                    // options' [gives] and a service's own option/tool [env]
 	LayerProject                   // project.toml [env]
-	LayerService                   // project.toml [services.<id>.env]
+	LayerService                   // project.toml [services.<id>.env], then the worktree's own (worktreeEnv)
 	LayerWorktree                  // WORKTREE_*, published port numbers
 	LayerSecret                    // git wiring for secrets with git_host (D33)
 	LayerShare                     // [share] env/gives, only while the worktree is shared (D46)
@@ -200,6 +200,24 @@ func (b *builder) envSpecs() {
 	}
 }
 
+// worktreeEnv is service s's env from [worktrees.<slug>] (D328), lowest
+// first: the worktree's [env], which deps doesn't get, as it doesn't the
+// project's, then the service's own there. It goes over layers 1 to 4.
+func worktreeEnv(p *config.Project, slug string, s *Service) []EnvVar {
+	o, at := p.Worktrees[slug], "project.toml [worktrees."+slug
+	var out []EnvVar
+	add := func(src string, vars map[string]string) {
+		for _, k := range sortedKeys(vars) {
+			out = append(out, EnvVar{Name: k, Value: vars[k], Layer: LayerService, Source: src, svc: s.ID, scheme: s.scheme, self: s.ID})
+		}
+	}
+	if s.Role != RoleDeps {
+		add(at+".env]", o.Env)
+	}
+	add(at+".services."+s.ID+".env]", o.Services[s.ID].Env)
+	return out
+}
+
 // gitWiring gives s the git setup of every secret with git_host that s
 // receives (D33): a credential helper and an ssh→HTTPS rewrite through
 // GIT_CONFIG_* env, so nothing is written into the shared .git/config, and
@@ -288,7 +306,11 @@ func (b *builder) checkSecrets() error {
 		}
 		for _, id := range sec.Services {
 			s := b.m.service(id)
-			for _, e := range slices.Concat(s.EnvSpec, s.ShareEnv) {
+			env := slices.Concat(s.EnvSpec, s.ShareEnv)
+			for _, slug := range sortedKeys(p.Worktrees) {
+				env = append(env, worktreeEnv(p, slug, s)...)
+			}
+			for _, e := range env {
 				if e.Name == sec.Env && (e.Layer <= LayerWorktree || e.Layer == LayerShare) {
 					errs = append(errs, fmt.Errorf("secrets.%s: delivered to %s as env %s, but %s already gets %s from %s; rename one of them",
 						name, id, sec.Env, id, sec.Env, e.Source))
@@ -301,18 +323,18 @@ func (b *builder) checkSecrets() error {
 }
 
 // envValues sets Values["env.<NAME>"] from env layers 1–3 (pack [env],
-// options' [gives], project [env]; highest wins). A value that needs a
+// options' [gives], project [env]) and the worktree's [env]; highest wins. A value that needs a
 // generated value or another env.* value is left unset, so Values never
 // carries a generated value.
 func (m *Model) envValues(in *Instance) {
-	for k, v := range m.envLayerValues(in.Values, nil) {
+	for k, v := range m.envLayerValues(in.Worktree.Slug, in.Values, nil) {
 		in.Values[k] = v
 	}
 }
 
-// envLayerValues expands env layers 1–3 with values (and gen, when given)
+// envLayerValues expands env layers 1–3 and worktree slug's [env] with values (and gen, when given)
 // into "env.<NAME>" keys; a value that does not expand is left out.
-func (m *Model) envLayerValues(values, gen map[string]string) map[string]string {
+func (m *Model) envLayerValues(slug string, values, gen map[string]string) map[string]string {
 	p, st := m.Inputs.Project, m.Inputs.Stack
 	pk := st.Pack
 	app := m.Services[0].ID
@@ -326,8 +348,10 @@ func (m *Model) envLayerValues(values, gen map[string]string) map[string]string 
 			cands[k] = cand{v, ch.Service, pk.DBScheme[ch.Option.Name]}
 		}
 	}
-	for k, v := range p.Env {
-		cands[k] = cand{v, app, ""}
+	for _, env := range []map[string]string{p.Env, p.Worktrees[slug].Env} {
+		for k, v := range env {
+			cands[k] = cand{v, app, ""}
+		}
 	}
 	out := map[string]string{}
 	for k, c := range cands {
@@ -363,7 +387,7 @@ func (m *Model) expandEnv(in *Instance) error {
 	// Env values may name env layers that hold a generated value
 	// (MB_DB_CONNECTION_URI = "{env.DATABASE_URL}"); only env sees them.
 	values := maps.Clone(in.Values)
-	for k, v := range m.envLayerValues(in.Values, gen) {
+	for k, v := range m.envLayerValues(in.Worktree.Slug, in.Values, gen) {
 		if _, ok := values[k]; !ok {
 			values[k] = v
 		}
@@ -373,6 +397,11 @@ func (m *Model) expandEnv(in *Instance) error {
 		eff := map[string]EnvVar{}
 		for _, e := range s.EnvSpec { // lowest layer first: the last one wins
 			eff[e.Name] = e
+		}
+		for _, e := range worktreeEnv(m.Inputs.Project, in.Worktree.Slug, &s) {
+			if eff[e.Name].Layer <= LayerService {
+				eff[e.Name] = e
+			}
 		}
 		if in.Worktree.Share != nil { // layer 7 (D46)
 			for _, e := range s.ShareEnv {

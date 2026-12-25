@@ -141,8 +141,19 @@ type ServiceOverride struct {
 // ServiceStarts are the values of [services.<id>] start (D248).
 var ServiceStarts = []string{"up", "on-demand"}
 
-// WorktreeOverride is one [worktrees.<slug>] table.
-type WorktreeOverride struct{ Versions map[string]string }
+// WorktreeOverride is one [worktrees.<slug>] table: what one worktree sets
+// apart from the project (D328). Env wins over the project's [env] and
+// [services.<id>.env], and Services' env over Env.
+type WorktreeOverride struct {
+	Versions map[string]string          `toml:"versions"`
+	Env      map[string]string          `toml:"env"`
+	Services map[string]WorktreeService `toml:"services"`
+}
+
+// WorktreeService is one [worktrees.<slug>.services.<id>] table.
+type WorktreeService struct {
+	Env map[string]string `toml:"env"`
+}
 
 // Link is one [[links]] entry (docs/packs.md "Links and tasks").
 type Link struct{ Label, URL string }
@@ -362,7 +373,15 @@ func (p *Project) Validate() error {
 		if naming.ReservedSlug(slug) {
 			v.add(path, "a reserved worktree name: the dashboard has a page of that name")
 		}
-		v.oneLines(path+".versions", p.Worktrees[slug].Versions)
+		o := p.Worktrees[slug]
+		v.oneLines(path+".versions", o.Versions)
+		v.env(path+".env", o.Env)
+		for _, id := range sortedKeys(o.Services) {
+			if err := naming.ValidService(id); err != nil {
+				v.add(path+".services."+key(id), "%v", err)
+			}
+			v.env(path+".services."+key(id)+".env", o.Services[id].Env)
+		}
 	}
 
 	signer := map[string]string{} // service id → its git_signing secret

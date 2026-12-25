@@ -646,11 +646,15 @@ func TestRemoveDirtyRefused(t *testing.T) {
 	if !exists(w.Dir) || !slices.Contains(e.slugs(t), "feat") {
 		t.Fatal("dirty worktree was touched")
 	}
+	writeFile(t, filepath.Join(e.ws, "project.toml"), "schema = 1\n[worktrees.feat.env]\nA = \"1\"\n")
 	if err := e.m.Remove(ctx, "feat", true); err != nil {
 		t.Fatalf("Remove(force): %v", err)
 	}
 	if exists(w.Dir) || slices.Contains(e.slugs(t), "feat") {
 		t.Error("forced Remove left the worktree")
+	}
+	if !strings.Contains(e.out.String(), "kept [worktrees.feat] in project.toml") {
+		t.Errorf("its overrides stay unsaid: %s", e.out)
 	}
 }
 

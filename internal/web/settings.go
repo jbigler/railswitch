@@ -24,13 +24,14 @@ import (
 // read it (docs/json.md). The page checks only that the list is one JSON
 // array of known ops; the CLI checks which fields each op takes.
 type edit struct {
-	Op    string `json:"op"`
-	Key   string `json:"key,omitempty"`
-	Ref   string `json:"ref,omitempty"`
-	Name  string `json:"name,omitempty"`
-	Value string `json:"value,omitempty"`
-	Label string `json:"label,omitempty"`
-	URL   string `json:"url,omitempty"`
+	Op       string `json:"op"`
+	Key      string `json:"key,omitempty"`
+	Ref      string `json:"ref,omitempty"`
+	Worktree string `json:"worktree,omitempty"`
+	Name     string `json:"name,omitempty"`
+	Value    string `json:"value,omitempty"`
+	Label    string `json:"label,omitempty"`
+	URL      string `json:"url,omitempty"`
 	// Values: hooks.set's and agent.setup's whole list (D126, D133).
 	Values []string `json:"values,omitempty"`
 }
@@ -404,11 +405,16 @@ func editTitle(show projectShow, e edit) string {
 		if e.Key != "" {
 			title += " for " + e.Key
 		}
+		old := show.Env
+		if e.Worktree != "" {
+			title += " in " + e.Worktree
+			old = overrideOf(show, e.Worktree).Env
+		}
 		if e.Op == "env.unset" {
 			return title + ": removed"
 		}
-		if i := slices.IndexFunc(show.Env, func(r envRow) bool { return r.Service == e.Key && r.Name == e.Name }); i >= 0 {
-			return fmt.Sprintf("%s: %q → %q", title, show.Env[i].Value, e.Value)
+		if i := slices.IndexFunc(old, func(r envRow) bool { return r.Service == e.Key && r.Name == e.Name }); i >= 0 {
+			return fmt.Sprintf("%s: %q → %q", title, old[i].Value, e.Value)
 		}
 		return fmt.Sprintf("%s: added, %q", title, e.Value)
 	case "link.add":

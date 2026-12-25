@@ -142,6 +142,7 @@ func New(c Config) *Server {
 	m.HandleFunc("GET /p/{prefix}/{slug}/whiteboard-file", s.boardFile)
 	m.HandleFunc("GET /p/{prefix}/{slug}/snapshots", s.snapshotsDialog)
 	m.HandleFunc("GET /p/{prefix}/{slug}/database-panel", s.databasePanel)
+	m.HandleFunc("GET /p/{prefix}/{slug}/settings-panel", s.wtSettingsPanel)
 	m.HandleFunc("GET /p/{prefix}/{slug}/new-request", s.newRequestDialog)
 	m.HandleFunc("GET /p/{prefix}/{slug}/requests-panel", s.requestsPanel)
 	m.HandleFunc("GET /p/{prefix}/{slug}/request-file", s.requestFile) // ?id=&file=

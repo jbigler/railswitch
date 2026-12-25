@@ -844,7 +844,7 @@ body[data-tab=jobs] .wt .jobs .none{display:block}
 }
 @media (prefers-reduced-motion:reduce){.fold-hd .i{transition:none}}
 /* What waits for Apply, at the window's bottom. */
-.sheet>.staged{position:sticky;bottom:12px;z-index:10;margin-top:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 10px 26px rgb(0 0 0/.26);overflow:hidden}
+.sheet>.staged,.pane>.staged{position:sticky;bottom:12px;z-index:10;margin-top:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 10px 26px rgb(0 0 0/.26);overflow:hidden}
 .staged[hidden]{display:none}
 .stage-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;background:#ffc914;color:#23212b}
 .stage-bar :focus-visible{outline-color:#23212b}
@@ -1000,6 +1000,13 @@ body[data-tab=whiteboard] #board{display:block}
 body[data-tab=database] #dbpanel{display:block}
 /* The Requests tab (D260): the same. */
 #reqpanel{display:none;margin:16px 20px}
+#wtset{display:none;margin:16px 20px}
+body[data-tab=settings] #wtset{display:block}
+#wtset .add-row{max-width:48rem}
+#wtset h3{font-size:14px;margin:20px 0 6px}
+#wtset tr.replaced td:not(.act){text-decoration:line-through;color:var(--muted)}
+body:not([data-tab=settings]) .pane>.staged{display:none}
+.pane>.staged{margin:14px 20px}
 body[data-tab=requests] #reqpanel,[data-view=orchestrator] #reqpanel{display:block}
 [data-view=orchestrator] #reqpanel{margin:0}
 /* The columns keep their widths when a long request opens, and every cell

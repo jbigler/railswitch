@@ -1,0 +1,39 @@
+{{/* The worktree's Settings tab (D328), loaded each time it shows, outside
+the detail the event stream redraws. A change is staged with the project's
+and waits in the bar below (#staged) for Apply. */}}
+{{define "wt-settings"}}<div class="wt-settings" data-slug="{{.Slug}}">
+<section class="dcard"><h2 class="lbl">Environment</h2>
+<p class="muted">Variables for this worktree only; they win over the project's. A change waits below until you apply it. Values are plain text in <code>project.toml</code>: a password belongs in the project's Secrets.</p>
+<table class="set-table" id="env-table" data-worktree="{{.Slug}}">
+<thead><tr><th>Name</th><th>Value</th><th>For</th><th></th></tr></thead>
+<tbody>
+{{range .Env}}<tr class="env" data-worktree="{{$.Slug}}" data-service="{{.Service}}" data-name="{{.Name}}" data-value="{{.Value}}"><td class="mono">{{.Name}}</td><td><input class="mono env-value" value="{{.Value}}" autocomplete="off" aria-label="{{.Name}}{{with .Service}} for {{.}}{{end}}"></td><td>{{with .Service}}<span class="mono">{{.}}</span>{{else}}every service{{end}}</td><td class="act"><button type="button" class="ln rm" data-env-remove>Remove</button></td></tr>
+{{else}}<tr class="env-none"><td colspan="4" class="muted">None of its own.</td></tr>
+{{end}}</tbody>
+</table>
+<form class="add-row" data-stage="env">
+<input type="hidden" name="worktree" value="{{.Slug}}">
+<input name="name" placeholder="NAME" class="mono" autocomplete="off" required aria-label="Name">
+<input name="value" placeholder="value" class="mono" autocomplete="off" aria-label="Value">
+<label>For <select name="key"><option value="">every service</option>{{range .Services}}<option>{{.}}</option>{{end}}</select></label>
+<button class="ln" disabled>Add</button>
+</form>
+{{if .Project}}<h3>From the project</h3>
+<table class="set-table">
+<thead><tr><th>Name</th><th>Value</th><th>For</th><th></th></tr></thead>
+<tbody>
+{{range .Project}}<tr{{if .Replaced}} class="replaced"{{end}}><td class="mono">{{.Name}}</td><td class="mono addr">{{.Value}}</td><td>{{with .Service}}<span class="mono">{{.}}</span>{{else}}every service{{end}}</td><td class="act">{{if .Replaced}}<span class="muted">replaced here</span>{{else}}<button type="button" class="ln" data-env-override data-name="{{.Name}}" data-value="{{.Value}}" data-service="{{.Service}}" aria-label="Override {{.Name}}{{with .Service}} for {{.}}{{end}}">Override</button>{{end}}</td></tr>
+{{end}}</tbody>
+</table>
+{{end}}</section>
+<section class="dcard"><h2 class="lbl">Versions</h2>
+<p class="muted">Pinned in <code>project.toml</code>. A language's version, such as Ruby's or Node's, comes from this worktree's own files unless it is listed here. To change one, <a href="{{.FileURL}}">edit project.toml</a>: this worktree's go under <code>[worktrees.{{.Slug}}.versions]</code>.</p>
+{{if .Versions}}<table class="set-table">
+<thead><tr><th>Name</th><th>This worktree</th><th>Project</th></tr></thead>
+<tbody>
+{{range .Versions}}<tr><td class="mono">{{.Name}}</td><td>{{with .Own}}<b class="mono">{{.}}</b>{{else}}<span class="muted">as the project</span>{{end}}</td><td class="mono">{{or .Project "–"}}</td></tr>
+{{end}}</tbody>
+</table>
+{{else}}<p>None are pinned.</p>
+{{end}}</section>
+</div>{{end}}

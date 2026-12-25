@@ -994,7 +994,7 @@ func (v detailView) Tabs() tabsView {
 		}
 		t = append(t, tabView{Key: "requests", Label: label})
 	}
-	return tabsView{Label: "Worktree sections", Tabs: append(t, tabView{Key: "whiteboard", Label: "Whiteboard"}, tabView{Key: "terminals", Label: "Terminals"}, tabView{Key: "jobs", Label: "Jobs"})}
+	return tabsView{Label: "Worktree sections", Tabs: append(t, tabView{Key: "whiteboard", Label: "Whiteboard"}, tabView{Key: "terminals", Label: "Terminals"}, tabView{Key: "jobs", Label: "Jobs"}, tabView{Key: "settings", Label: "Settings"})}
 }
 
 // serviceView is a service row: LogsURL (Dozzle, by container name) while

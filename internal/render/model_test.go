@@ -451,6 +451,50 @@ func TestWorktreeVersionOverride(t *testing.T) {
 	}
 }
 
+// A worktree's own env wins over everything the project sets, its service's
+// over its own for every service, and reaches no other worktree, not deps
+// and not the orchestrator (D328).
+func TestWorktreeEnv(t *testing.T) {
+	m, master := filial(t, func(p *config.Project) {
+		p.Services["rails"] = config.ServiceOverride{Env: map[string]string{"FLAG": "service"}}
+		p.Worktrees["feat"] = config.WorktreeOverride{
+			Env: map[string]string{"FLAG": "worktree", "TZ": "UTC", "WORKTREE_SLUG": "nope"},
+			Services: map[string]config.WorktreeService{
+				"db":   {Env: map[string]string{"FLAG": "db"}},
+				"deps": {Env: map[string]string{"ONLY": "deps"}},
+			},
+		}
+		p.Worktrees["master"] = config.WorktreeOverride{Env: map[string]string{"BASE_ONLY": "1"}}
+	})
+	feat := mustInstance(t, m, "feat")
+	for _, c := range []struct {
+		in              *Instance
+		svc, name, want string
+	}{
+		{feat, "rails", "FLAG", "worktree"},
+		{feat, "db", "FLAG", "db"},
+		{feat, "cache", "FLAG", "worktree"},
+		{feat, "deps", "FLAG", ""},
+		{feat, "deps", "ONLY", "deps"},
+		{feat, "db", "PGTZ", "UTC"}, // {env.TZ}
+		{feat, "rails", "WORKTREE_SLUG", "feat"},
+		{master, "rails", "FLAG", "service"},
+		{master, "db", "FLAG", ""},
+		{master, "db", "PGTZ", "Asia/Bangkok"},
+	} {
+		if e, _ := envVar(c.in, c.svc, c.name); e.Value != c.want {
+			t.Errorf("%s: %s %s = %q (%s), want %q", c.in.Worktree.Slug, c.svc, c.name, e.Value, e.Source, c.want)
+		}
+	}
+	if e, _ := envVar(feat, "db", "FLAG"); e.Source != "project.toml [worktrees.feat.services.db.env]" {
+		t.Errorf("source %q", e.Source)
+	}
+	o := mustInstance(t, m.Orchestrator, "orchestrator")
+	if e, ok := envVar(o, o.m.Services[0].ID, "BASE_ONLY"); ok {
+		t.Errorf("the orchestrator gets the base worktree's %+v", e)
+	}
+}
+
 func TestDigestPin(t *testing.T) {
 	ws := fixtureWS(t)
 	in := fixtureInputs(t, ws, nil)
@@ -563,8 +607,22 @@ func TestSecretEnvCollision(t *testing.T) {
 	}
 }
 
+// A worktree's env collides with a secret as the project's does.
+func TestSecretWorktreeEnvCollision(t *testing.T) {
+	err := buildErr(fixtureInputs(t, fixtureWS(t), func(p *config.Project) {
+		p.Secrets["token"] = config.Secret{Services: []string{"rails"}, Env: "TOKEN"}
+		p.Worktrees["feat"] = config.WorktreeOverride{Env: map[string]string{"TOKEN": "x"}}
+	}))
+	if err == nil || !strings.Contains(err.Error(), "secrets.token") || !strings.Contains(err.Error(), "[worktrees.feat.env]") {
+		t.Errorf("error = %v", err)
+	}
+}
+
 func TestUnknownServiceRefs(t *testing.T) {
 	for name, mutate := range map[string]func(*config.Project){
+		"worktrees": func(p *config.Project) {
+			p.Worktrees["feat"] = config.WorktreeOverride{Services: map[string]config.WorktreeService{"railz": {}}}
+		},
 		"services": func(p *config.Project) { p.Services["railz"] = config.ServiceOverride{} },
 		"secrets":  func(p *config.Project) { p.Secrets["x"] = config.Secret{Services: []string{"railz"}} },
 	} {

@@ -19,8 +19,10 @@ The page has a section for each of these; click its heading to open it:
 - **Commands:** the commands railswitch runs inside the containers, one
   box per list, one command per line ([Hooks](#hooks)), and each agent's
   setup commands.
-- **Environment**, **Links** (shortcuts on each worktree's row, with
-  `{worktree.host}` filled in) and **Tasks**.
+- **Environment:** variables for every service, or for the one you pick
+  under **For**. They apply in every worktree.
+- **Links** (shortcuts on each worktree's row, with `{worktree.host}`
+  filled in) and **Tasks**.
 - **Secrets:** set or replace a value; it's sent on stdin, never in a URL
   or a file.
 - **nvim:** the editor's config repository and its branch or tag, when the

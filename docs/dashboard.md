@@ -591,7 +591,10 @@ link you removed, have **Undo** there too.
   running agent keeps running: `up` starts the default agent, when it
   runs as a service, only in a worktree where no agent runs. The
   worktree's Agent card marks the default agent "default".
-- **Environment:** the project's `[env]`. Editing a value stages it when
+- **Environment:** the project's `[env]`, which every service but `deps`
+  gets, and each service's own `[services.<id>.env]`, which wins there
+  (D327). **For** in the table and the add form says which; the form
+  offers every service, the default, and each service by name. Editing a value stages it when
   you leave the field; Remove stages its removal; the add form (name,
   value) stages a new one, shown as a highlighted row with Undo until
   Apply writes it. The card's note says nothing is saved before Apply.

@@ -293,6 +293,24 @@ func TestPreviewEnvCheckAndRestart(t *testing.T) {
 	}
 }
 
+// A service's own env is judged for that service, a new variable too.
+func TestPreviewServiceEnv(t *testing.T) {
+	p := preview(t, filialEnv(t, nil),
+		Edit{Op: "env.set", Key: "db", Name: "PGDATA", Value: "/elsewhere"},
+		Edit{Op: "env.set", Key: "db", Name: "EXTRA", Value: "1"},
+		Edit{Op: "env.unset", Key: "db", Name: "EXTRA"},
+		Edit{Op: "env.set", Key: "nope", Name: "A", Value: "1"},
+	)
+	for i, want := range []string{"PGDATA changes for db", "EXTRA is now given to db", "EXTRA is no longer given to db"} {
+		if r := p.Edits[i]; r.Impact != ImpactCheck || !slices.Equal(r.Reasons, []string{want}) {
+			t.Errorf("edit %d = %+v, want %q", i, r, want)
+		}
+	}
+	if r := p.Edits[3]; r.Impact != ImpactBlocked || !strings.Contains(r.Error, "no such service") {
+		t.Errorf("unknown service: %+v", r)
+	}
+}
+
 // An edit that lets containers out says so (D316), never "no data affected".
 func TestPreviewNetwork(t *testing.T) {
 	p := preview(t, filialEnv(t, nil),

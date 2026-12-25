@@ -52,8 +52,13 @@ func toTell(slug string, list *requests.List, a *AgentRow) (out []change) {
 			out = append(out, change{Slug: slug, ID: r.ID, Status: r.Status, Turn: r.Judged, At: r.Judged * 1000})
 		}
 	}
-	if c := list.Checks; c != nil && c.PR != 0 && c.Head != c.Told && (a == nil || !a.Running || a.State != "working") {
-		out = append(out, change{Slug: slug, PR: c.PR, Head: c.Head, At: c.At})
+	if a != nil && a.Running && a.State == "working" {
+		return out
+	}
+	for _, c := range list.Checks {
+		if c.Failed != 0 && c.Head != c.Told {
+			out = append(out, change{Slug: slug, PR: c.PR, Head: c.Head, At: c.Failed})
+		}
 	}
 	return out
 }
@@ -183,8 +188,10 @@ func (l *L) markTold(told []change, now time.Time) error {
 	for _, c := range told {
 		errs = append(errs, requests.Update(l.WS.Root, c.Slug, func(list *requests.List) error {
 			if c.PR != 0 {
-				if list.Checks != nil { // nil: unmarked meanwhile
-					list.Checks.Told = c.Head
+				for i := range list.Checks {
+					if list.Checks[i].PR == c.PR {
+						list.Checks[i].Told = c.Head
+					}
 				}
 				return nil
 			}
@@ -245,8 +252,8 @@ func (l *L) MarkRequest(ctx context.Context, slug, id string, on bool) error {
 	})
 }
 
-// MarkChecks sets or clears the mark of worktree slug's pull request: the one
-// of the branch it is on, whichever that is (D326).
+// MarkChecks sets or clears the mark of worktree slug's pull requests: that of
+// the branch it is on, whichever that is, and those of its stack (D326).
 func (l *L) MarkChecks(ctx context.Context, slug string, on bool) error {
 	if on {
 		if err := l.checkFollowUp(ctx, slug); err != nil {
@@ -254,11 +261,8 @@ func (l *L) MarkChecks(ctx context.Context, slug string, on bool) error {
 		}
 	}
 	return requests.Update(l.WS.Root, slug, func(list *requests.List) error {
-		switch {
-		case !on:
+		if list.FollowChecks = on; !on {
 			list.Checks = nil
-		case list.Checks == nil:
-			list.Checks = &requests.Checks{}
 		}
 		return nil
 	})

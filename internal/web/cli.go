@@ -110,7 +110,7 @@ type requestsState struct {
 	Open    *openRequest `json:"open"`
 	Paused  bool         `json:"paused"`
 	Next    bool         `json:"next"` // agent request next would move them on
-	// FollowUpChecks: the orchestrator is told when its PR's checks fail (D326).
+	// FollowUpChecks: the orchestrator is told when checks fail on its PR or its stack's (D326).
 	FollowUpChecks bool `json:"follow_up_checks"`
 	// FollowUp is the orchestrator's follow-up that waits (D322).
 	FollowUp *struct {

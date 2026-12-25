@@ -90,29 +90,45 @@ func (r Request) Open() bool { return !r.Finished() && r.Status != Waiting }
 // Asks reports whether r, still open, waits for the user.
 func (r Request) Asks() bool { return r.Status == NeedsYou || r.Status == NoReport }
 
-// Checks is the Follow up mark of a worktree's pull request (D326), and what
-// pr ls last saw of its checks.
+// Checks is what pr ls last saw of the checks of an open pull request of a
+// worktree marked Follow up on failed checks (D326).
 type Checks struct {
-	PR   int    `json:"pr,omitempty"`    // the one whose checks failed; 0: none failed
-	Head string `json:"head,omitempty"`  // at this commit
-	At   int64  `json:"at_ms,omitempty"` // seen then
-	Told string `json:"told,omitempty"`  // the commit the orchestrator was last told of
+	PR     int    `json:"pr"`
+	Head   string `json:"head"`                // its commit
+	Failed int64  `json:"failed_ms,omitempty"` // seen to have failed there; 0: they didn't
+	Told   string `json:"told,omitempty"`      // the commit whose failure the orchestrator was last told of
 }
 
-// NoteChecks records that the checks of worktree slug's pull request pr
-// failed at commit head, or with pr 0 that none did, when it is marked.
-func NoteChecks(ws, slug string, pr int, head string) error {
-	same := func(l *List) bool { return l.Checks == nil || l.Checks.PR == pr && (pr == 0 || l.Checks.Head == head) }
+// NoteChecks records seen, all the open pull requests of worktree slug, when
+// it is marked; of what it knew it keeps since when each failed and what was
+// told.
+func NoteChecks(ws, slug string, seen []Checks) error {
 	l, err := Read(ws, slug)
-	if err != nil || same(l) {
+	if err != nil || !l.FollowChecks || slices.Equal(l.noted(seen), l.Checks) {
 		return err
 	}
 	return Update(ws, slug, func(l *List) error {
-		if !same(l) {
-			l.Checks.PR, l.Checks.Head, l.Checks.At = pr, head, time.Now().UnixMilli()
+		if l.FollowChecks {
+			l.Checks = l.noted(seen)
 		}
 		return nil
 	})
+}
+
+func (l *List) noted(seen []Checks) []Checks {
+	seen = slices.Clone(seen)
+	for i := range seen {
+		c := &seen[i]
+		for _, was := range l.Checks {
+			if was.PR != c.PR {
+				continue
+			}
+			if c.Told = was.Told; c.Failed != 0 && was.Failed != 0 && was.Head == c.Head {
+				c.Failed = was.Failed
+			}
+		}
+	}
+	return seen
 }
 
 // List is a worktree's list. The waiting requests go in their order in it.
@@ -132,10 +148,11 @@ type List struct {
 	// Sending is the request being typed now, which can take minutes when it
 	// starts the agent.
 	Sending string `json:"sending,omitempty"`
-	// Checks: the orchestrator is to be told when the checks of the
-	// worktree's pull request fail (D326); nil: it isn't.
-	Checks   *Checks   `json:"checks,omitempty"`
-	Requests []Request `json:"requests"`
+	// FollowChecks: the orchestrator is to be told when checks fail on the
+	// worktree's pull request, or one of its stack (D326). Checks are those.
+	FollowChecks bool      `json:"follow_checks,omitempty"`
+	Checks       []Checks  `json:"checks,omitempty"`
+	Requests     []Request `json:"requests"`
 }
 
 // Close ends open request id as status, Done or Cancelled; free is what

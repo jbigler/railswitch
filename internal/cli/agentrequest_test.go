@@ -116,7 +116,7 @@ func TestAgentRequestCLI(t *testing.T) {
 	do("", 2, "follow-up", "checks", "yes")
 	do("", 2, "done", "checks")
 	do("", 0, "follow-up", "checks", "on")
-	if l, err := requests.Read(ws, "feat"); err != nil || l.Checks == nil {
+	if l, err := requests.Read(ws, "feat"); err != nil || !l.FollowChecks {
 		t.Errorf("failed checks aren't marked: %+v %v", l, err)
 	}
 	do("", 0, "follow-up", "checks", "off")

@@ -62,10 +62,12 @@ the worktrees, or go on by itself when any other one finishes.
 A new worktree starts from an issue, a PR, an existing branch or a new
 branch from the base branch, as `wt add` does.
 
-**How it splits work** (D325). A piece that should be its own pull request, or
-needs its own branch, app or database, gets a worktree. What ends in one pull
-request stays in one worktree, whose agent can run subagents side by side. Say
-how you want it split and it does that.
+**How it splits work** (D325). A piece that stands alone, on a branch from the
+base branch or with its own app or database, gets a worktree. What builds on
+itself stays in one, whose agent can run subagents side by side. Several pull
+requests can be one worktree: a stack (`gh stack`) belongs to the worktree that
+holds it, and so does work on any of its pull requests and what goes on top.
+Say how you want it split and it does that.
 
 **The orchestrator doesn't wait for your click.** "Start issues 12, 14
 and 15" gives three cards at once, and you can go on typing. It isn't
@@ -156,6 +158,8 @@ It reads, through railswitch:
 - the requests of each worktree, with their agents' summaries and suggested
   answers, and those you sent it;
 - open issues and PRs with their text;
+- each worktree's stack: its branches, and their pull requests' checks and
+  reviews;
 - the project's notes, read-only at `~/notes`.
 
 It has no checkout of the project, and can't ask for files, diffs, logs or
@@ -221,7 +225,7 @@ start. The page says so when nothing in the container is connected. A
 change to its `settings.json` doesn't end the connection.
 
 Tools that read: `overview`, `agent_screen`, `issues`, `issue`,
-`pull_requests`, `pull_request`, `requests`, `request`, `proposals`. Each returns
+`pull_requests`, `pull_request`, `stacks`, `requests`, `request`, `proposals`. Each returns
 what the matching `railswitch --json` command prints. Tools that write
 only proposals: `propose_worktree`, `propose_work`, `propose_issue` (each
 can name the waiting proposal it replaces, and the first two the request
@@ -339,8 +343,9 @@ orchestrator is typed nothing.
 - **On a request:** the Requests tab has the tick in **New request**, and on
   the open and the waiting ones. **Send again** keeps it.
 - **On a worktree's pull request:** the Requests tab has **Follow up on failed
-  checks** (D326). It is for the pull request of the branch the worktree is on,
-  also one opened later, and stays until you clear it.
+  checks** (D326). It is for the pull request of the branch the worktree is on
+  and every other in its stack (at most 50), also those opened later, and stays
+  until you clear it.
 
 In a terminal: `agent request add --follow-up`, `agent request follow-up
 <id> on|off` and `agent request follow-up checks on|off`.
@@ -498,7 +503,7 @@ no container mounts: at most 20 waiting, and the last 20 that ended.
 ## Later
 
 - A chat over ACP in place of the terminal.
-- A new worktree on top of another worktree's branch.
+- A new worktree on top of another worktree's branch, outside its stack.
 - The tools for an agent you run on the host.
 - Its own config in one project.
 - A line of your own with **Follow up** ("then propose a review"), for the

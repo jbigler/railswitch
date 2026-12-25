@@ -280,7 +280,7 @@ func cmdAgentRequest(ctx context.Context, e *env, args []string) int {
 				return e.fail(err)
 			}
 			if pos[1] == "on" {
-				fmt.Fprintf(e.stdout, "the orchestrator is told when checks fail on the pull request of %s\n", slug)
+				fmt.Fprintf(e.stdout, "the orchestrator is told when checks fail on the pull request of %s, or one of its stack\n", slug)
 			} else {
 				fmt.Fprintf(e.stdout, "the orchestrator isn't told of failed checks in %s\n", slug)
 			}

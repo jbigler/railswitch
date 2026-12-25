@@ -99,7 +99,7 @@ type requestsView struct {
 	Orchestrator      bool
 	CanFollowUp       bool   // the project has an orchestrator to tell
 	CanFollowChecks   bool   // and the worktree can have a pull request
-	FollowUpChecks    bool   // it is told when that one's checks fail (D326)
+	FollowUpChecks    bool   // it is told when checks fail on that one or its stack's (D326)
 	FollowUp          string // the orchestrator's follow-up that waits, and for what
 	Asks              bool   // the open one needs the user, or its turn ended without a report
 	Cancel            bool   // the open one can be cancelled

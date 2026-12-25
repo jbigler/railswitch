@@ -180,15 +180,20 @@ func TestFollowUp(t *testing.T) {
 	status("feat", "probe", "working", now.Unix())
 	want("answered in its terminal", "none")
 
-	// D326: a marked pull request whose checks failed is told once per commit,
-	// not while the worktree's agent works, and keeps its mark.
-	note := func(pr int, head string) {
+	// D326: a marked worktree's pull request whose checks failed is told once
+	// per commit, not while its agent works, and the mark stays. 6 is under 7 in
+	// its stack.
+	note := func(failed bool, head string) {
 		t.Helper()
-		if err := requests.NoteChecks(ws, "feat", pr, head); err != nil {
+		c := requests.Checks{PR: 7, Head: head}
+		if failed {
+			c.Failed = now.UnixMilli()
+		}
+		if err := requests.NoteChecks(ws, "feat", []requests.Checks{{PR: 6, Head: "low"}, c}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	note(7, "aaa")
+	note(true, "aaa")
 	status("feat", "probe", "done", long.Unix()+1)
 	change("feat", func(l *requests.List) { l.Find(asks).FollowUp = false })
 	want("failed, not marked", "none")
@@ -199,9 +204,10 @@ func TestFollowUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	want("marked, none failed", "none")
-	note(7, "aaa")
+	note(true, "aaa")
 	want("a minute for others", "until ")
-	change("feat", func(l *requests.List) { l.Checks.At = long.UnixMilli() })
+	change("feat", func(l *requests.List) { l.Checks[1].Failed = long.UnixMilli() })
+	note(true, "aaa") // read again: since when it failed stays
 	change("orchestrator", func(l *requests.List) { l.Find(r.ID).Sent = long.UnixMilli() })
 	status("feat", "probe", "working", now.Unix())
 	want("its agent works", "none")
@@ -218,16 +224,16 @@ func TestFollowUp(t *testing.T) {
 		t.Errorf("typed %q\nwant %q", got, text)
 	}
 	want("told", "none")
-	note(0, "")
-	note(7, "aaa")
+	note(false, "aaa")
+	note(true, "aaa")
 	want("a re-run of the same commit failed", "none")
-	note(7, "bbb")
+	note(true, "bbb")
 	if hold() == "none" {
 		t.Error("the next commit's failure isn't told")
 	}
-	note(0, "")
+	note(false, "bbb")
 	want("they pass now", "none")
-	note(7, "ccc")
+	note(true, "ccc")
 	if err := e.l.MarkChecks(ctx, "feat", false); err != nil {
 		t.Fatal(err)
 	}

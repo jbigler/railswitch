@@ -358,8 +358,8 @@ type OverviewRequests struct {
 	Open    *requests.Request `json:"open"` // the one its agent has; nil: none
 	Paused  bool              `json:"paused"`
 	Next    bool              `json:"next"` // agent request next would move them on now
-	// FollowUpChecks: the orchestrator is told when the checks of the
-	// worktree's pull request fail (D326).
+	// FollowUpChecks: the orchestrator is told when checks fail on the
+	// worktree's pull request, or one of its stack (D326).
 	FollowUpChecks bool `json:"follow_up_checks"`
 	// FollowUp is the orchestrator's follow-up that waits; nil: none.
 	FollowUp *OverviewFollowUp `json:"follow_up,omitempty"`
@@ -396,7 +396,7 @@ func (l *L) agentWaiting(slug string, a *AgentRow) (OverviewRequests, []string, 
 	var told []change
 	processing := []string{}
 	if list, err := requests.Read(l.WS.Root, slug); err == nil { // a broken one: agent request ls says why
-		or = OverviewRequests{Waiting: len(list.Waiting()), Open: list.Open(), Paused: list.Paused, Next: RequestsDue(list, a, time.Now()), FollowUpChecks: list.Checks != nil}
+		or = OverviewRequests{Waiting: len(list.Waiting()), Open: list.Open(), Paused: list.Paused, Next: RequestsDue(list, a, time.Now()), FollowUpChecks: list.FollowChecks}
 		told = toTell(slug, list, a)
 		if or.Open != nil {
 			*or.Open = RequestShown(*or.Open, a)

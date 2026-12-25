@@ -268,6 +268,7 @@ const tabPanels = {
   whiteboard: ["#board", "/whiteboard-panel", "The whiteboard"],
   database: ["#dbpanel", "/database-panel", "The database tab"],
   requests: ["#reqpanel", "/requests-panel", "The requests tab"],
+  settings: ["#wtset", "/settings-panel", "The settings tab"],
 };
 let panelShown = ""; // "<tab> <worktree>" of the panel shown; "": none
 let wtState = ""; // "<worktree> stopped|running" of the detail last shown
@@ -297,6 +298,7 @@ async function loadPanel() {
   if (panelShown !== want) return; // another is shown by now
   if ($(".req-panel", box)?.dataset.slug === slug && panelBusy(box)) return;
   box.innerHTML = html;
+  if (tab === "settings") startStaged();
   focusAnswer();
 }
 
@@ -1235,16 +1237,22 @@ let stageShut = matchMedia("(max-width:800px)").matches; // the staged bar shows
 const watched = new Map(); // job id → called with (state, conflict) when it ends
 
 function startSettings() {
+  startStabs();
+  startStaged();
+  loadBlocked();
+}
+
+// startStaged shows what this tab has staged for the project: one list for
+// the Settings page and every worktree's Settings tab (D328).
+function startStaged() {
   try {
     const s = JSON.parse(sessionStorage.getItem(stagedStore) || "[]");
     staged = Array.isArray(s) ? s : [];
   } catch {
     staged = [];
   }
-  startStabs();
   syncLeft();
-  if (staged.length) preview();
-  loadBlocked();
+  if (staged.length || !$("#staged").hidden) preview();
 }
 
 // startChecks fills the machine checks box (D223) from doctor, after the
@@ -1459,9 +1467,10 @@ function stagedChanged() {
   preview();
 }
 
-// envEdit is an env edit of a row's variable; no key: every service's.
+// envEdit is an env edit of a row's variable; no key: every service's, no
+// worktree: the project's.
 function envEdit(op, row, value) {
-  return { op, key: row.dataset.service || undefined, name: row.dataset.name, value };
+  return { op, worktree: row.dataset.worktree || undefined, key: row.dataset.service || undefined, name: row.dataset.name, value };
 }
 
 function stagedFor(t) {
@@ -1523,12 +1532,14 @@ function syncLeft() {
   if (envBody) {
     $$("tr.env-new", envBody).forEach((row) => row.remove());
     const known = new Set($$("tr.env", envBody).map((row) => target(envEdit("env.set", row))));
+    const wt = envBody.closest("table").dataset.worktree || "";
     for (const e of staged) {
-      if (e.op !== "env.set" || known.has(target(e))) continue;
+      if (e.op !== "env.set" || (e.worktree || "") !== wt || known.has(target(e))) continue;
       const row = document.createElement("tr");
       row.className = "env-new staged";
       row.dataset.name = e.name;
       row.dataset.service = e.key || "";
+      row.dataset.worktree = wt;
       for (const text of [e.name, e.value, e.key || "every service"]) {
         const td = document.createElement("td");
         td.className = "mono";
@@ -1669,12 +1680,14 @@ function applied(state, conflict) {
     } catch {
       // nothing kept
     }
-    location.reload();
+    // The worktree page keeps its terminals: only the tab is read again.
+    if (view === "") loadPanel();
+    else location.reload();
   } else if (conflict) {
     toast("project.toml changed since the preview. Look at the changes again before applying.", true);
     preview();
   } else {
-    toast("Apply " + state + ": nothing was changed. Its output is below.", true);
+    toast("Apply " + state + ": nothing was changed. Its output is " + (view === "" ? "on the Jobs tab." : "below."), true);
   }
 }
 
@@ -1761,7 +1774,7 @@ function addReady(f) {
   $("button", f).disabled = $$("input[required]", f).some((i) => !i.value.trim());
 }
 
-if (view.startsWith("settings")) {
+if (view.startsWith("settings") || view === "") {
   document.addEventListener("click", (e) => {
     const t = e.target;
     // A secret's Set value and Edit open inside its row, one at a time.
@@ -1816,6 +1829,16 @@ if (view.startsWith("settings")) {
       staged = staged.filter((x) => target(x) !== target(envEdit("env.set", envUndo.closest("tr"))));
       stagedChanged();
       return $("form[data-stage=env] input[name=name]").focus(); // the row, and its button, are gone
+    }
+    // Override fills the add form with the project's variable to change.
+    const over = t.closest("[data-env-override]");
+    if (over) {
+      const f = $("form[data-stage=env]");
+      f.elements.name.value = over.dataset.name;
+      f.elements.value.value = over.dataset.value;
+      f.elements.key.value = over.dataset.service;
+      addReady(f);
+      return f.elements.value.select();
     }
     const envRm = t.closest("[data-env-remove]");
     if (envRm) return toggle(envEdit("env.unset", envRm.closest("tr")));
@@ -1925,7 +1948,7 @@ if (view.startsWith("settings")) {
     if (f.matches("form[data-stage]")) {
       e.preventDefault();
       const v = (n) => f.elements[n].value.trim();
-      if (f.dataset.stage === "env") stage({ op: "env.set", key: v("key") || undefined, name: v("name"), value: f.elements.value.value }, false);
+      if (f.dataset.stage === "env") stage({ op: "env.set", worktree: f.elements.worktree?.value, key: v("key") || undefined, name: v("name"), value: f.elements.value.value }, false);
       else if (f.dataset.stage === "service") stage({ op: "option", key: v("key"), ref: f.elements.ref.value }, false);
       else if (f.dataset.stage === "task") {
         for (const ed of addTaskEdits(v("name"), v("value"), f.elements.fresh.checked, f.elements.terminal.checked)) stage(ed, false);

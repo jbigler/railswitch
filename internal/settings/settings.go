@@ -15,13 +15,15 @@ import (
 
 // Edit is one staged change. Op says which fields it takes (ops).
 type Edit struct {
-	Op    string `json:"op"`
-	Key   string `json:"key,omitempty"`
-	Ref   string `json:"ref,omitempty"`
-	Name  string `json:"name,omitempty"`
-	Value string `json:"value,omitempty"`
-	Label string `json:"label,omitempty"`
-	URL   string `json:"url,omitempty"`
+	Op string `json:"op"`
+	// Worktree is the one env.set and env.unset edit; "": the project's.
+	Worktree string `json:"worktree,omitempty"`
+	Key      string `json:"key,omitempty"`
+	Ref      string `json:"ref,omitempty"`
+	Name     string `json:"name,omitempty"`
+	Value    string `json:"value,omitempty"`
+	Label    string `json:"label,omitempty"`
+	URL      string `json:"url,omitempty"`
 	// Values is the whole list hooks.set (D126) or agent.setup (D133) writes;
 	// no other op takes it.
 	Values []string `json:"values,omitempty"`
@@ -41,8 +43,8 @@ var ops = map[string]opSpec{
 	"firewall.allow.remove": {required: []string{"key", "value"}},
 	// key is the service whose own env it is; "" is [env], every service's
 	// but deps (D327).
-	"env.set":     {required: []string{"name"}, optional: []string{"key", "value"}},
-	"env.unset":   {required: []string{"name"}, optional: []string{"key"}},
+	"env.set":     {required: []string{"name"}, optional: []string{"worktree", "key", "value"}},
+	"env.unset":   {required: []string{"name"}, optional: []string{"worktree", "key"}},
 	"link.add":    {required: []string{"label", "url"}},
 	"link.remove": {required: []string{"label"}},
 	"link.hide":   {required: []string{"label"}},
@@ -76,7 +78,7 @@ var ops = map[string]opSpec{
 }
 
 func (e Edit) fields() map[string]string {
-	return map[string]string{"key": e.Key, "ref": e.Ref, "name": e.Name, "value": e.Value, "label": e.Label, "url": e.URL}
+	return map[string]string{"worktree": e.Worktree, "key": e.Key, "ref": e.Ref, "name": e.Name, "value": e.Value, "label": e.Label, "url": e.URL}
 }
 
 // ParseEdits reads one JSON array of edits, strictly: an unknown field or
@@ -100,7 +102,7 @@ func ParseEdits(r io.Reader) ([]Edit, error) {
 			return nil, fmt.Errorf("edit %d: %s takes no values", i, e.Op)
 		}
 		f := e.fields()
-		for _, name := range []string{"key", "ref", "name", "value", "label", "url"} {
+		for _, name := range []string{"worktree", "key", "ref", "name", "value", "label", "url"} {
 			switch {
 			case slices.Contains(spec.required, name):
 				if f[name] == "" {
@@ -129,9 +131,9 @@ func ApplyText(data string, e Edit) (string, error) {
 	case "firewall.allow.remove":
 		return config.RemoveFirewallAllow(data, e.Key, e.Value)
 	case "env.set":
-		return config.SetEnv(data, e.Key, e.Name, e.Value)
+		return config.SetEnv(data, config.EnvOf{Worktree: e.Worktree, Service: e.Key}, e.Name, e.Value)
 	case "env.unset":
-		return config.UnsetEnv(data, e.Key, e.Name)
+		return config.UnsetEnv(data, config.EnvOf{Worktree: e.Worktree, Service: e.Key}, e.Name)
 	case "task.set":
 		return config.SetTask(data, e.Name, e.Value)
 	case "task.unset":

@@ -292,24 +292,26 @@ type colorsDoc struct {
 // projectShow is `project show`: what the settings page edits. File is
 // project.toml's text, for the raw editor.
 type projectShow struct {
-	Prefix     string        `json:"prefix"`
-	Name       string        `json:"name"`
-	Repo       string        `json:"repo"`
-	BaseBranch string        `json:"base_branch"`
-	Hash       string        `json:"hash"`
-	Pack       packRow       `json:"pack"`
-	Firewall   firewallShow  `json:"firewall"`
-	Hooks      hooksShow     `json:"hooks"`
-	Agents     []agentShow   `json:"agents"`
-	Options    []optionRow   `json:"options"`
-	Env        []envRow      `json:"env"`
-	Links      []projectLink `json:"links"`
-	Tasks      []task        `json:"tasks"`
-	AddChoices []string      `json:"add_choices"`
-	Used       []string      `json:"used"` // the stack's pack, option and agent refs
-	File       string        `json:"file"`
-	Nvim       *nvimShow     `json:"nvim"`  // [tools.nvim]; nil: no nvim (D246)
-	Tools      []toolShow    `json:"tools"` // the tool services and when each starts (D248)
+	Prefix     string             `json:"prefix"`
+	Name       string             `json:"name"`
+	Repo       string             `json:"repo"`
+	BaseBranch string             `json:"base_branch"`
+	Hash       string             `json:"hash"`
+	Pack       packRow            `json:"pack"`
+	Firewall   firewallShow       `json:"firewall"`
+	Hooks      hooksShow          `json:"hooks"`
+	Agents     []agentShow        `json:"agents"`
+	Options    []optionRow        `json:"options"`
+	Env        []envRow           `json:"env"`
+	Versions   map[string]string  `json:"versions"`
+	Worktrees  []worktreeOverride `json:"worktrees"`
+	Links      []projectLink      `json:"links"`
+	Tasks      []task             `json:"tasks"`
+	AddChoices []string           `json:"add_choices"`
+	Used       []string           `json:"used"` // the stack's pack, option and agent refs
+	File       string             `json:"file"`
+	Nvim       *nvimShow          `json:"nvim"`  // [tools.nvim]; nil: no nvim (D246)
+	Tools      []toolShow         `json:"tools"` // the tool services and when each starts (D248)
 }
 
 // toolShow is a tool service and its start: "up" or "on-demand" (D248).
@@ -379,6 +381,13 @@ type envRow struct {
 	Service string `json:"service"` // "": [env], every service's but deps
 	Name    string `json:"name"`
 	Value   string `json:"value"`
+}
+
+// worktreeOverride is what one worktree sets apart from the project (D328).
+type worktreeOverride struct {
+	Slug     string            `json:"slug"`
+	Versions map[string]string `json:"versions"`
+	Env      []envRow          `json:"env"`
 }
 
 type projectLink struct {

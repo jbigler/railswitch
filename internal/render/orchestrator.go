@@ -102,7 +102,7 @@ func (b *builder) orchestrator() (*Model, error) {
 
 	p := *b.in.Project
 	p.Env, p.Hooks, p.Share, p.Firewall = nil, config.Hooks{}, config.Share{}, config.Firewall{}
-	p.Worktrees = map[string]config.WorktreeOverride{naming.OrchestratorSlug: b.in.Project.Worktrees[base.Slug]}
+	p.Worktrees = map[string]config.WorktreeOverride{naming.OrchestratorSlug: {Versions: b.in.Project.Worktrees[base.Slug].Versions}} // never its env
 	p.Secrets = map[string]config.Secret{}
 	for name, sec := range b.in.Project.Secrets {
 		// Its own login, whatever the secret is called; never a GitHub token.

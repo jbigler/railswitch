@@ -465,6 +465,19 @@ checkboxes wrap under its command together, and an add row wraps.
     the drawing (`<slug>-whiteboard.excalidraw`, which opens in any
     Excalidraw). `wt rm` deletes the board with the worktree, and the
     Remove dialog says so when there is one.
+  - **Settings** (only on its own tab, D328): what this worktree sets apart
+    from the project. **Environment** edits `[worktrees.<slug>.env]`, and
+    with a service under **For** `[worktrees.<slug>.services.<id>.env]`.
+    Under it are the project's variables: **Override** puts one in the add
+    form to change here, and one the worktree sets itself reads "replaced
+    here". **Versions** shows the versions pinned for the worktree and for
+    the project; they are changed in the raw editor. The tab is read
+    (`project show`) each time it shows. A change is staged and applied as
+    on the Settings page, in the same bar: the project has one list of
+    staged changes, so the bar on either page shows them all. Apply reads
+    the tab again and leaves the page and its terminals as they are.
+    `wt rm` keeps `[worktrees.<slug>]` and says so: a new worktree of that
+    name gets it again.
 
 ### The other pages
 

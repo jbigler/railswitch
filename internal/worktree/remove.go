@@ -11,6 +11,7 @@ import (
 
 	"github.com/jbigler/railswitch/internal/agentusage"
 	"github.com/jbigler/railswitch/internal/attachments"
+	"github.com/jbigler/railswitch/internal/config"
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/podman"
 )
@@ -101,6 +102,11 @@ func (m *Manager) Remove(ctx context.Context, target string, force bool) error {
 		}
 	} else {
 		fmt.Fprintf(m.Out, "%s is not a git worktree; left in place\n", w.Dir)
+	}
+	if p, err := config.Load(filepath.Join(m.WS, "project.toml")); err == nil {
+		if _, ok := p.Worktrees[w.Slug]; ok {
+			fmt.Fprintf(m.Out, "kept [worktrees.%s] in project.toml: a new worktree of that name gets its settings again\n", w.Slug)
+		}
 	}
 	if err := m.Render(ctx); err != nil {
 		return err

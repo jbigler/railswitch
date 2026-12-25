@@ -517,10 +517,14 @@ set the same variable, the higher one wins.
 | 1 | pack | the pack's `[env]`; for deps, also `[deps] frozen_env` |
 | 2 | option | options' `[gives]` (and `[deps_env]`, `[agent_gives]`), and an option's, tool's or agent's own `[env]` |
 | 3 | project | `project.toml [env]`, plus `[agents.<n>] env` and the nvim config repo |
-| 4 | service | `project.toml [services.<id>.env]` |
+| 4 | service | `project.toml [services.<id>.env]`, then for one worktree `[worktrees.<slug>.env]`, then `[worktrees.<slug>.services.<id>.env]` (D328) |
 | 5 | worktree | `WORKTREE_ID`, `WORKTREE_SLUG`, `WORKTREE_HOST` and published ports |
 | 6 | secret | git wiring for secrets with `git_host` (D33) |
 | 7 | share | `[share] env` and `[share] gives`, only while the worktree is shared (D46) |
+
+`[worktrees.<slug>.env]` reaches the services the project's `[env]` does,
+every one but deps, and `{env.<NAME>}` in that worktree sees it. The
+orchestrator gets none of a worktree's env.
 
 Which services get which layers (least privilege: the browser gets no data
 credentials, deps no project env and no share env) is listed in the

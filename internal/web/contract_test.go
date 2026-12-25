@@ -28,7 +28,7 @@ const contractDir = "../../testdata/contract"
 // run every read the dashboard makes, but those in contractSkip.
 var contractPages = []string{
 	"/p/filial", "/p/filial/feat", "/p/filial/feat/tasks", "/p/filial/feat/agent-default",
-	"/p/filial/feat/snapshots", "/p/filial/feat/pr", "/p/filial/feat/new-request", "/p/filial/feat/remove", "/p/filial/feat/whiteboard-panel", "/p/filial/feat/database-panel", "/p/filial/feat/requests-panel", "/p/filial/feat/request-timeline?id=20261220-150000-0001",
+	"/p/filial/feat/snapshots", "/p/filial/feat/pr", "/p/filial/feat/new-request", "/p/filial/feat/remove", "/p/filial/feat/whiteboard-panel", "/p/filial/feat/database-panel", "/p/filial/feat/settings-panel", "/p/filial/feat/requests-panel", "/p/filial/feat/request-timeline?id=20261220-150000-0001",
 	"/p/filial/orchestrator", "/p/filial/orchestrator/cards", "/p/filial/orchestrator/config",
 	"/p/filial/notes?n=a.md&w=feat&s=a.md", "/p/filial/notes?q=note", "/p/filial/settings", "/p/filial/settings/blocked", "/p/filial/tidy/items", "/p/filial/branches/items",
 	"/p/filial/images", "/p/filial/images/edit/base", "/p/filial/library?ref=redis@1", "/p/filial/library?ref=rails@1",
@@ -119,6 +119,7 @@ var contractAbsent = map[string]string{
 	"pack-import .replaces.":                   "the package replaces none",
 	"pr-show .threads[].":                      "no review thread (the type is the CLI's own prs.View)",
 	"signer-ls .libraries[].revoked[].":        "no key is revoked",
+	"project-show .worktrees[].env[].":         "no worktree has its own env",
 	"template-import .compared_with":           "omitempty: a package import's key",
 	"template-import .ejected":                 "omitempty: the template ejects nothing",
 	"template-import .replaces.":               "the template replaces none",

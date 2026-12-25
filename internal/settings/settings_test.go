@@ -311,6 +311,28 @@ func TestPreviewServiceEnv(t *testing.T) {
 	}
 }
 
+// A worktree's env is judged in that worktree and restarts only it (D328);
+// a PGDATA for every service still counts for the database.
+func TestPreviewWorktreeEnv(t *testing.T) {
+	e := filialEnv(t, nil)
+	e.Running = func(unit string) bool { return strings.HasSuffix(unit, "-rails.service") }
+	p := preview(t, e,
+		Edit{Op: "env.set", Worktree: "feat", Name: "TZ", Value: "UTC"},
+		Edit{Op: "env.set", Worktree: "feat", Name: "PGDATA", Value: "/elsewhere"},
+		Edit{Op: "env.unset", Worktree: "feat", Name: "PGDATA"},
+		Edit{Op: "env.set", Worktree: "feat", Key: "db", Name: "EXTRA", Value: "1"},
+	)
+	for i, want := range [][]string{{"TZ changes for rails"}, {"PGDATA changes for db"},
+		{"PGDATA is no longer given to rails", "PGDATA changes for db"}, {"EXTRA is now given to db"}} {
+		if r := p.Edits[i]; r.Impact != ImpactCheck || !slices.Equal(r.Reasons, want) {
+			t.Errorf("edit %d = %+v, want %q", i, r, want)
+		}
+	}
+	if !slices.Equal(p.Restart, []string{"feat"}) {
+		t.Errorf("Restart = %v, want only feat", p.Restart)
+	}
+}
+
 // An edit that lets containers out says so (D316), never "no data affected".
 func TestPreviewNetwork(t *testing.T) {
 	p := preview(t, filialEnv(t, nil),

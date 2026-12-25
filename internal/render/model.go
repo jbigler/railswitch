@@ -878,6 +878,13 @@ func (b *builder) checkRefs() error {
 			errs = append(errs, fmt.Errorf("services.%s.start: only a tool service (browser, mail, a tool package) can start on demand; %s is role %s", id, id, s.Role))
 		}
 	}
+	for _, slug := range sortedKeys(p.Worktrees) {
+		for _, id := range sortedKeys(p.Worktrees[slug].Services) {
+			if b.m.service(id) == nil {
+				errs = append(errs, fmt.Errorf("worktrees.%s.services.%s: no such service (services: %s)", slug, id, known))
+			}
+		}
+	}
 	for _, name := range sortedKeys(p.Secrets) {
 		for _, id := range p.Secrets[name].Services {
 			if b.m.service(id) == nil {

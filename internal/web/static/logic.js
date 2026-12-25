@@ -25,7 +25,7 @@ export function target(e) {
   if (e.op === "firewall.mode") return "fwmode";
   if (e.op === "firewall.allow.add" || e.op === "firewall.allow.remove") return "fw " + e.key + " " + e.value;
   if (e.op === "option") return "option " + e.key;
-  if (e.op === "env.set" || e.op === "env.unset") return "env " + (e.key || "") + " " + e.name;
+  if (e.op === "env.set" || e.op === "env.unset") return "env " + (e.worktree || "") + " " + (e.key || "") + " " + e.name;
   if (e.op === "task.set" || e.op === "task.unset") return "task " + e.name;
   if (e.op === "task.fresh.add" || e.op === "task.fresh.remove") return "fresh " + e.name;
   if (e.op === "task.terminal.add" || e.op === "task.terminal.remove") return "terminal " + e.name;

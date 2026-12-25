@@ -55,6 +55,7 @@ test("target: a later edit of the same thing replaces the earlier", () => {
   assert.equal(target({ op: "task.terminal.add", name: "x" }), target({ op: "task.terminal.remove", name: "x" }));
   assert.notEqual(target({ op: "env.set", name: "A" }), target({ op: "env.set", name: "B" }));
   assert.notEqual(target({ op: "env.set", name: "A" }), target({ op: "env.set", key: "db", name: "A" }));
+  assert.notEqual(target({ op: "env.set", name: "A" }), target({ op: "env.set", worktree: "b", name: "A" }));
   assert.equal(target({ op: "env.set", key: "db", name: "A" }), target({ op: "env.unset", key: "db", name: "A" }));
   assert.equal(target({ op: "firewall.allow.add", key: "app", value: "h" }), "fw app h");
   assert.equal(target({ op: "nvim.set", key: "config_repo", value: "a" }), target({ op: "nvim.set", key: "config_repo" }));

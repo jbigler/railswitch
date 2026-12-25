@@ -374,21 +374,21 @@ func TestTaskSetUnset(t *testing.T) {
 }
 
 func TestEnvSetUnset(t *testing.T) {
-	got, err := SetEnv(edited, "", "A", "9")
+	got, err := SetEnv(edited, EnvOf{}, "A", "9")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := replaceOnce(t, edited, `A = "1"`, `A = "9"`); got != want {
 		t.Errorf("got\n%s", got)
 	}
-	got, err = SetEnv(edited, "", "C", "3")
+	got, err = SetEnv(edited, EnvOf{}, "C", "3")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := replaceOnce(t, edited, "B = \"2\"\n", "B = \"2\"\nC = \"3\"\n"); got != want {
 		t.Errorf("got\n%s", got)
 	}
-	got, err = UnsetEnv(edited, "", "A")
+	got, err = UnsetEnv(edited, EnvOf{}, "A")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,10 +396,10 @@ func TestEnvSetUnset(t *testing.T) {
 		t.Errorf("got\n%s", got)
 	}
 	mustDoc(t, got)
-	if _, err := UnsetEnv(edited, "", "NOPE"); err == nil {
+	if _, err := UnsetEnv(edited, EnvOf{}, "NOPE"); err == nil {
 		t.Error("unset of an absent name is not an error")
 	}
-	got, err = SetEnv(commented, "", "X", "1")
+	got, err = SetEnv(commented, EnvOf{}, "X", "1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,27 +411,62 @@ func TestEnvSetUnset(t *testing.T) {
 // A service's own env is its [services.<id>.env], made beside its table.
 func TestServiceEnvSetUnset(t *testing.T) {
 	in := "[services.db]\nmemory = \"1g\"\n\n[env]\nA = \"1\"\n"
-	set, err := SetEnv(in, "db", "A", "2")
+	set, err := SetEnv(in, EnvOf{Service: "db"}, "A", "2")
 	if want := in + "\n[services.db.env]\nA = \"2\"\n"; err != nil || set != want {
 		t.Fatalf("%v, got\n%s", err, set)
 	}
-	got, err := SetEnv(set, "db", "A", "3")
+	got, err := SetEnv(set, EnvOf{Service: "db"}, "A", "3")
 	if want := in + "\n[services.db.env]\nA = \"3\"\n"; err != nil || got != want {
 		t.Errorf("%v, got\n%s", err, got)
 	}
-	got, err = UnsetEnv(set, "db", "A")
+	got, err = UnsetEnv(set, EnvOf{Service: "db"}, "A")
 	if want := in + "\n[services.db.env]\n"; err != nil || got != want {
 		t.Errorf("%v, got\n%s", err, got)
 	}
-	if _, err := UnsetEnv(in, "db", "A"); err == nil {
+	if _, err := UnsetEnv(in, EnvOf{Service: "db"}, "A"); err == nil {
 		t.Error("[env]'s A was taken for the service's")
 	}
-	if _, err := SetEnv(in, "d.b", "A", "1"); err == nil {
+	if _, err := SetEnv(in, EnvOf{Service: "d.b"}, "A", "1"); err == nil {
 		t.Error("a bad service id is not an error")
 	}
 	for _, in := range []string{"[services.db]\nenv = { A = \"1\" }\n", "[services.db]\nenv.A = \"1\"\n", "[services]\ndb = { memory = \"1g\" }\n"} {
 		var be *BlockedError
-		if _, err := SetEnv(in, "db", "B", "2"); !errors.As(err, &be) || be.Line != 2 {
+		if _, err := SetEnv(in, EnvOf{Service: "db"}, "B", "2"); !errors.As(err, &be) || be.Line != 2 {
+			t.Errorf("%q: %v, want blocked at line 2", in, err)
+		}
+	}
+}
+
+// A worktree's env is its own table, beside its versions; another
+// worktree's tables and another form of its other keys are left alone.
+func TestWorktreeEnvSetUnset(t *testing.T) {
+	in := "[worktrees]\nb.versions.postgres = \"17\"\n\n[worktrees.feat.versions]\npostgres = \"18\"\n"
+	all, err := SetEnv(in, EnvOf{Worktree: "feat"}, "A", "1")
+	if want := in + "\n[worktrees.feat.env]\nA = \"1\"\n"; err != nil || all != want {
+		t.Fatalf("%v, got\n%s", err, all)
+	}
+	db := EnvOf{"feat", "db"}
+	both, err := SetEnv(all, db, "A", "2")
+	if want := all + "\n[worktrees.feat.services.db.env]\nA = \"2\"\n"; err != nil || both != want {
+		t.Fatalf("%v, got\n%s", err, both)
+	}
+	p, err := Parse([]byte(both))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := p.Worktrees["feat"]; o.Versions["postgres"] != "18" || o.Env["A"] != "1" || o.Services["db"].Env["A"] != "2" {
+		t.Errorf("parsed %+v", o)
+	}
+	got, err := UnsetEnv(both, db, "A")
+	if want := all + "\n[worktrees.feat.services.db.env]\n"; err != nil || got != want {
+		t.Errorf("%v, got\n%s", err, got)
+	}
+	if _, err := SetEnv(in, EnvOf{Worktree: "Bad Slug"}, "A", "1"); err == nil {
+		t.Error("a bad slug is not an error")
+	}
+	for _, in := range []string{"[worktrees.feat]\nenv = { A = \"1\" }\n", "[worktrees]\nfeat = { }\n", "[worktrees]\nfeat.env.A = \"1\"\n"} {
+		var be *BlockedError
+		if _, err := SetEnv(in, EnvOf{Worktree: "feat"}, "B", "2"); !errors.As(err, &be) || be.Line != 2 {
 			t.Errorf("%q: %v, want blocked at line 2", in, err)
 		}
 	}
@@ -540,11 +575,11 @@ func TestEditBlockedShapes(t *testing.T) {
 		do   func(string) (string, error)
 		line int
 	}{
-		{"inline env set", inline, func(d string) (string, error) { return SetEnv(d, "", "Y", "2") }, 2},
-		{"inline env unset", inline, func(d string) (string, error) { return UnsetEnv(d, "", "X") }, 2},
+		{"inline env set", inline, func(d string) (string, error) { return SetEnv(d, EnvOf{}, "Y", "2") }, 2},
+		{"inline env unset", inline, func(d string) (string, error) { return UnsetEnv(d, EnvOf{}, "X") }, 2},
 		{"inline options", "schema = 1\noptions = { cache = \"valkey@1\" }\n", func(d string) (string, error) { return SetOption(d, "cache", "none", true) }, 2},
 		{"dotted options", "schema = 1\noptions.cache = \"valkey@1\"\n", func(d string) (string, error) { return SetOption(d, "cache", "x@1", true) }, 2},
-		{"dotted env", "schema = 1\nenv.X = \"1\"\n", func(d string) (string, error) { return SetEnv(d, "", "Y", "1") }, 2},
+		{"dotted env", "schema = 1\nenv.X = \"1\"\n", func(d string) (string, error) { return SetEnv(d, EnvOf{}, "Y", "1") }, 2},
 		{"inline links add", links, func(d string) (string, error) { return AddLink(d, "B", "u") }, 2},
 		{"inline links remove", links, func(d string) (string, error) { return RemoveLink(d, "A") }, 2},
 		{"hide_links not an array", "schema = 1\nhide_links = \"A\"\n", func(d string) (string, error) { return HideLink(d, "B") }, 2},
@@ -567,7 +602,7 @@ func TestEditBlockedShapes(t *testing.T) {
 
 func TestEditQuotesValues(t *testing.T) {
 	val := "a\"b\\c{x}\tz" // a newline is a Validate error, not an edit's
-	got, err := SetEnv(edited, "", "Q", val)
+	got, err := SetEnv(edited, EnvOf{}, "Q", val)
 	if err != nil {
 		t.Fatal(err)
 	}

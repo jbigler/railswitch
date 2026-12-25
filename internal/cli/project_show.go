@@ -20,22 +20,26 @@ import (
 // projectDoc is `project show --json`: what the settings page needs in one
 // read (docs/json.md).
 type projectDoc struct {
-	Prefix     string        `json:"prefix"`
-	Name       string        `json:"name"`
-	Repo       string        `json:"repo"`
-	BaseBranch string        `json:"base_branch"`
-	Hash       string        `json:"hash"`
-	File       string        `json:"file"` // the raw editor's text
-	Pack       packRow       `json:"pack"`
-	Firewall   firewallRow   `json:"firewall"`
-	Hooks      hooksRow      `json:"hooks"`
-	Agents     []agentRow    `json:"agents"` // by name, never null
-	Options    []optionRow   `json:"options"`
-	AddChoices []string      `json:"add_choices"` // the options a new extra key (D81) can take
-	Used       []string      `json:"used"`        // the stack's pack, option and agent refs
-	Env        []envPair     `json:"env"`
-	Links      []linkRow     `json:"links"`
-	Tasks      []render.Task `json:"tasks"` // render.MergeTasks, hidden pack tasks too (D156)
+	Prefix     string      `json:"prefix"`
+	Name       string      `json:"name"`
+	Repo       string      `json:"repo"`
+	BaseBranch string      `json:"base_branch"`
+	Hash       string      `json:"hash"`
+	File       string      `json:"file"` // the raw editor's text
+	Pack       packRow     `json:"pack"`
+	Firewall   firewallRow `json:"firewall"`
+	Hooks      hooksRow    `json:"hooks"`
+	Agents     []agentRow  `json:"agents"` // by name, never null
+	Options    []optionRow `json:"options"`
+	AddChoices []string    `json:"add_choices"` // the options a new extra key (D81) can take
+	Used       []string    `json:"used"`        // the stack's pack, option and agent refs
+	Env        []envPair   `json:"env"`
+	// Versions is [versions], and Worktrees each [worktrees.<slug>], by
+	// slug, removed worktrees' too (D328).
+	Versions  map[string]string `json:"versions"`
+	Worktrees []worktreeRow     `json:"worktrees"`
+	Links     []linkRow         `json:"links"`
+	Tasks     []render.Task     `json:"tasks"` // render.MergeTasks, hidden pack tasks too (D156)
 	// Nvim is [tools.nvim] (D54, D246); nil: the project has no nvim.
 	Nvim *nvimRow `json:"nvim"`
 	// Tools are the tool services, each with when it starts (D248).
@@ -101,6 +105,27 @@ type envPair struct {
 	Service string `json:"service"`
 	Name    string `json:"name"`
 	Value   string `json:"value"`
+}
+
+// worktreeRow is what one worktree sets apart from the project.
+type worktreeRow struct {
+	Slug     string            `json:"slug"`
+	Versions map[string]string `json:"versions"`
+	Env      []envPair         `json:"env"`
+}
+
+// envPairs are every service's variables, then each service's own.
+func envPairs(all map[string]string, own map[string]map[string]string) []envPair {
+	out := []envPair{}
+	for _, name := range slices.Sorted(maps.Keys(all)) {
+		out = append(out, envPair{"", name, all[name]})
+	}
+	for _, id := range slices.Sorted(maps.Keys(own)) {
+		for _, name := range slices.Sorted(maps.Keys(own[id])) {
+			out = append(out, envPair{id, name, own[id][name]})
+		}
+	}
+	return out
 }
 
 type linkRow struct {
@@ -236,7 +261,7 @@ func buildProjectDoc(w *workspace.Workspace, data []byte) projectDoc {
 	p, st := w.Project, w.Stack
 	d := projectDoc{
 		Prefix: p.Project.Prefix, Name: p.Project.Name, Repo: p.Project.Repo, BaseBranch: p.Project.BaseBranch,
-		Hash: workspace.Hash(data), File: string(data), Options: []optionRow{}, Env: []envPair{}, Links: []linkRow{},
+		Hash: workspace.Hash(data), File: string(data), Options: []optionRow{}, Links: []linkRow{},
 	}
 	unset := *p
 	unset.Firewall.Mode = ""
@@ -279,13 +304,21 @@ func buildProjectDoc(w *workspace.Workspace, data []byte) projectDoc {
 		}
 		d.Options = append(d.Options, optionRow{Key: key, Slot: slot, Ref: ref, Choices: choices(opts, key, slot, ref)})
 	}
-	for _, name := range slices.Sorted(maps.Keys(p.Env)) {
-		d.Env = append(d.Env, envPair{"", name, p.Env[name]})
+	own := map[string]map[string]string{}
+	for id, s := range p.Services {
+		own[id] = s.Env
 	}
-	for _, id := range slices.Sorted(maps.Keys(p.Services)) {
-		for _, name := range slices.Sorted(maps.Keys(p.Services[id].Env)) {
-			d.Env = append(d.Env, envPair{id, name, p.Services[id].Env[name]})
+	d.Env = envPairs(p.Env, own)
+	d.Versions, d.Worktrees = map[string]string{}, []worktreeRow{}
+	maps.Copy(d.Versions, p.Versions)
+	for _, slug := range slices.Sorted(maps.Keys(p.Worktrees)) {
+		o, own := p.Worktrees[slug], map[string]map[string]string{}
+		for id, s := range o.Services {
+			own[id] = s.Env
 		}
+		r := worktreeRow{Slug: slug, Versions: map[string]string{}, Env: envPairs(o.Env, own)}
+		maps.Copy(r.Versions, o.Versions)
+		d.Worktrees = append(d.Worktrees, r)
 	}
 	for _, l := range p.Links {
 		d.Links = append(d.Links, linkRow{Label: l.Label, URL: l.URL, From: "project"})

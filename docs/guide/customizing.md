@@ -31,7 +31,21 @@ The page has a section for each of these; click its heading to open it:
 **Edit project.toml**, in the **Project file** menu, opens the whole file in an
 editor, for anything without a control. It's checked before it's saved.
 
-To try another version of the database in one worktree, add this there, then
+Everything has a command too: `railswitch settings preview` and `settings
+apply` take the same edits as JSON; `project show` and `project write`
+read and write the whole file.
+
+## One worktree's own settings
+
+A worktree's **Settings** tab sets variables for that worktree alone, for
+every service or for one. They win over the project's, which the tab lists
+below: **Override** starts from one of them. Changes are staged and applied as
+on the project's Settings page, and the worktree needs a restart to get them.
+Removing the worktree leaves them in `project.toml`, so a new worktree of the
+same name gets them again.
+
+The tab shows the pinned versions too, but they are changed in the project file. To try another version of the database in one worktree, add
+this there (**Edit project.toml**, in Settings' **Project file** menu), then
 bring that worktree up again:
 
 ```toml
@@ -42,10 +56,6 @@ postgres = "18"
 It gets a new, separate database, filled from the project's starting data. Its
 old one stays, and is back when you remove the lines. Don't make starting data
 from that worktree (`db dump`): an older server may not read it.
-
-Everything has a command too: `railswitch settings preview` and `settings
-apply` take the same edits as JSON; `project show` and `project write`
-read and write the whole file.
 
 ## Services you start yourself
 

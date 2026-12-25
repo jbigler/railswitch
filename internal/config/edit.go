@@ -690,10 +690,15 @@ func SetPack(data, ref string) (string, error) {
 	return d.setValue(s, QuoteString(ref)), nil
 }
 
-// SetEnv sets name to value in [env], or in [services.<service>.env] when
-// service isn't "".
-func SetEnv(data, service, name, value string) (string, error) {
-	d, table, err := parseEnv(data, service)
+// EnvOf says whose env an edit changes: a service's own ("": every
+// service's but deps), in one worktree ("": in all of them). Its table is
+// [env], [services.<id>.env], [worktrees.<slug>.env] or
+// [worktrees.<slug>.services.<id>.env].
+type EnvOf struct{ Worktree, Service string }
+
+// SetEnv sets name to value in of's table.
+func SetEnv(data string, of EnvOf, name, value string) (string, error) {
+	d, table, err := parseEnv(data, of)
 	if err != nil {
 		return "", err
 	}
@@ -703,20 +708,24 @@ func SetEnv(data, service, name, value string) (string, error) {
 	return d.insertKey(table, keyTOML(name), QuoteString(value)), nil
 }
 
-// parseEnv is data and the path of the env table SetEnv and UnsetEnv edit.
-func parseEnv(data, service string) (*doc, []string, error) {
-	if service == "" {
-		d, err := parseEdit(data, "env", false, false)
-		return d, []string{"env"}, err
+// parseEnv is data and the path of of's table.
+func parseEnv(data string, of EnvOf) (*doc, []string, error) {
+	var table []string
+	if of.Worktree != "" {
+		if s, err := naming.Sanitize(of.Worktree); err != nil || s != of.Worktree {
+			return nil, nil, fmt.Errorf("worktrees.%s: not a worktree slug", of.Worktree)
+		}
+		table = append(table, "worktrees", of.Worktree)
 	}
-	d, err := parseService(data, service)
-	if err != nil {
-		return nil, nil, err
+	if of.Service != "" {
+		if err := naming.ValidService(of.Service); err != nil {
+			return nil, nil, fmt.Errorf("services.%s: %w", of.Service, err)
+		}
+		table = append(table, "services", of.Service)
 	}
-	if s := d.find([]string{"services", service}, "env"); s != nil {
-		return nil, nil, &BlockedError{d.line(s.start), "services." + service + ".env is an inline table, not a [services." + service + ".env] table"}
-	}
-	return d, []string{"services", service, "env"}, nil
+	table = append(table, "env")
+	d, err := parseTable(data, table)
+	return d, table, err
 }
 
 // SetTemplateSHA sets [template] sha256 to sha (template check --accept,
@@ -736,10 +745,9 @@ func SetTemplateSHA(data, sha string) (string, error) {
 	return d.insertKey(table, "sha256", QuoteString(sha)), nil
 }
 
-// UnsetEnv removes name from the table SetEnv sets it in; an absent name
-// is an error.
-func UnsetEnv(data, service, name string) (string, error) {
-	d, table, err := parseEnv(data, service)
+// UnsetEnv removes name from of's table; an absent name is an error.
+func UnsetEnv(data string, of EnvOf, name string) (string, error) {
+	d, table, err := parseEnv(data, of)
 	if err != nil {
 		return "", err
 	}
@@ -1062,32 +1070,28 @@ func (d *doc) insertTop(line string) string {
 	return insertAt(d.data, at, line)
 }
 
-// parseService parses data to edit [services.<id>]. Every statement about
-// services.<id> must be a [services.<id>] or [services.<id>.env] header or
-// a plain key under one; an inline table or a dotted key is blocked.
-func parseService(data, id string) (*doc, error) {
-	if err := naming.ValidService(id); err != nil {
-		return nil, fmt.Errorf("services.%s: %w", id, err)
-	}
+// parseTable parses data to edit the keys of table, a path. The table, those
+// it is in and those in it must be plain [a.b] headers with plain keys: an
+// inline table, a dotted key into it or an array of tables is blocked.
+func parseTable(data string, table []string) (*doc, error) {
 	d, err := parseDoc(data)
 	if err != nil {
 		return nil, fmt.Errorf("project.toml: %w", err)
 	}
+	under := func(path, of []string) bool { return len(path) >= len(of) && slices.Equal(path[:len(of)], of) }
 	for _, s := range d.stmts {
-		if len(s.path) == 0 || s.path[0] != "services" {
-			continue
-		}
 		var plain bool
 		switch {
-		case len(s.path) < 2 || s.path[1] != id: // another service's, or a bare [services]
+		case !under(s.path, table) && !under(table, s.path): // about something else
 			plain = true
 		case s.header:
-			plain = !s.array && (len(s.path) == 2 || len(s.path) == 3 && s.path[2] == "env")
+			plain = !s.array
 		default:
-			plain = len(s.table) >= 2 && s.table[1] == id && len(s.key) == 1
+			plain = under(s.table, table) && len(s.key) == 1
 		}
 		if !plain {
-			return nil, &BlockedError{d.line(s.start), "services." + id + " is not a plain [services." + id + "] table with plain keys (an inline table, a dotted key or another table form)"}
+			name := strings.Join(table, ".")
+			return nil, &BlockedError{d.line(s.start), name + " is not a plain [" + name + "] table with plain keys (an inline table, a dotted key or another table form)"}
 		}
 	}
 	return d, nil
@@ -1100,11 +1104,14 @@ func SetServiceStart(data, id, value string) (string, error) {
 	if !slices.Contains(ServiceStarts, value) {
 		return "", fmt.Errorf("services.%s.start: %q must be \"up\" or \"on-demand\"", id, value)
 	}
-	d, err := parseService(data, id)
+	if err := naming.ValidService(id); err != nil {
+		return "", fmt.Errorf("services.%s: %w", id, err)
+	}
+	table := []string{"services", id}
+	d, err := parseTable(data, table)
 	if err != nil {
 		return "", err
 	}
-	table := []string{"services", id}
 	s := d.find(table, "start")
 	switch {
 	case value == "up" && s == nil:

@@ -351,42 +351,55 @@ func dumps(ws *workspace.Workspace, svc string) bool {
 	})
 }
 
-// envReasons name the app's env vars, in any registered worktree, that next
-// drops or changes, and those of a service whose own env was edited, new
-// ones too: a new PGDATA moves a database's data (D327).
+// envReasons name the env vars, in any registered worktree, that next drops
+// or changes: the app's, and those of a service whose own env was edited,
+// new ones too (D327). For any other data service only what its option sets
+// and project.toml replaces counts: a PGDATA set for every service moves the
+// database's data.
 func envReasons(cur, next *rendered) []string {
 	app := cur.ws.Project.Stack.App
-	was, now := cur.ws.Project.Services, next.ws.Project.Services
-	svcs := []string{app}
-	for _, s := range cur.m.Services {
-		if s.ID != app && !maps.Equal(was[s.ID].Env, now[s.ID].Env) {
-			svcs = append(svcs, s.ID)
-		}
-	}
+	was, now := cur.ws.Project, next.ws.Project
 	var reasons []string
-	for i := range cur.ins {
-		for _, svc := range svcs {
-			before, after := map[string]string{}, map[string]string{}
-			for _, v := range next.ins[i].Env[svc] {
-				after[v.Name] = v.Value
+	for i, wt := range cur.m.Inputs.Worktrees {
+		for _, s := range cur.m.Services {
+			edited := !maps.Equal(was.Services[s.ID].Env, now.Services[s.ID].Env) ||
+				!maps.Equal(was.Worktrees[wt.Slug].Services[s.ID].Env, now.Worktrees[wt.Slug].Services[s.ID].Env)
+			if s.ID != app && !edited && s.Role != render.RoleData {
+				continue
 			}
-			for _, v := range cur.ins[i].Env[svc] {
-				before[v.Name] = v.Value
-				switch val, ok := after[v.Name]; {
+			before, after := map[string]render.EnvVar{}, map[string]render.EnvVar{}
+			for _, v := range next.ins[i].Env[s.ID] {
+				after[v.Name] = v
+			}
+			for _, v := range cur.ins[i].Env[s.ID] {
+				before[v.Name] = v
+				to, ok := after[v.Name]
+				if s.ID != app && !edited && !(ok && max(v.Layer, to.Layer) > render.LayerOption && optionSets(cur.ws, s.ID, v.Name)) {
+					continue
+				}
+				switch {
 				case !ok:
-					reasons = appendNew(reasons, v.Name+" is no longer given to "+svc)
-				case val != v.Value:
-					reasons = appendNew(reasons, v.Name+" changes for "+svc)
+					reasons = appendNew(reasons, v.Name+" is no longer given to "+s.ID)
+				case to.Value != v.Value:
+					reasons = appendNew(reasons, v.Name+" changes for "+s.ID)
 				}
 			}
-			for _, v := range next.ins[i].Env[svc] {
-				if _, ok := before[v.Name]; !ok && svc != app {
-					reasons = appendNew(reasons, v.Name+" is now given to "+svc)
+			for _, v := range next.ins[i].Env[s.ID] {
+				if _, ok := before[v.Name]; !ok && edited && s.ID != app {
+					reasons = appendNew(reasons, v.Name+" is now given to "+s.ID)
 				}
 			}
 		}
 	}
 	return reasons
+}
+
+// optionSets reports whether service svc's option sets name in its [env].
+func optionSets(ws *workspace.Workspace, svc, name string) bool {
+	return slices.ContainsFunc(ws.Stack.Options, func(ch *pack.Chosen) bool {
+		_, ok := ch.Option.Env[name]
+		return ch.Service == svc && ok
+	})
 }
 
 // fwWho are the containers each allow list lets out.

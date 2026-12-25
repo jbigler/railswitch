@@ -27,6 +27,8 @@ var projectShowJSON = `{"prefix":"ftest","name":"Ftest App","repo":"git@github.c
   {"key":"analytics","slot":false,"ref":"stats@1","choices":["stats@1","none"]}],
  "add_choices":["kv@1","stats@1","local:kv2@1"],
  "env":[{"service":"","name":"BIND","value":"0.0.0.0"},{"service":"db","name":"PGTZ","value":"UTC"}],
+ "versions":{"postgres":"16","redis":"8"},
+ "worktrees":[{"slug":"b","versions":{"postgres":"18"},"env":[{"service":"","name":"BIND","value":"127.0.0.1"}]}],
  "links":[
   {"label":"Flipper","url":"{worktree.host}/flipper","from":"project","hidden":false},
   {"label":"Mailer previews","url":"{worktree.host}/rails/mailers","from":"pack web@1","hidden":true}],
@@ -760,17 +762,44 @@ func TestSettingsFold(t *testing.T) {
 // A variable's title names the service it is for, and its old value is
 // that service's own.
 func TestEnvEditTitle(t *testing.T) {
-	show := projectShow{Env: []envRow{{Name: "A", Value: "1"}, {Service: "db", Name: "A", Value: "2"}}}
+	show := projectShow{Env: []envRow{{Name: "A", Value: "1"}, {Service: "db", Name: "A", Value: "2"}},
+		Worktrees: []worktreeOverride{{Slug: "b", Env: []envRow{{Name: "A", Value: "4"}}}}}
 	for want, e := range map[string]edit{
-		`Env A: "1" → "3"`:          {Op: "env.set", Name: "A", Value: "3"},
-		`Env A for db: "2" → "3"`:   {Op: "env.set", Key: "db", Name: "A", Value: "3"},
-		`Env A for web: added, "3"`: {Op: "env.set", Key: "web", Name: "A", Value: "3"},
-		`Env A for db: removed`:     {Op: "env.unset", Key: "db", Name: "A"},
+		`Env A: "1" → "3"`:              {Op: "env.set", Name: "A", Value: "3"},
+		`Env A for db: "2" → "3"`:       {Op: "env.set", Key: "db", Name: "A", Value: "3"},
+		`Env A for web: added, "3"`:     {Op: "env.set", Key: "web", Name: "A", Value: "3"},
+		`Env A in b: "4" → "3"`:         {Op: "env.set", Worktree: "b", Name: "A", Value: "3"},
+		`Env A for db in b: added, "3"`: {Op: "env.set", Worktree: "b", Key: "db", Name: "A", Value: "3"},
+		`Env A for db: removed`:         {Op: "env.unset", Key: "db", Name: "A"},
 	} {
 		if got := editTitle(show, e); got != want {
 			t.Errorf("%q, want %q", got, want)
 		}
 	}
+}
+
+// The worktree's Settings tab (D328): its own variables to edit, the
+// project's to override unless it did, and both sides' pinned versions.
+func TestWorktreeSettingsPanel(t *testing.T) {
+	f := settingsFixture(t)
+	w := f.do(req("GET", "/p/ftest/b/settings-panel", nil))
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	body := w.Body.String()
+	contains(t, "panel", body,
+		`<tr class="env" data-worktree="b" data-service="" data-name="BIND" data-value="127.0.0.1">`,
+		`<input type="hidden" name="worktree" value="b">`, `<option>db</option>`,
+		`replaced here`, `data-env-override data-name="PGTZ" data-value="UTC" data-service="db"`,
+		`<td class="mono">postgres</td><td><b class="mono">18</b></td><td class="mono">16</td>`,
+		`<td class="mono">redis</td><td><span class="muted">as the project</span></td><td class="mono">8</td>`,
+		`href="/p/ftest/settings/file"`)
+	if strings.Contains(body, `data-env-override data-name="BIND"`) {
+		t.Error("BIND is replaced here, and still offered")
+	}
+	noCSPViolation(t, "panel", body)
+	contains(t, "page", f.do(req("GET", "/p/ftest/b", nil)).Body.String(),
+		`data-tab="settings"`, `<section id="wtset"`, `<section id="staged"`, `data-preview="/p/ftest/settings/preview"`)
 }
 
 // The staged bar's title line carries the strongest warning of its cards,

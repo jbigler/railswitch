@@ -41,6 +41,9 @@ POSTGRES_PASSWORD = "{generated.DB_PASSWORD}"
 # [services.db.env] POSTGRES_DB = "" (the image then creates only postgres).
 POSTGRES_DB = "{db}"
 PGTZ = "{env.TZ}"
+# Where the volume below is mounted. The image's default up to 17; from 18 on
+# its default is elsewhere, and it refuses to start with a mount here.
+PGDATA = "/var/lib/postgresql/data"
 
 [dump]                  # C3: railswitch db dump writes its stdout to <workspace>/db-dumps/<file>
 # Every database the app created in the server, not only {db}: a Rails

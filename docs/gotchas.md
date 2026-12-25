@@ -17,6 +17,7 @@ Render lints (`internal/render/lint.go`) check the rendered unit files; each row
 | Shared objects need a separator that per-worktree names can't produce | Shared objects are `<prefix>_<what>` (D6). Lint `shared-underscore` checks `Volume=` sources |
 | Host ports bound beyond 127.0.0.1 let the LAN reach every worktree, VNC without a password included | Lint `loopback-publish` |
 | `k8s-file` keeps container stdout out of the journal, but oneshots log to the journal | `logs` reads a oneshot's unit journal and `podman logs` for the rest (`internal/lifecycle/logs.go`) |
+| The postgres image from 18 on keeps its data in `/var/lib/postgresql/<major>/docker`, and exits when something is mounted at the old `/var/lib/postgresql/data` | `postgres@1` sets `PGDATA` to where its volume is mounted, the default up to 17 (`TestWorktreeVersionOverride`) |
 
 ## Firewall
 

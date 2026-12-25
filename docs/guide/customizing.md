@@ -29,6 +29,18 @@ The page has a section for each of these; click its heading to open it:
 **Edit project.toml**, in the **Project file** menu, opens the whole file in an
 editor, for anything without a control. It's checked before it's saved.
 
+To try another version of the database in one worktree, add this there, then
+bring that worktree up again:
+
+```toml
+[worktrees.pg18-trial.versions]
+postgres = "18"
+```
+
+It gets a new, separate database, filled from the project's starting data. Its
+old one stays, and is back when you remove the lines. Don't make starting data
+from that worktree (`db dump`): an older server may not read it.
+
 Everything has a command too: `railswitch settings preview` and `settings
 apply` take the same edits as JSON; `project show` and `project write`
 read and write the whole file.

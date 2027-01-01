@@ -14,6 +14,7 @@ import (
 	"github.com/jbigler/railswitch/internal/config"
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/podman"
+	"github.com/jbigler/railswitch/internal/render"
 )
 
 // Remove tears down the worktree target names (see resolve) and removes
@@ -67,7 +68,7 @@ func (m *Manager) Remove(ctx context.Context, target string, force bool) error {
 	} else {
 		fmt.Fprintf(m.Out, "worktree %s is not registered: no containers to remove\n", w.Slug)
 	}
-	for _, d := range []string{"env", "status", "restore-pending", "create-pending", "whiteboard", "snapshots", "tests", "queue", "requests", "attachments", "agent-base"} { // whiteboard: D151, snapshots: D157, tests: D158, queue: D159 (before D300), requests: D300, attachments: D256
+	for _, d := range slugDirs {
 		if err := os.RemoveAll(filepath.Join(m.WS, ".railswitch", d, w.Slug)); err != nil {
 			return err
 		}
@@ -114,18 +115,37 @@ func (m *Manager) Remove(ctx context.Context, target string, force bool) error {
 	return podman.Systemd{R: m.R}.DaemonReload(ctx)
 }
 
+// slugDirs are the .railswitch dirs whose <dir>/<slug> goes with the
+// worktree. whiteboard: D151, snapshots: D157, tests: D158, queue: D159
+// (before D300), requests: D300, attachments: D256.
+var slugDirs = []string{"env", "status", "restore-pending", "create-pending", "whiteboard", "snapshots", "tests", "queue", "requests", "attachments", "agent-base"}
+
 // homeDirs are the .railswitch dirs that hold a worktree's homes, each in
 // <dir>/<slug> (render's homeDir and agentHomeDir).
 var homeDirs = []string{"home", "agent-home"}
 
-// teardown stops slug's units and removes its containers, per-worktree
-// volumes and dev network, each by its exact name. The units are reloaded
-// first, so that every rendered unit is loaded and stop finds it.
+// teardown stops slug's units and removes its containers, dev network and
+// per-worktree volumes, each by its exact name.
 func (m *Manager) teardown(ctx context.Context, slug string) error {
 	names, err := m.Names(slug)
 	if err != nil {
 		return err
 	}
+	if err := m.stop(ctx, names); err != nil {
+		return err
+	}
+	for _, v := range names.Volumes {
+		if err := (podman.Podman{R: m.R}).RemoveVolume(ctx, v); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// stop stops a worktree's units and removes its containers and dev network;
+// its volumes stay. The units are reloaded first, so that every rendered
+// unit is loaded and stop finds it.
+func (m *Manager) stop(ctx context.Context, names render.Names) error {
 	sd, pm := podman.Systemd{R: m.R}, podman.Podman{R: m.R}
 	if len(names.Units) > 0 {
 		if err := sd.DaemonReload(ctx); err != nil {
@@ -137,11 +157,6 @@ func (m *Manager) teardown(ctx context.Context, slug string) error {
 	}
 	for _, c := range names.Containers {
 		if err := pm.RemoveContainer(ctx, c); err != nil {
-			return err
-		}
-	}
-	for _, v := range names.Volumes {
-		if err := pm.RemoveVolume(ctx, v); err != nil {
 			return err
 		}
 	}

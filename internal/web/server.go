@@ -118,6 +118,7 @@ func New(c Config) *Server {
 	m.HandleFunc("POST /ttys/{id}/end", s.ttyEnd)
 	m.HandleFunc("GET /events", s.events)
 	m.HandleFunc("GET /p/{prefix}/{slug}/remove", s.removeDialog)
+	m.HandleFunc("GET /p/{prefix}/{slug}/rename", s.renameDialog)
 	m.HandleFunc("GET /p/{prefix}/{slug}/down", s.downDialog)
 	m.HandleFunc("GET /p/{prefix}/{slug}/tasks", s.tasksDialog)
 	m.HandleFunc("GET /p/{prefix}/palette", s.tasksDialog) // no worktree: pages and worktrees only
@@ -163,6 +164,7 @@ func New(c Config) *Server {
 	m.HandleFunc("POST /p/{prefix}/{slug}/agent-setup", s.agentSetup)
 	m.HandleFunc("POST /p/{prefix}/{slug}/agent-update", s.agentUpdate)
 	m.HandleFunc("POST /p/{prefix}/{slug}/remove", s.remove)
+	m.HandleFunc("POST /p/{prefix}/{slug}/rename", s.rename)
 	m.HandleFunc("POST /p/{prefix}/{slug}/down", s.down)
 	m.HandleFunc("POST /p/{prefix}/{slug}/stack/switch", s.stackSwitch)
 	m.HandleFunc("POST /p/{prefix}/{slug}/stack/checkout", s.stackCheckout)
@@ -477,6 +479,21 @@ func (s *Server) removeDialog(w http.ResponseWriter, r *http.Request) {
 	// A board that can't be read is no reason to hold up the dialog.
 	board, _ := readBoard(r.Context(), s.c.CLI, p.Workspace, wt.Slug)
 	s.html(w, http.StatusOK, "remove", removeView{Slug: wt.Slug, Dir: rows[i].Dir, Dirty: rows[i].Dirty, Board: board.Hash != "", URL: "/p/" + p.Prefix + "/" + wt.Slug + "/remove"})
+}
+
+// renameDialog asks for a worktree's new name and says what the rename does.
+func (s *Server) renameDialog(w http.ResponseWriter, r *http.Request) {
+	p, wt, ok := s.lookup(w, r)
+	if !ok {
+		return
+	}
+	if wt.Base {
+		http.Error(w, "the base worktree can't be renamed", http.StatusUnprocessableEntity)
+		return
+	}
+	s.html(w, http.StatusOK, "rename", renameView{
+		Slug: wt.Slug, Prefix: p.Prefix, URL: worktreePath(p, wt.Slug) + "/rename", Running: wt.State != "stopped", MaxLen: naming.SlugMaxLen,
+	})
 }
 
 // downDialog confirms down: what it deletes, and a snapshot first when the
@@ -972,6 +989,29 @@ func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
 		argv = append(argv, "--force")
 	}
 	s.start(w, r, jobs.Spec{Project: p.Prefix, Slug: wt.Slug, Label: "remove", Dir: p.Workspace, Argv: append(argv, wt.Slug)}, nil, "/p/"+p.Prefix)
+}
+
+// rename runs wt rename (D336); a worktree that is not stopped starts again
+// under its new name.
+func (s *Server) rename(w http.ResponseWriter, r *http.Request) {
+	p, wt, ok := s.lookup(w, r)
+	if !ok {
+		return
+	}
+	if wt.Base {
+		http.Error(w, "the base worktree can't be renamed", http.StatusUnprocessableEntity)
+		return
+	}
+	name := r.PostFormValue("name")
+	if badName(name) {
+		http.Error(w, "bad worktree name", http.StatusUnprocessableEntity)
+		return
+	}
+	argv := []string{s.c.Exe, "-C", p.Workspace, "wt", "rename"}
+	if wt.State != "stopped" {
+		argv = append(argv, "--up")
+	}
+	s.start(w, r, jobs.Spec{Project: p.Prefix, Slug: wt.Slug, Label: "rename to " + name, Dir: p.Workspace, Argv: append(argv, wt.Slug, name)}, nil, "/p/"+p.Prefix)
 }
 
 // down runs down --yes: the dialog was the confirmation.

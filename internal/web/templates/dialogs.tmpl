@@ -23,6 +23,15 @@
 {{end}}<div class="btns"><button type="button" class="ln" data-cancel>Cancel</button><button class="ln danger">Remove</button></div>
 </form>{{end}}
 
+{{define "rename"}}<form method="post" action="{{.URL}}" data-post data-close data-renamed="/p/{{.Prefix}}/">
+<h2>Rename {{.Slug}}</h2>
+<label>New name <input name="name" value="{{.Slug}}" required autofocus autocomplete="off" spellcheck="false" maxlength="{{.MaxLen}}" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lowercase letters and digits, with single dashes between them" class="mono" aria-describedby="rename-rule"></label>
+<p class="note" id="rename-rule">Lowercase letters, digits and dashes.</p>
+<p>Its folder, containers, database and settings get the new name, and its address becomes <code>http://&lt;name&gt;.{{.Prefix}}.localhost</code>. Its git branch keeps its name.</p>
+{{if .Running}}<p>It stops for this, with its agents, and starts again after. A large database takes longer to copy.</p>
+{{end}}<div class="btns"><button type="button" class="ln" data-cancel>Cancel</button><button class="ln main">Rename</button></div>
+</form>{{end}}
+
 {{define "down"}}<form method="post" action="{{.URL}}" class="remove" data-post data-close>
 <h2>Take {{.Slug}} down?</h2>
 <p>This stops it and deletes:</p>

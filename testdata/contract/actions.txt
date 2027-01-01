@@ -110,6 +110,7 @@
 ["-C","/ws/ftest","wt","add","--name","x","--up","jb/x"]
 ["-C","/ws/ftest","wt","add","jb/x"]
 ["-C","/ws/ftest","wt","add","jb/y"]
+["-C","/ws/ftest","wt","rename","--up","b","new-b"]
 ["-C","/ws/ftest","wt","rm","--force","b"]
 ["-C","/ws/ftest","wt","rm","b"]
 ["library","add","file:///srv/lib","--alias","b","--branch","release/1"]

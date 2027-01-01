@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -160,6 +161,15 @@ func Retire(path, worktree string, now time.Time) error {
 		return nil
 	}
 	return update(path, func(f *file) bool { return f.retire(worktree, now) })
+}
+
+// Rename moves worktree from's rows and counters to the name to, under the
+// file's lock (D336).
+func Rename(path, from, to string) error {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return update(path, func(f *file) bool { return f.rename(from, to) })
 }
 
 // update changes the file at path with change, under its lock; change
@@ -315,6 +325,29 @@ func (f *file) retire(worktree string, now time.Time) bool {
 			changed = true
 		}
 		f.add(r) // merges a row of a worktree of that name removed earlier today
+	}
+	return changed
+}
+
+func (f *file) rename(from, to string) bool {
+	changed := false
+	for k, l := range maps.Clone(f.Last) {
+		rest, ok := strings.CutPrefix(k, from+"/")
+		if !ok {
+			continue
+		}
+		f.Last[to+"/"+rest], changed = l, true
+		if !strings.Contains(rest, "/") { // one with a session stays too, for retire's reason
+			delete(f.Last, k)
+		}
+	}
+	days := f.Days
+	f.Days = nil
+	for _, r := range days {
+		if r.Worktree == from && !r.Removed {
+			r.Worktree, changed = to, true
+		}
+		f.add(r)
 	}
 	return changed
 }

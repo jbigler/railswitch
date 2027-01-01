@@ -195,8 +195,8 @@ checkboxes wrap under its command together, and an add row wraps.
   - **From 1600 px** (D313) the list stands beside the worktree shown, on
     the left, under the header, and scrolls on its own. Its rows are
     compact, so a dozen and more fit: two lines for a running worktree
-    (name; what its agent does or waits on, and its PR's number and
-    checks), one for a stopped one, and four icon buttons. The one shown
+    (name; what its agent does or waits on, and its PR's checks,
+    D330), one for a stopped one, and four icon buttons. The one shown
     is outlined. **Hide** folds the list into a row of tabs over the
     worktree, which then has the whole width; **Show the list** brings it
     back. The browser remembers it, for every project.
@@ -1335,8 +1335,9 @@ shows the one opened before it.
 While a terminal shows, the worktrees fold into a row of tabs above it
 (D311; not from 1600 px, where the list stays beside it unless you hid
 it, D313), each in its colour with its name and a mark when it needs you; a
-click shows that worktree; more tabs than fit scroll sideways. The head shrinks to one line, and the filter
-and the usage chart hide, so the terminal gets the window. **Show the
+click shows that worktree; more tabs than fit scroll sideways. The filter and the usage
+chart hide, so the terminal gets the window. The head keeps its size, so the
+tabs under it don't move (D329); only on a phone does it shrink to one line. **Show the
 list** goes back to the Overview tab; the terminal keeps running.
 
 A terminal outlives the page (D205). Its program runs in the dashboard, not

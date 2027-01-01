@@ -361,7 +361,7 @@ label.agent-setup.staged textarea{border-color:var(--accent);background:color-mi
 /* Terminal panels (D149). */
 .terms { display: flex; flex-direction: column; gap: 0.75rem; margin: 0.75rem 0; }
 .term-panel { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
-  height: max(24rem, calc(100vh - 16rem - var(--hd-h, 0px))); display: flex; flex-direction: column; }
+  height: max(24rem, calc(100vh - 20.75rem - var(--hd-h, 0px))); display: flex; flex-direction: column; }
 .term-panel > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 42px; padding: 4px 6px 4px 14px; background: var(--card);
   border-bottom: 1px solid var(--border); }
 .term-panel > header .ln { margin: 0; min-height: 30px; border-color: transparent; background: none; }
@@ -581,15 +581,20 @@ body[data-fold] .wt-dot{margin:0}
 body[data-fold] .unfold{display:inline-flex;align-items:center;gap:7px;flex:none;height:38px;padding:0 6px;border:0;background:none;font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 body[data-fold] .detail{border-radius:0 14px 14px 14px}
 body[data-fold] .d-head{border-radius:0 14px 0 0}
-/* The head on one line, for the terminal's sake. */
+body[data-termed] .dcards{display:none}
+/* On a phone the head is one line then, for the terminal's sake; wider it
+   stays as it is, so the tabs under it don't move (D329). */
+@media (max-width:800px){
 body[data-termed] .d-head{padding:10px 16px}
 body[data-termed] .d-title{flex-direction:row;align-items:center;gap:6px 18px}
 body[data-termed] .d-title h1{font-size:22px}
 body[data-fold][data-termed] .d-title h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-body[data-termed] :is(.also,.dcards){display:none}
+body[data-termed] .also{display:none}
 body[data-termed] .d-acts .ln{min-height:40px;font-size:15px;padding:0 15px}
 body[data-termed] .d-acts .ln.sq{width:40px;padding:0}
 body[data-termed] .d-acts .split>.menu>.ln{width:34px}
+.term-panel:not(.max){height:max(24rem,calc(100vh - 16rem))}
+}
 
 /* A wide window: the list stands beside the worktree, a card each, and
    scrolls on its own; folded, it is the tabs (D313). app.js has the width. */
@@ -597,7 +602,7 @@ body[data-termed] .d-acts .split>.menu>.ln{width:34px}
 body:not([data-fold]) .wall{display:grid;grid-template-columns:400px minmax(0,1fr);gap:0 24px;align-items:start;padding-top:0}
 body:not([data-fold]) .wall>.left{display:block;position:sticky;top:var(--hd-h,0px);max-height:calc(100vh - var(--hd-h,0px));margin:0 -8px 0 -4px;padding:0 8px 18px 4px;overflow-y:auto;scroll-padding:166px 0 8px;scrollbar-width:thin}
 body:not([data-fold]) .wall>.pane{margin-top:18px}
-body:not([data-fold]) .term-panel:not(.max){height:max(24rem,calc(100vh - 11.5rem - var(--hd-h,0px)))}
+body:not([data-fold]) .term-panel:not(.max){height:max(24rem,calc(100vh - 16.25rem - var(--hd-h,0px)))}
 .left>.filter{position:sticky;top:0;z-index:5;margin:0 -8px 0 -4px;padding:18px 8px 8px 4px;background:var(--bg)}
 .left>.filter h1{flex:1;margin:0}
 .left>.filter .hide-list{display:inline-flex}
@@ -626,9 +631,11 @@ tr[data-slug] td.ag{grid-column:1;padding:0 8px 7px 31px;border-radius:0 0 0 10p
 .ag .need{padding:1px 8px;min-height:0;border-radius:10px;font-weight:600}
 .ag>.need.need::before{content:none}
 .ag .need .i{display:none}
-/* Its PR's number and checks; the tooltip and the head have the rest. */
+/* Its PR's checks alone, which leaves the name room (D330); the tooltip and
+   the head have the rest. */
 tr[data-slug] td.prc{grid-column:2;padding:0 12px 7px 0;font-size:0;white-space:nowrap}
-.prc :is(a,a+span){margin-left:4px;font-size:14px}
+.prc .pr{display:none}
+.prc .pr-chk{font-size:14px}
 tr[data-slug] td.r-acts{grid-column:3;grid-row:1/3;align-self:center;padding:0 8px}
 /* A stopped one is one line; its heading says the rest. */
 tr.off:not(:has(.need)){
@@ -1036,7 +1043,7 @@ starts at the top of its row. */
 .req-wait{margin:0;padding-left:1.6em}
 .req-wait>li{padding:6px 0;border-top:1px solid var(--border)}
 .req-acts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;margin-top:6px}
-.req-edit>summary{display:inline-block;list-style:none}
+.req-edit>summary{list-style:none}
 .req-edit[open]{flex-basis:100%}
 .req-new textarea,.req-edit textarea,.req-answer textarea{display:block;width:100%;margin:6px 0}
 .req-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:inherit}

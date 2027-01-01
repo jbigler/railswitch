@@ -208,11 +208,13 @@ checkboxes wrap under its command together, and an add row wraps.
     **Failed**, **Running** (up or partial) and **Stopped**, each sorted by the column
     picked. A row that changes group resends the list. A running
     worktree's name has a filled dot, a stopped one's a ring.
-  - **Color** (D310): each worktree has one, from its ID, so it keeps it
-    for life; the base worktree's is grey. It is the ground of the row's
+  - **Color** (D310): each worktree has one, from its ID; the base
+    worktree's is grey. Of two whose IDs pick the same one, the lower ID has it
+    and the other borrows the next free one (D335), which can change when a
+    worktree is added or removed. It is the ground of the row's
     name and of the open worktree's head, and a pale tint while the
-    worktree is stopped. There are twelve, so a thirteenth worktree can
-    share one.
+    worktree is stopped. There are twelve, so only a thirteenth
+    worktree shares one.
     The color only helps you find a worktree again: its state is always
     in words. Its shade comes from the preset (D332; Appearance).
   - **Columns:** the name over the branch (cut short, the full name as

@@ -52,6 +52,7 @@ const viewLines = 500
 // row is a worktree with its branch's PR (nil: none, or not known yet).
 type row struct {
 	WT      worktree
+	Color   string // its color's class among the project's worktrees (wtColorsOf)
 	PR      *pr
 	Stacked *ghStackRow // nil: its branch is in no gh stack (or gh stack is missing)
 	// StackAvail: gh stack is installed (the last stack read said so).
@@ -807,7 +808,7 @@ type rowView struct {
 	Stale                             bool       // runs an older unit: "restart to apply"
 	Tests                             *testsView // nil: no test task
 	state                             string     // the worktree's state, for listGroups
-	Color                             string     // its color's class (wtColor)
+	Color                             string     // its color's class (wtColorsOf)
 	Tokens                            string     // its new tokens and output in the page's range; "": none
 	D                                 detailView // what its buttons open and run
 }
@@ -815,13 +816,35 @@ type rowView struct {
 // wtColors is how many worktree colors a preset has beside the base's.
 const wtColors = 12
 
-// wtColor is wt's color class (D310): w0 for the base worktree, else one
-// picked by its ID, so it keeps it while it exists.
-func wtColor(wt worktree) string {
-	if wt.Base {
-		return "w0"
+// wtColorsOf is each worktree's color class by slug (D310, D335): w0 for the
+// base worktree, else the one its ID picks. Of those that pick the same one
+// the lowest ID has it, and the others borrow the next free one; with none
+// free they share.
+func wtColorsOf(wts []worktree) map[string]string {
+	out, taken := map[string]string{}, map[int]bool{}
+	var borrow []worktree
+	wts = slices.SortedFunc(slices.Values(wts), func(a, b worktree) int { return cmp.Compare(a.ID, b.ID) })
+	own := func(wt worktree) int { return max(wt.ID, 0) % wtColors }
+	for _, wt := range wts {
+		switch n := own(wt); {
+		case wt.Base:
+			out[wt.Slug] = "w0"
+		case taken[n]:
+			borrow = append(borrow, wt)
+		default:
+			taken[n] = true
+			out[wt.Slug] = fmt.Sprintf("w%d", 1+n)
+		}
 	}
-	return fmt.Sprintf("w%d", 1+max(wt.ID, 0)%wtColors)
+	for _, wt := range borrow {
+		n := own(wt)
+		for len(taken) < wtColors && taken[n] {
+			n = (n + 1) % wtColors
+		}
+		taken[n] = true
+		out[wt.Slug] = fmt.Sprintf("w%d", 1+n)
+	}
+	return out
 }
 
 func newRow(prefix string, r row, sel string, k sortKey) rowView {
@@ -832,7 +855,7 @@ func newRow(prefix string, r row, sel string, k sortKey) rowView {
 		StateGlyph: stateGlyph(r.WT.State), StateText: stateText(r.WT), StateClass: stateClass(r.WT.State),
 		AgentGlyph: agentGlyph(kind), AgentText: agentLabel(kind), AgentClass: agentClass(kind),
 		Stale: r.WT.Stale, Stacked: stackedRow(r), Tests: newTests(r.WT.Tests, r.Now),
-		state: r.WT.State, Color: wtColor(r.WT), D: newDetail(prefix, r, ""),
+		state: r.WT.State, Color: r.Color, D: newDetail(prefix, r, ""),
 	}
 	switch {
 	case kind == "needs" || kind == "noreport":
@@ -850,7 +873,7 @@ type detailView struct {
 	Empty                             bool
 	Stopped                           bool // the worktree is stopped: no Links card, the services folded
 	Slug, Branch                      string
-	Color                             string      // the worktree's color class (wtColor)
+	Color                             string      // the worktree's color class (wtColorsOf)
 	Need                              string      // the agent waits on you: its label, on the Agent tab; "" when it doesn't
 	Local                             *countsView // the branch's committed changes, local git (D237)
 	PR                                *prView
@@ -1034,7 +1057,7 @@ func newDetail(prefix string, r row, repo string) detailView {
 	wt := r.WT
 	path := "/p/" + prefix + "/" + wt.Slug
 	v := detailView{
-		Slug: wt.Slug, Branch: wt.Branch, Color: wtColor(wt), Local: localCounts(wt.Diff), PR: newPR(r.PR),
+		Slug: wt.Slug, Branch: wt.Branch, Color: r.Color, Local: localCounts(wt.Diff), PR: newPR(r.PR),
 		StateGlyph: stateGlyph(wt.State), StateText: stateText(wt), StateClass: stateClass(wt.State),
 		TasksURL: path + "/tasks", PRPageURL: path + "/pr", AgentDefaultURL: path + "/agent-default", Stale: wt.Stale,
 		Stacked: newStacked(r, repo), Tests: newTests(wt.Tests, r.Now), TaskURL: path + "/task",

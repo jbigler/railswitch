@@ -2,6 +2,8 @@ package web
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -131,6 +133,7 @@ func TestLabels(t *testing.T) {
 
 func fixtureRow(stack string, base bool, p *pr) row {
 	return row{
+		Color: "w1",
 		WT: worktree{
 			Slug: "feat-login", Branch: "jb/feat-login", Base: base, State: stack,
 			Services: []service{{Service: "web", Role: "app", State: "active/running"}},
@@ -768,18 +771,32 @@ func TestDetailStackStop(t *testing.T) {
 	}
 }
 
-// TestWorktreeColors (D310): the base is w0; a worktree's class comes from
-// its ID and app.css has it, in both modes, with text readable on it.
+// TestWorktreeColors (D310, D335): the base is w0, a worktree has its ID's
+// color, and one whose color is taken borrows a free one while there is one.
 func TestWorktreeColors(t *testing.T) {
-	if c := wtColor(worktree{ID: 4, Base: true}); c != "w0" {
-		t.Errorf("base: %s", c)
+	wts := []worktree{{Slug: "base", ID: 1, Base: true}, {Slug: "late", ID: 16}, {Slug: "b", ID: 4}, {Slug: "c", ID: 5}}
+	got := wtColorsOf(wts)
+	if want := map[string]string{"base": "w0", "b": "w5", "c": "w6", "late": "w7"}; !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
-	seen := map[string]bool{}
-	for id := 1; id <= wtColors; id++ {
-		seen[wtColor(worktree{ID: id})] = true
+	// A new one doesn't move those that have their own color.
+	got = wtColorsOf(append(wts, worktree{Slug: "new", ID: 6}))
+	if got["b"] != "w5" || got["c"] != "w6" || got["new"] != "w7" || got["late"] != "w8" {
+		t.Errorf("with a new one: %v", got)
 	}
-	if len(seen) != wtColors || seen["w0"] {
-		t.Errorf("%d worktrees in a row get %v", wtColors, seen)
+	// Twelve differ however their IDs fall; the next ones share.
+	wts = nil
+	for i := range 14 {
+		wts = append(wts, worktree{Slug: fmt.Sprint(i), ID: 2 + 6*i})
+	}
+	for n, want := range map[int]int{12: 12, 14: 12} {
+		seen := map[string]bool{}
+		for _, c := range wtColorsOf(wts[:n]) {
+			seen[c] = true
+		}
+		if len(seen) != want || seen["w0"] {
+			t.Errorf("%d worktrees have %d colors %v, want %d", n, len(seen), seen, want)
+		}
 	}
 }
 

@@ -255,7 +255,7 @@ func TestUsageFolds(t *testing.T) {
 	colors := map[string]string{}
 	for i := 1; i <= 14; i++ {
 		name := fmt.Sprintf("w%02d", i)
-		colors[name] = wtColor(worktree{ID: i})
+		colors[name] = fmt.Sprintf("w%d", 1+i%wtColors)
 		row(name, int64(2000-i*100), false)
 	}
 	row("x", 300, true)

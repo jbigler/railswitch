@@ -9,7 +9,7 @@
    edge (--line), the top bar. */
 :root{--card:color-mix(in srgb,var(--bg2) 40%,#fff);--line:color-mix(in srgb,var(--text) 50%,var(--bg));--bar:var(--text);--bar-ink:var(--bg)}
 @media (prefers-color-scheme: dark){:root{--card:var(--bg2);--bar:color-mix(in srgb,var(--bg) 55%,#000);--bar-ink:var(--text)}}
-/* A worktree's colors (D310, D332; wtColor) are theme.css's .w0 to .w12: --w
+/* A worktree's colors (D310, D332; wtColorsOf) are theme.css's .w0 to .w12: --w
    while it runs, --w-soft stopped, each with its text. */
 
 *{box-sizing:border-box}

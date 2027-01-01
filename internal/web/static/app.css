@@ -339,16 +339,35 @@ label.agent-setup.staged textarea{border-color:var(--accent);background:color-mi
 .lbl .muted{font-weight:400}
 .lbl a.quiet-link{font-size:14px;font-weight:400;text-transform:none;letter-spacing:0;margin-left:10px;color:var(--blue);text-decoration:none}
 .lbl a.quiet-link:hover{text-decoration:underline}
-.agent-default{margin:8px 0 12px}
-.agent-default h3{margin:0 0 4px}
-.agentdefault{width:min(640px,86vw)}
+.agentdefault{width:min(636px,calc(94vw - 42px))}
 .agentdefault .cfg-items{list-style:none;margin:8px 0;padding:0;max-height:52vh;overflow:auto}
-.cfg-items li{display:flex;align-items:baseline;gap:6px;padding:3px 0;border-top:1px solid var(--border)}
+.cfg-items{list-style:none;margin:8px 0;padding:0}
+.cfg-items li{display:flex;align-items:baseline;gap:2px;border-top:1px solid var(--border)}
 .cfg-items details{flex:1;min-width:0}
-.cfg-items summary{cursor:pointer;overflow-wrap:anywhere}
+.cfg-tick{flex:none;margin:0!important;padding:6px 8px 6px 2px;cursor:pointer}
+.cfg-items summary{padding:5px 0;cursor:pointer;overflow-wrap:anywhere}
 .cfg-what{display:inline-block;min-width:62px;color:var(--muted)}
 .cfg-items .rv-diff{max-height:320px}
-.cfg-btns{display:flex;gap:6px;flex:none}
+.cfg-btns{display:flex;flex-wrap:wrap;gap:6px;flex:none}
+/* The agent config on a worktree's Settings tab (D331). */
+#agentcfg{min-height:9rem;max-width:60rem;margin-bottom:36px}
+#agentcfg p{max-width:75ch;margin:4px 0}
+#agentcfg .ln{margin:0}
+#agentcfg .cfg-agent+.cfg-agent{margin-top:28px;padding-top:4px;border-top:1px solid var(--line)}
+#agentcfg h3{font-size:16px;text-transform:none}
+#agentcfg h4{margin:16px 0 0;font-size:14px}
+.cfg-form{display:grid;justify-items:start;gap:4px;margin-bottom:20px}
+.cfg-form .cfg-items{justify-self:stretch}
+.cfg-for{margin:8px 0 0;padding:0;border:0}
+.cfg-for legend{padding:0;font-weight:600}
+#agentcfg .check{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;max-width:75ch;padding:4px 0;cursor:pointer}
+#agentcfg .check input{margin:4px 0 0}
+#agentcfg .check .muted{grid-column:2}
+.cfg-all{margin-bottom:8px}
+.cfg-wait{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 20px;margin:12px 0;padding:10px 14px;border:1px solid var(--yellow);border-radius:10px;background:color-mix(in srgb,var(--yellow) 10%,var(--card))}
+.cfg-acts{list-style:none;margin:16px 0 0;padding:0}
+.cfg-acts li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 20px;padding:8px 0;border-top:1px solid var(--border)}
+.cfg-acts .muted{margin-left:6px}
 .agentdef-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
 .chip.yellow{color:var(--yellow);border-color:var(--yellow);text-decoration:none}
 .svc-acts{display:flex;gap:2px;align-items:center;justify-content:flex-end;font-size:.85em}

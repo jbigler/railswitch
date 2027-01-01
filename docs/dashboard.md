@@ -382,8 +382,8 @@ checkboxes wrap under its command together, and an add row wraps.
     is a new release, else without the cache (D250). The image is the
     project's, so every worktree takes it; a running agent keeps the old
     version until it stops. The running agent's message is under
-    the table, then a line on the requests that links to their tab, the **Worktree agent config…** link and how
-    many config changes are unsaved. Above it, on
+    the table, then a line on the requests that links to their tab, and how many
+    agent config changes are unsaved, a link to the Settings tab. Above it, on
     the Agent tab only, **Usage · this worktree** (D187) with the same
     7 / 14 / 30 switch as the project chart: a table, rows Today and
     `<N> days`, columns New (input and cache writes), Output, Cache
@@ -1472,30 +1472,34 @@ Every action is a job (below).
 - **start, restart, stop** run `railswitch up|restart|stop` in the
   worktree, as the worktree's state allows: a stopped worktree offers start; a
   running one restart and stop; a partial or failed one all three.
-- **Worktree agent config…** (under the detail's agents; D284, D286) opens
-  a dialog that reads `agent ls` for the worktree and, per agent with
-  `[config] paths`, `agent default changes <agent>`. Per agent it says
-  whether the project uses the config for all projects or its own, and
-  where that was saved from. Then come the unsaved changes, each with a tick
-  (set when `pick` is), **runs commands** or **replaces a newer version**
-  where they apply, and its difference folded under it.
-  **Save for all projects** and **Save for this project only** run
-  `agent default promote <agent> --hash=<hash> [--shared] --item=<item>…`
-  with what is ticked. A project with its own config has **Save for this
-  project** instead, and links to the list against the config for all
-  projects (`?shared=<agent>`), which has **Save for all projects**. Without
-  a tick, or a hash, nothing is run. When the list changed since it was
-  shown, the command refuses and the toast says so. The dialog reads its
-  list again when any of its jobs ends.
-  **Discard what isn't saved and take the saved config** has **This
-  worktree** and **Every worktree** (`agent default apply <agent>
-  [--all]`), and **Use the shared config** (asks first) runs `agent default
-  rm <agent>`. Applying takes effect at the agent's next start: until then
-  (`agent ls`'s `default_pending`) the dialog says so instead of listing
-  changes, adding "stop it, then start it again" while it runs.
-  The card's count comes from `GET /p/<prefix>/<slug>/agent-default-unsaved`,
-  which the page asks after the detail is shown and at most once a minute
-  per worktree, since comparing takes longer than the rest.
+- **Agent config** (first on the worktree's Settings tab; D284, D286, D331)
+  reads `agent ls` for the worktree and, per agent with `[config] paths`,
+  `agent default changes <agent>`. It loads after the rest of the tab
+  (`GET /p/<prefix>/<slug>/agent-default`), since comparing takes longer. Per
+  agent it says whether the project uses the config for all projects or its
+  own, and where that was last saved from. Then come the unsaved changes, each
+  with a tick (set when `pick` is), **runs commands** or **replaces a newer
+  version** where they apply, and its difference folded under it.
+  **Save N changes** runs `agent default promote <agent> --hash=<hash>
+  [--shared] --item=<item>… [--all]` with what is ticked, and is off while
+  nothing is. **Save for** picks all projects (`--shared`) or this project
+  only; a project with its own config has no such choice and saves to that.
+  **Also update this project's other worktrees** is `--all`, not ticked at
+  first, since it replaces what isn't saved in them. When the list changed
+  since it was shown, the command refuses and the toast says so. The section
+  reads its list again when any of its jobs ends.
+  Under it, each asking first: **Replace with the saved config…** (`agent
+  default apply <agent>`), **Update every worktree…** (`--all`) and, for a
+  project with its own config, **Use the one for all projects…** (`agent
+  default rm <agent>`), with **Compare** for the list against that one
+  (`?shared=<agent>`), which has a Save of its own.
+  Applying takes effect at the agent's next start: until then (`agent ls`'s
+  `default_pending`) the section says so instead of listing changes, with
+  **Stop <agent>** while it runs. An agent that never ran in the worktree has
+  nothing to compare, and the section says that.
+  The count, on the Settings tab and the Agent card, comes from `GET
+  /p/<prefix>/<slug>/agent-default-unsaved`, which the page asks after the
+  detail is shown and at most once a minute per worktree.
 - **Snapshots** (the Database tab, shown when the worktree has a data
   service; D157; the down dialog's `snapshot` link opens them as a
   dialog) read `railswitch --json db snapshot ls`: each snapshot with when it was taken and its size,

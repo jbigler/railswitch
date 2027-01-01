@@ -19,21 +19,24 @@ yours, and you want it everywhere.
 
 1. Change something in any worktree's agent: install a plugin, write a
    skill, pick a theme. It applies in that worktree only.
-2. The worktree's Agent card says how many config changes are unsaved.
-3. **Worktree agent config…** lists what was added, changed or removed:
-   skills, subagents, commands, plugins, hooks, instructions and
+2. The worktree's Settings tab and its Agent card say how many changes are
+   unsaved.
+3. **Agent config**, first on the Settings tab, lists what was added, changed
+   or removed: skills, subagents, commands, plugins, hooks, instructions and
    settings, each with its difference and a tick. Hooks, plugins and
    anything else that runs commands are marked, since the agent can write
    these files as well as you can.
-4. Untick what you don't want to share, then choose:
-   - **Save for all projects**, the usual choice.
-   - **Save for this project only**, for one that needs something
-     different.
+4. Untick what you don't want to share, then choose what to save it for:
+   - **All projects**, the usual choice.
+   - **This project only**, for one that needs something different.
+5. Tick **Also update this project's other worktrees** to give them
+   instructions, settings, theme and hooks too ([What stays in
+   sync](#what-stays-in-sync)), and **Save**.
 
 Saving is refused when a file changed after the list was shown; the list
-is then shown again. **Discard what isn't saved and take the saved config**
-puts this worktree's agent, or every worktree's, back to the saved config at
-its next start.
+is then shown again. **Replace with the saved config** puts this worktree's
+agent back to the saved config at its next start, and **Update every
+worktree** does so for all of the project's. Both ask first.
 
 **Only what you changed is saved.** Add skill X in one worktree and save,
 then skill Y in another that started before X existed: both are kept. When
@@ -46,16 +49,16 @@ A project uses its own config when it has one, **instead of** the one for
 all projects. The two are never merged, so there is one place each skill
 can come from.
 
-- The first **Save for this project only** starts from the config the
+- The first save for **This project only** starts from the config the
   project uses then, plus what you ticked.
 - A project with its own config stops getting updates from the shared one.
-  The dialog says which one is in use, and **Use the shared config**
+  The section says which one is in use, and **Use the one for all projects**
   drops the project's own after a confirm.
 - Saving to the one your worktree doesn't use compares with that one. What
   it has and your worktree lacks is listed as removed, not ticked: your
   worktree may never have had it. The same goes for an agent with no record
   of what it started from.
-- After **Use the shared config**, what only the project's own had is listed
+- After **Use the one for all projects**, what only the project's own had is listed
   as unsaved in the worktrees that have it. The dropped config is kept until
   you drop another.
 
@@ -75,8 +78,9 @@ an older version saves.
 
 Saving is enough to share a new skill or plugin, and a plugin that is on
 in the saved config is on in every worktree, unless you turned it off there.
-For the second column, apply
-the config to **This worktree** or **Every worktree**, as today.
+For the second column, tick
+**Also update this project's other worktrees** when you save, or use **Update
+every worktree** later.
 
 A running agent keeps the version it started with, whole, until its
 container stops (D294). Saved versions no container uses any more are

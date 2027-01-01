@@ -1235,8 +1235,8 @@ type removeView struct {
 }
 
 type agentDefaultView struct {
-	Slug, URL string
-	Agents    []agentDefaultRow
+	Slug, URL, StopURL string
+	Agents             []agentDefaultRow
 }
 
 type agentDefaultRow struct {
@@ -1244,6 +1244,8 @@ type agentDefaultRow struct {
 	Promoted string // the saved config's date, as the page shows it
 	Own      bool   // the project has its own
 	Err      string // why the changes don't read
+	NeverRan bool   // it has no home here yet, which Err says in the command's words
+	Picked   int    // how many of Changes are ticked
 	configChanges
 	Changes    []configChangeView
 	CompareURL string // the dialog against the other saved config; "" with no own one
@@ -1257,7 +1259,8 @@ type configChangeView struct {
 }
 
 func newAgentDefault(prefix, slug string) agentDefaultView {
-	return agentDefaultView{Slug: slug, URL: "/p/" + prefix + "/" + slug + "/agent-default"}
+	base := "/p/" + prefix + "/" + slug
+	return agentDefaultView{Slug: slug, URL: base + "/agent-default", StopURL: base + "/agent-stop"}
 }
 
 func newAgentDefaultRow(url string, r agentRow, c configChanges, err error) agentDefaultRow {
@@ -1267,6 +1270,7 @@ func newAgentDefaultRow(url string, r agentRow, c configChanges, err error) agen
 	}
 	if err != nil {
 		ar.Err = err.Error()
+		ar.NeverRan = strings.Contains(ar.Err, " has no home in ") // lifecycle's configChanges
 	}
 	if ar.Own {
 		ar.CompareURL = url
@@ -1276,6 +1280,9 @@ func newAgentDefaultRow(url string, r agentRow, c configChanges, err error) agen
 	}
 	for _, x := range c.Changes {
 		lines, _ := diffLines(x.Diff, nil)
+		if x.Pick {
+			ar.Picked++
+		}
 		ar.Changes = append(ar.Changes, configChangeView{ID: x.ID, Name: safefile.Printable(safefile.Spelled(x.ID)), Change: x.Change, Runs: x.Runs, Newer: x.Newer, Pick: x.Pick, Empty: x.Diff == "", Lines: lines})
 	}
 	return ar

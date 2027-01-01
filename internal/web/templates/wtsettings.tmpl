@@ -2,6 +2,8 @@
 the detail the event stream redraws. A change is staged with the project's
 and waits in the bar below (#staged) for Apply. */}}
 {{define "wt-settings"}}<div class="wt-settings" data-slug="{{.Slug}}">
+<section class="dcard" id="agentcfg" data-url="{{.AgentConfigURL}}" aria-label="Agent config"><h2 class="lbl">Agent config</h2>
+<p class="muted">Comparing with the saved config…</p></section>
 <section class="dcard"><h2 class="lbl">Environment</h2>
 <p class="muted">Variables for this worktree only; they win over the project's. A change waits below until you apply it. Values are plain text in <code>project.toml</code>: a password belongs in the project's Secrets.</p>
 <table class="set-table" id="env-table" data-worktree="{{.Slug}}">
@@ -37,3 +39,37 @@ and waits in the bar below (#staged) for Apply. */}}
 {{else}}<p>None are pinned.</p>
 {{end}}</section>
 </div>{{end}}
+
+{{/* The worktree agent config (D284, D286, D331): what each of the worktree's
+agents has that isn't saved, to tick and save, then what the saved one can
+replace. It loads after the rest of the tab, since comparing takes longer. */}}
+{{define "agent-config"}}<h2 class="lbl">Agent config</h2>
+<p class="muted">The skills, plugins, instructions, theme and settings you gave an agent here. They stay in this worktree until you save them.</p>
+{{$v := .}}{{range .Agents}}{{$compare := and .Own .Shared}}<div class="cfg-agent">
+<h3>{{.Name}}</h3>
+{{if $compare}}<p>Compared with the config for all projects, which this project doesn't use: saving to it changes nothing in this project. <a href="{{$v.URL}}" data-agentcfg>Back to this project's own</a></p>
+{{else}}<p>{{if .Default}}{{with .Default.Project}}Uses the config for all projects, last saved from <b>{{.}}</b> / {{else}}Uses this project's own config, last saved from {{end}}<b>{{.Default.From}}</b>, {{.Promoted}}.{{else}}Nothing is saved yet: {{.Name}} starts with an empty config in each new worktree.{{end}}</p>
+{{end}}{{if .NeverRan}}<p class="muted">{{.Name}} hasn't run in {{$v.Slug}} yet, so there is nothing to compare.</p>
+{{else if .Err}}<p class="red">Its changes can't be read: {{.Err}}</p>
+{{else if .Pending}}<div class="cfg-wait"><p><b>{{.Name}} takes the saved config when it next starts.</b> It replaces what {{.Name}} has here now.</p>{{if .Running}}<form method="post" action="{{$v.StopURL}}" data-post data-confirm="Stop {{.Name}}? Its session ends; what it changed in the worktree stays. It takes the saved config when you start it again."><input type="hidden" name="agent" value="{{.Name}}"><button class="ln">Stop {{.Name}}</button></form>{{end}}</div>
+{{else if .Changes}}<form method="post" action="{{$v.URL}}/promote" data-post class="cfg-form"><input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="hash" value="{{.Hash}}">
+<h4>{{if $compare}}Differences{{else}}Not saved yet{{end}}</h4>
+{{if and .Used .Default (not .Recorded)}}<p class="muted">What {{.Name}} started from isn't known, so every difference is listed.</p>
+{{end}}{{template "cfg-items" .}}
+<p class="muted">{{.Name}} can write these files itself: open what you don't recognize before you save it.</p>
+{{if not .Own}}<fieldset class="cfg-for"><legend>Save for</legend>
+<label class="check"><input type="radio" name="shared" value="1" checked> All projects</label>
+<label class="check"><input type="radio" name="shared" value=""> This project only <span class="muted">It then has its own config, and gets nothing you save for all projects.</span></label>
+</fieldset>
+{{else if $compare}}<input type="hidden" name="shared" value="1">
+{{end}}{{if not $compare}}<label class="check cfg-all"><input type="checkbox" name="all" value="1"> Also update this project's other worktrees <span class="muted">Saved skills, subagents, commands and plugins reach them anyway; instructions, theme, settings and hooks only with this. It replaces what isn't saved in them, when their {{.Name}} next starts.</span></label>
+{{end}}<button class="ln main" data-save="{{if .Own}}{{if $compare}} for all projects{{else}} for this project{{end}}{{end}}"{{if not .Picked}} disabled{{end}}>Save {{.Picked}} {{if eq .Picked 1}}change{{else}}changes{{end}}{{if .Own}}{{if $compare}} for all projects{{else}} for this project{{end}}{{end}}</button></form>
+{{else}}<p class="muted">{{if $compare}}No differences.{{else}}Nothing unsaved here.{{end}}</p>
+{{end}}{{if and .Default (not $compare)}}<ul class="cfg-acts">
+{{if not (or .Pending .Err)}}<li><span><b>This worktree</b> <span class="muted">Go back to the saved config.</span></span><form method="post" action="{{$v.URL}}/apply" data-post data-confirm="Replace {{.Name}}'s config in {{$v.Slug}} with the saved one? It happens when {{.Name}} next starts{{if .Running}} (it runs now: stop it first){{end}}. What isn't saved is replaced; one backup is kept, in ~/.railswitch-default-backup in the agent's home."><input type="hidden" name="name" value="{{.Name}}"><button class="ln">Replace with the saved config…</button></form></li>
+{{end}}<li><span><b>Every worktree</b> <span class="muted">Give all of this project's worktrees the saved config.</span></span><form method="post" action="{{$v.URL}}/apply" data-post data-confirm="Replace {{.Name}}'s config in every worktree of this project, this one too, with the saved one? It happens when each {{.Name}} next starts. What isn't saved in them is replaced; each keeps one backup, in ~/.railswitch-default-backup in the agent's home."><input type="hidden" name="name" value="{{.Name}}"><button class="ln" name="all" value="1">Update every worktree…</button></form></li>
+{{if .Own}}<li><span><b>All projects</b> <span class="muted">This project has its own config instead of the one for all projects.</span></span><span class="cfg-btns">{{if not (or .Pending .Err)}}<a class="ln" href="{{.CompareURL}}" data-agentcfg>Compare</a>{{end}}<form method="post" action="{{$v.URL}}/rm" data-post data-confirm="Drop this project's own config for {{.Name}} and use the one for all projects? If none is saved for all projects, new worktrees start with an empty one. Worktrees keep what they have; what only the dropped config had shows as unsaved."><input type="hidden" name="name" value="{{.Name}}"><button class="ln">Use the one for all projects…</button></form></span></li>
+{{end}}</ul>
+{{end}}</div>
+{{else}}<p class="muted">No agent of this project has a config to save: its package lists no <code>[config] paths</code>.</p>
+{{end}}{{end}}

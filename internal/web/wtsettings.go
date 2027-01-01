@@ -9,11 +9,12 @@ import (
 // wtSettingsView is the worktree page's Settings tab (D328): what the
 // worktree sets apart from the project.
 type wtSettingsView struct {
-	Slug, FileURL string
-	Env           []envRow     // its own
-	Project       []projectEnv // the project's
-	Services      []string     // For's choices
-	Versions      []wtVersion
+	Slug, FileURL  string
+	AgentConfigURL string       // the agent config, which loads on its own (D331)
+	Env            []envRow     // its own
+	Project        []projectEnv // the project's
+	Services       []string     // For's choices
+	Versions       []wtVersion
 }
 
 // projectEnv is a variable of the project's; Replaced: the worktree sets
@@ -37,9 +38,9 @@ func overrideOf(show projectShow, slug string) worktreeOverride {
 	return worktreeOverride{}
 }
 
-func newWTSettings(slug, fileURL string, show projectShow, services []string) wtSettingsView {
+func newWTSettings(prefix, slug, fileURL string, show projectShow, services []string) wtSettingsView {
 	o := overrideOf(show, slug)
-	v := wtSettingsView{Slug: slug, FileURL: fileURL, Env: o.Env, Services: services}
+	v := wtSettingsView{Slug: slug, FileURL: fileURL, AgentConfigURL: newAgentDefault(prefix, slug).URL, Env: o.Env, Services: services}
 	for _, e := range show.Env {
 		v.Project = append(v.Project, projectEnv{e, slices.ContainsFunc(o.Env, func(w envRow) bool {
 			// Its own for every service leaves only what deps gets.
@@ -80,5 +81,5 @@ func (s *Server) wtSettingsPanel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	s.html(w, http.StatusOK, "wt-settings", newWTSettings(wt.Slug, settingsURL(p.Prefix)+"/file", show, services))
+	s.html(w, http.StatusOK, "wt-settings", newWTSettings(p.Prefix, wt.Slug, settingsURL(p.Prefix)+"/file", show, services))
 }

@@ -21,6 +21,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/jbigler/railswitch/internal/dashconf"
 	"github.com/jbigler/railswitch/internal/jobs"
 	"github.com/jbigler/railswitch/internal/machine"
 	"github.com/jbigler/railswitch/internal/naming"
@@ -179,7 +180,6 @@ func New(c Config) *Server {
 	m.HandleFunc("POST /p/{prefix}/prs/refresh", s.refreshPRs)
 	m.HandleFunc("POST /jobs/{id}/cancel", s.cancelJob)
 	m.HandleFunc("POST /colors", s.setColors)
-	m.HandleFunc("POST /colors/reset", s.resetColors)
 	m.HandleFunc("GET /p/{prefix}/settings", s.settingsPage)
 	m.HandleFunc("GET /p/{prefix}/settings/blocked", s.settingsBlocked)
 	m.HandleFunc("GET /p/{prefix}/settings/file", s.settingsFilePage)
@@ -646,12 +646,17 @@ func (s *Server) colorsDialog(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	s.html(w, http.StatusOK, "colors", newColors(d))
+	v, err := newColors(d)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	s.html(w, http.StatusOK, "colors", v)
 }
 
 var hexColor = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
-// theme is the colours as CSS variables: light, and dark when the system
+// theme is the colors as CSS variables: light, and dark when the system
 // prefers it (a route, not a <style> block: the CSP allows no inline
 // style).
 func (s *Server) theme(w http.ResponseWriter, r *http.Request) {
@@ -660,29 +665,51 @@ func (s *Server) theme(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	vars := func(m colorsMode) string {
+	// The Appearance dialog's choice, not saved yet (D334).
+	if q := r.URL.Query(); q.Has("mode") {
+		dark, f, over := q.Get("mode") == "dark", &dashconf.File{}, map[string]string{}
+		for _, tok := range dashconf.Tokens {
+			if v := q.Get(tok); v != "" {
+				over[tok] = v
+			}
+		}
+		if err := f.Set(dark, q.Get("base"), over); err != nil {
+			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		m := colorsMode{Colors: f.Colors(dark), Worktrees: f.Worktrees(dark)}
+		if dark {
+			d.Dark = m
+		} else {
+			d.Light = m
+		}
+	}
+	css := func(m colorsMode) string {
 		var b strings.Builder
-		for _, tok := range colorTokensAll {
+		b.WriteString(":root{")
+		for _, tok := range append(slices.Clone(dashconf.Tokens), dashconf.Fixed...) {
 			if v := m.Colors[tok]; hexColor.MatchString(v) {
 				fmt.Fprintf(&b, "--%s:%s;", tok, v)
 			}
 		}
-		return b.String()
-	}
-	// The preset's worktree colours, over app.css's (D332).
-	worktrees := func(m colorsMode) string {
-		var b strings.Builder
+		b.WriteString("}")
 		for i, c := range m.Worktrees {
-			if i > wtColours || !hexColor.MatchString(c.Fill) || !hexColor.MatchString(c.Ink) || !hexColor.MatchString(c.Soft) || !hexColor.MatchString(c.SoftInk) {
+			if i > wtColors || !hexColor.MatchString(c.Fill) || !hexColor.MatchString(c.Ink) || !hexColor.MatchString(c.Soft) || !hexColor.MatchString(c.SoftInk) {
 				continue
 			}
-			fmt.Fprintf(&b, ".w%d{--w:%s;--w-ink:%s;--w-soft:%s;--w-soft-ink:%s;--w-on:initial;--w-on-ink:initial}", i, c.Fill, c.Ink, c.Soft, c.SoftInk)
+			fmt.Fprintf(&b, ".w%d{--w:%s;--w-ink:%s;--w-soft:%s;--w-soft-ink:%s", i, c.Fill, c.Ink, c.Soft, c.SoftInk)
+			if c.Ink != "#FFFFFF" { // a pale color: its head's buttons are dark
+				fmt.Fprintf(&b, ";--w-on:%s;--w-on-ink:#FFFFFF", c.Ink)
+			}
+			b.WriteString("}")
+			if i == 3 { // the yellow one: what needs you, wherever it shows
+				fmt.Fprintf(&b, ":root{--signal:%s;--signal-ink:%s}", c.Fill, c.Ink)
+			}
 		}
 		return b.String()
 	}
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	fmt.Fprintf(w, ":root{%s}\n@media (prefers-color-scheme: light){%s}\n@media (prefers-color-scheme: dark){:root{%s}%s}\n",
-		vars(d.Light), worktrees(d.Light), vars(d.Dark), worktrees(d.Dark))
+	fmt.Fprintf(w, "@media (prefers-color-scheme: light){%s}\n@media (prefers-color-scheme: dark){%s}\n", css(d.Light), css(d.Dark))
 }
 
 // Actions.
@@ -1070,19 +1097,19 @@ func (s *Server) setColors(w http.ResponseWriter, r *http.Request) {
 	}
 	args := append([]string{"dashboard", "colors", "set"}, mode...)
 	if base := r.PostFormValue("base"); base != "" {
-		if !slices.Contains(colorPresets, base) {
+		if !slices.Contains(dashconf.PresetNames, base) {
 			http.Error(w, "unknown preset", http.StatusUnprocessableEntity)
 			return
 		}
 		args = append(args, "--base", base)
 	}
-	for _, tok := range colorTokens {
+	for _, tok := range dashconf.Tokens {
 		v := r.PostFormValue(tok)
 		if v == "" {
 			continue
 		}
 		if !hexColor.MatchString(v) {
-			http.Error(w, tok+": not a #rrggbb colour", http.StatusUnprocessableEntity)
+			http.Error(w, tok+": not a #rrggbb color", http.StatusUnprocessableEntity)
 			return
 		}
 		args = append(args, tok+"="+v)
@@ -1094,16 +1121,7 @@ func (s *Server) setColors(w http.ResponseWriter, r *http.Request) {
 	s.colorsCommand(w, r, args)
 }
 
-func (s *Server) resetColors(w http.ResponseWriter, r *http.Request) {
-	mode, ok := colorsModeArgs(r.PostFormValue("mode"))
-	if !ok {
-		http.Error(w, "mode is light or dark", http.StatusUnprocessableEntity)
-		return
-	}
-	s.colorsCommand(w, r, append([]string{"dashboard", "colors", "reset"}, mode...))
-}
-
-// colorsCommand runs a colours command synchronously (it only writes
+// colorsCommand runs a colors command synchronously (it only writes
 // dashboard.toml) and answers the editor with the new state.
 func (s *Server) colorsCommand(w http.ResponseWriter, r *http.Request, args []string) {
 	if _, err := s.c.CLI.Run(r.Context(), args...); err != nil {

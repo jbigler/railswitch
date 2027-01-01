@@ -194,10 +194,10 @@ func dayText(d string) string {
 }
 
 // The project chart (D187, design A): per day the new tokens and output
-// of each worktree, stacked; the usageColours worktrees with the most in
-// the range get their own colour (D310), the rest one "others" segment, and
+// of each worktree, stacked; the usageColors worktrees with the most in
+// the range get their own color (D310), the rest one "others" segment, and
 // the removed ones another, never linked (D333).
-const usageColours = wtColours
+const usageColors = wtColors
 
 type usageView struct {
 	Days        int
@@ -210,8 +210,8 @@ type usageView struct {
 }
 
 type legendItem struct {
-	Name, Total, Class, Title string
-	Muted                     bool
+	Name, Total, Class, Title, URL string
+	Muted                          bool
 }
 
 // chart geometry, in viewBox units; the SVG is drawn this tall in CSS px.
@@ -221,9 +221,9 @@ const (
 )
 
 // newUsage is doc's project chart for days days; nil without usage in
-// them. Worktree segments link to link(slug); colours has each worktree's
-// colour class.
-func newUsage(doc *usageDoc, days int, ranges []rangeLink, link func(slug string) string, colours map[string]string) *usageView {
+// them. Worktree segments link to link(slug); colors has each worktree's
+// color class.
+func newUsage(doc *usageDoc, days int, ranges []rangeLink, link func(slug string) string, colors map[string]string) *usageView {
 	if doc == nil || len(doc.Daily) == 0 {
 		return nil
 	}
@@ -277,13 +277,13 @@ func newUsage(doc *usageDoc, days int, ranges []rangeLink, link func(slug string
 	var ss []series
 	v := &usageView{Days: len(win), Total: tokenText(total), Ranges: ranges, W: chartW, H: chartH,
 		First: dayText(win[0]), Last: dayText(win[len(win)-1])}
-	for _, w := range live[:min(len(live), usageColours)] {
+	for _, w := range live[:min(len(live), usageColors)] {
 		c := "u-other" // not in the overview yet
-		if own := colours[w.name]; own != "" {
+		if own := colors[w.name]; own != "" {
 			c = "u-wt " + own
 		}
 		ss = append(ss, series{label: w.name, class: c, url: link(w.name), slug: w.name, perDay: w.perDay})
-		v.Legend = append(v.Legend, legendItem{Name: w.name, Total: tokenText(w.total), Class: c})
+		v.Legend = append(v.Legend, legendItem{Name: w.name, Total: tokenText(w.total), Class: c, URL: link(w.name)})
 	}
 	// fold draws ws as one muted segment; its tooltips name them.
 	fold := func(ws []*wt, label, class string) {
@@ -303,7 +303,7 @@ func newUsage(doc *usageDoc, days int, ranges []rangeLink, link func(slug string
 		ss = append(ss, s)
 		v.Legend = append(v.Legend, legendItem{Name: fmt.Sprintf("%d %s", len(ws), label), Total: tokenText(sum), Class: class, Title: strings.Join(names, ", "), Muted: true})
 	}
-	fold(live[min(len(live), usageColours):], "others", "u-other")
+	fold(live[min(len(live), usageColors):], "others", "u-other")
 	fold(removed, "removed", "u-removed")
 	var top int64
 	for d := range win {

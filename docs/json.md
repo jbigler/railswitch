@@ -2081,13 +2081,14 @@ still listed from the registry, with its port bases as last recorded and a
 
 ## `dashboard colors`
 
-The dashboard's colours, from `~/.config/railswitch/dashboard.toml`
+The dashboard's colors, from `~/.config/railswitch/dashboard.toml`
 (`$XDG_CONFIG_HOME/railswitch/dashboard.toml`): for each mode, its preset,
-the tokens changed from it and all twelve resulting colours, and the
+the tokens changed from it and all fifteen resulting colors, and the
 contrast warnings. `railswitch dashboard colors set [--dark] [--base
-<preset>] [<token>=#rrggbb…]` changes one mode (light without `--dark`);
+<preset>] [<token>=#rrggbb…]` changes one mode (light without `--dark`;
+another preset drops the colors changed from the one before);
 `railswitch dashboard colors reset [--dark]` drops one mode's changed
-tokens and keeps its preset. The text form is a table `MODE TOKEN COLOUR
+tokens and keeps its preset. The text form is a table `MODE TOKEN COLOR
 FROM` (`FROM` is the preset, or `set` for a changed token), then a
 `warning: <mode> <warning>` line per warning; `set` prints the changed
 mode's warnings to stderr.
@@ -2095,8 +2096,9 @@ mode's warnings to stderr.
 ```json
 {
   "light": {"base": "wall", "overrides": {"text": "#EEEEEE"},
-            "colors": {"bg": "#EAE8EF", "bg2": "#F3F1F7", "text": "#EEEEEE", "muted": "#575266", "accent": "#A30D5B", "blue": "#4A3AC9", "green": "#1D6B3C", "yellow": "#7A4D00", "sel": "#DCD9E6", "border": "#C9C5D4", "purple": "#5B3FD0", "red": "#A3131B"}, "worktrees": []},
-  "dark": {"base": "wall", "overrides": {}, "colors": {"bg": "#17161C", "…": "…"}, "worktrees": []},
+            "colors": {"bg": "#EAE8EF", "text": "#EEEEEE", "…": "…"},
+            "worktrees": [{"fill": "#4A4657", "ink": "#FFFFFF", "soft": "#DCD9E6", "soft_ink": "#3A3646"}, "…"]},
+  "dark": {"base": "wall", "overrides": {}, "colors": {"bg": "#17161C", "…": "…"}, "worktrees": ["…"]},
   "warnings": {"light": ["text: contrast 1.0:1 against bg (below 4.5:1)"], "dark": []}
 }
 ```
@@ -2104,10 +2106,10 @@ mode's warnings to stderr.
 | Field | Type | Meaning |
 |---|---|---|
 | `light`, `dark` | object | One mode. |
-| `….base` | string | Its preset: `wall` (the default), `flexoki`, `catppuccin`, `gruvbox`, `tokyonight`, `github`, `paper`, `solar` or `contrast`. |
+| `….base` | string | Its preset: `wall` (the default), `flexoki`, `catppuccin`, `gruvbox`, `kanagawa`, `rosepine`, `tokyonight`, `github`, `paper`, `solar` or `contrast`. |
 | `….overrides` | object | Token → `#RRGGBB` (upper case) for each editable token changed from the preset; `{}` when none is. |
-| `….colors` | object | All twelve tokens → `#RRGGBB`: the preset with the overrides applied. Editable: `bg`, `bg2`, `text`, `muted`, `accent`, `blue`, `green`, `yellow`; fixed by the preset: `sel`, `border`, `purple`, `red`. |
-| `….worktrees` | array of objects | The preset's worktree colours (D332), the base worktree's first, then twelve: `fill` with `ink` on it while the worktree runs, `soft` with `soft_ink` while it is stopped, each `#RRGGBB`. `[]` for `wall`, whose own are in the dashboard's stylesheet. |
+| `….colors` | object | All fifteen tokens → `#RRGGBB`: the preset with the overrides applied. Editable: `bg`, `bg2`, `text`, `muted`, `accent`, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `magenta`; fixed by the preset: `sel`, `border`. |
+| `….worktrees` | array of objects | The preset's worktree colors (D332), the base worktree's first, then twelve: `fill` with `ink` on it while the worktree runs, `soft` with `soft_ink` while it is stopped, each `#RRGGBB`. A changed hue changes its worktrees. |
 | `warnings.light`, `warnings.dark` | array of strings | For each editable token but `bg` and `bg2` whose contrast against `bg` is below 4.5:1 (WCAG), in that order: `<token>: contrast <ratio>:1 against bg (below 4.5:1)`. `[]` when none. |
 
 ### `dashboard.toml`

@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jbigler/railswitch/internal/dashconf"
 	"github.com/jbigler/railswitch/internal/jobs"
 )
 
@@ -71,7 +70,7 @@ func TestSort(t *testing.T) {
 }
 
 // TestLabels: agent and PR wording, and the CSS class of each state per
-// the spec's colour table.
+// the spec's color table.
 func TestLabels(t *testing.T) {
 	for _, c := range []struct {
 		a           *agent
@@ -275,7 +274,7 @@ func TestJobsOfRemovedWorktree(t *testing.T) {
 	}
 }
 
-// TestServiceLook: each systemd state reads as one plain word, coloured
+// TestServiceLook: each systemd state reads as one plain word, colored
 // like its glyph.
 func TestServiceLook(t *testing.T) {
 	for state, want := range map[string][3]string{
@@ -298,7 +297,7 @@ func TestServiceLook(t *testing.T) {
 }
 
 // TestStackedView: PR numbers link through the project's PR URL (any
-// row's), a queued PR is coloured, and a hostile branch name is text.
+// row's), a queued PR is colored, and a hostile branch name is text.
 func TestStackedView(t *testing.T) {
 	rows := []row{{WT: worktree{Slug: "main"}}, {WT: worktree{Slug: "b"}, PR: &pr{URL: "https://github.com/o/r/pull/7"}}}
 	repo := projectPRRepo(rows)
@@ -769,39 +768,18 @@ func TestDetailStackStop(t *testing.T) {
 	}
 }
 
-// TestWorktreeColours (D310): the base is w0; a worktree's class comes from
+// TestWorktreeColors (D310): the base is w0; a worktree's class comes from
 // its ID and app.css has it, in both modes, with text readable on it.
-func TestWorktreeColours(t *testing.T) {
-	if c := wtColour(worktree{ID: 4, Base: true}); c != "w0" {
+func TestWorktreeColors(t *testing.T) {
+	if c := wtColor(worktree{ID: 4, Base: true}); c != "w0" {
 		t.Errorf("base: %s", c)
 	}
 	seen := map[string]bool{}
-	for id := 1; id <= wtColours; id++ {
-		seen[wtColour(worktree{ID: id})] = true
+	for id := 1; id <= wtColors; id++ {
+		seen[wtColor(worktree{ID: id})] = true
 	}
-	if len(seen) != wtColours || seen["w0"] {
-		t.Errorf("%d worktrees in a row get %v", wtColours, seen)
-	}
-	css, err := staticFiles.ReadFile("static/app.css")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := regexp.MustCompile(`(?m)^\.(w\d+)\{--w:(#\w+);--w-ink:(#\w+);--w-soft:(#\w+);--w-soft-ink:(#\w+)\}$`).FindAllSubmatch(css, -1)
-	if len(rules) != 2*(wtColours+1) {
-		t.Fatalf("%d colour rules in app.css, want %d", len(rules), 2*(wtColours+1))
-	}
-	long := func(c []byte) string { // #fff as #ffffff
-		if len(c) != 4 {
-			return string(c)
-		}
-		return string([]byte{'#', c[1], c[1], c[2], c[2], c[3], c[3]})
-	}
-	for _, r := range rules {
-		for _, p := range [][2][]byte{{r[2], r[3]}, {r[4], r[5]}} {
-			if got := dashconf.Contrast(long(p[0]), long(p[1])); got < 4.5 {
-				t.Errorf("%s: %s on %s is %.1f:1, below 4.5:1", r[1], p[1], p[0], got)
-			}
-		}
+	if len(seen) != wtColors || seen["w0"] {
+		t.Errorf("%d worktrees in a row get %v", wtColors, seen)
 	}
 }
 

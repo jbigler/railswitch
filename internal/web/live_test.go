@@ -64,11 +64,11 @@ func TestLive(t *testing.T) {
 		liveWT("admin-audit-log", 11, "stopped", "null")+liveWT("faster-images", 12, "stopped", "null")+liveWT("webhooks", 13, "stopped", "null")+liveWT("coupon-stacking", 14, "stopped", "null"), 1))
 	preset := cmp.Or(os.Getenv("RS_PRESET"), "wall")
 	df := &dashconf.File{Light: dashconf.Mode{Base: preset}, Dark: dashconf.Mode{Base: preset}}
-	colours, err := json.Marshal(map[string]any{"light": map[string]any{"base": preset, "colors": df.Colors(false), "worktrees": df.Worktrees(false)}, "dark": map[string]any{"base": preset, "colors": df.Colors(true), "worktrees": df.Worktrees(true)}})
+	colors, err := json.Marshal(map[string]any{"light": map[string]any{"base": preset, "colors": df.Colors(false), "worktrees": df.Worktrees(false)}, "dark": map[string]any{"base": preset, "colors": df.Colors(true), "worktrees": df.Worktrees(true)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.cli.set("--json dashboard colors", string(colours))
+	f.cli.set("--json dashboard colors", string(colors))
 	// Terminals: every kind runs this script, which prints what it was asked
 	// to run and echoes what is typed. Never a shell: this server lets
 	// every request in.

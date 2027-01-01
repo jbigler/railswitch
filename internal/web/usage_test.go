@@ -78,9 +78,9 @@ func TestUsageViews(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Agent usage · 14 days: ",
-		// b links to its page, in its row's colour (D310); Every worktree here has one (D333).
-		`<a href="/p/ftest/b" data-usage-wt="b"><rect class="u-wt w3"`, `<span class="swatch u-wt w3"`, `<span class="swatch u-wt w0"`,
-		`<span class="mono name">w7</span>`,
+		// b links to its page, in its row's color (D310). Every worktree here has one (D333).
+		`<a href="/p/ftest/b" data-usage-wt="b" tabindex="-1"><rect class="u-wt w3"`, `<span class="swatch u-wt w3"`, `<span class="swatch u-wt w0"`,
+		`<a class="mono name" href="/p/ftest/w7" data-usage-wt="w7" title="w7">w7</a>`,
 		// the removed one is muted, never linked
 		`<rect class="u-removed"`, `<li class="muted" title="gone (removed 2026-10-25) 232k"><span class="swatch u-removed" aria-hidden="true"></span><span class="mono name">1 removed</span>`, "removed: gone (removed 2026-10-25) 232k",
 		`href="/p/ftest/b?days=7" data-days="7"`, `data-days="14" class="on" aria-current="true"`,
@@ -203,7 +203,7 @@ func TestUsageRangeLinks(t *testing.T) {
 			t.Errorf("%s has a second ?: %s", id, e.HTML)
 		}
 	}
-	if u, _ := byID(evs, "usage"); !strings.Contains(u.HTML, `<a href="/p/ftest/b?days=7&amp;sort=-pr" data-usage-wt="b">`) {
+	if u, _ := byID(evs, "usage"); !strings.Contains(u.HTML, `<a href="/p/ftest/b?days=7&amp;sort=-pr" data-usage-wt="b" tabindex="-1">`) {
 		t.Errorf("segment link: %s", u.HTML)
 	}
 }
@@ -245,22 +245,22 @@ func TestUsagePoll(t *testing.T) {
 	}
 }
 
-// D333: twelve worktrees have a colour; those past them share one segment,
+// D333: twelve worktrees have a color; those past them share one segment,
 // and the removed ones another.
 func TestUsageFolds(t *testing.T) {
 	doc := &usageDoc{Today: "2026-10-27", Daily: []usageDay{{Day: "2026-10-27"}}}
 	row := func(wt string, n int64, removed bool) {
 		doc.Rows = append(doc.Rows, usageRow{Day: "2026-10-27", Worktree: wt, Output: n, Removed: removed})
 	}
-	colours := map[string]string{}
+	colors := map[string]string{}
 	for i := 1; i <= 14; i++ {
 		name := fmt.Sprintf("w%02d", i)
-		colours[name] = wtColour(worktree{ID: i})
+		colors[name] = wtColor(worktree{ID: i})
 		row(name, int64(2000-i*100), false)
 	}
 	row("x", 300, true)
 	row("y", 200, true)
-	v := newUsage(doc, 14, nil, func(string) string { return "" }, colours)
+	v := newUsage(doc, 14, nil, func(string) string { return "" }, colors)
 	var got []string
 	for _, l := range v.Legend[10:] {
 		got = append(got, l.Name+" "+l.Class)

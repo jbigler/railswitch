@@ -22,7 +22,7 @@ const (
 )
 
 // railswitch dashboard: start the dashboard and print its login link once
-// it proves it is this user's; `dashboard colors …` edits its colours;
+// it proves it is this user's; `dashboard colors …` edits its colors;
 // `dashboard serve` is the dashboard.
 func cmdDashboard(ctx context.Context, e *env, args []string) int {
 	if len(args) > 0 {
@@ -113,10 +113,10 @@ func waitDashboard(ctx context.Context, tok string) machine.Probe {
 
 // colorsMode is one mode of `dashboard colors --json` (docs/json.md).
 type colorsMode struct {
-	Base      string                    `json:"base"`
-	Overrides map[string]string         `json:"overrides"`
-	Colors    map[string]string         `json:"colors"`
-	Worktrees []dashconf.WorktreeColour `json:"worktrees"`
+	Base      string                   `json:"base"`
+	Overrides map[string]string        `json:"overrides"`
+	Colors    map[string]string        `json:"colors"`
+	Worktrees []dashconf.WorktreeColor `json:"worktrees"`
 }
 
 type colorsReport struct {
@@ -162,7 +162,7 @@ func dashboardColors(e *env, args []string) int {
 		return 0
 	}
 	tw := tabwriter.NewWriter(e.stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "MODE\tTOKEN\tCOLOUR\tFROM")
+	fmt.Fprintln(tw, "MODE\tTOKEN\tCOLOR\tFROM")
 	for _, m := range []struct {
 		name string
 		mode colorsMode

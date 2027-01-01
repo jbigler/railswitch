@@ -1180,11 +1180,11 @@ func (s *Server) pageData(prefix, sel string, k sortKey, days int) pageView {
 	}
 	pv.List = newList(prefix, rows, sel, k, days, usage.tokens(days))
 	wtURL := func(slug string) string { return "/p/" + prefix + "/" + slug + pageQuery(k, days) }
-	colours := map[string]string{}
+	colors := map[string]string{}
 	for _, r := range rows {
-		colours[r.WT.Slug] = wtColour(r.WT)
+		colors[r.WT.Slug] = wtColor(r.WT)
 	}
-	pv.Usage = newUsage(usage, days, usageLinks("/p/"+prefix+"/"+sel, k, days), wtURL, colours)
+	pv.Usage = newUsage(usage, days, usageLinks("/p/"+prefix+"/"+sel, k, days), wtURL, colors)
 	for _, r := range rows {
 		if r.WT.Slug == sel {
 			pv.Detail = newDetail(prefix, r, projectPRRepo(rows))

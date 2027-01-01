@@ -31,7 +31,7 @@ var Tokens = []string{"bg", "bg2", "text", "muted", "accent", "blue", "green", "
 var Fixed = []string{"sel", "border", "purple", "red"}
 
 // PresetNames are the presets, in editor order.
-var PresetNames = []string{"wall", "flexoki", "paper", "solar", "contrast"}
+var PresetNames = []string{"wall", "flexoki", "catppuccin", "gruvbox", "tokyonight", "github", "paper", "solar", "contrast"}
 
 const defaultBase = "wall"
 
@@ -309,6 +309,52 @@ func (f *File) Colors(dark bool) map[string]string {
 		}
 	}
 	return c
+}
+
+// WorktreeColour is one worktree colour: Fill with Ink on it while the
+// worktree runs, Soft with SoftInk while it is stopped.
+type WorktreeColour struct {
+	Fill    string `json:"fill"`
+	Ink     string `json:"ink"`
+	Soft    string `json:"soft"`
+	SoftInk string `json:"soft_ink"`
+}
+
+// Worktrees are one mode's worktree colours, the base worktree's first;
+// empty for wall, whose own are in the dashboard's app.css (D332).
+func (f *File) Worktrees(dark bool) []WorktreeColour {
+	i, white := 0, "#FFFFFF"
+	if dark {
+		i = 1
+	}
+	c := f.Colors(dark)
+	out := []WorktreeColour{}
+	for _, fill := range strings.Fields(worktreeFills[f.mode(dark).Base][i]) {
+		w := WorktreeColour{Fill: fill, Ink: white, Soft: blend(fill, c["bg2"], 0.24), SoftInk: fill}
+		if Contrast(white, fill) < 4.5 {
+			w.Ink = "#000000" // one of the two always reaches 4.5:1
+		}
+		pole := "#000000"
+		if Contrast(white, w.Soft) > Contrast(pole, w.Soft) {
+			pole = white
+		}
+		for t := 9; t >= 0 && Contrast(w.SoftInk, w.Soft) < 4.5; t-- {
+			w.SoftInk = blend(fill, pole, float64(t)/10)
+		}
+		out = append(out, w)
+	}
+	return out
+}
+
+// blend is a at share t with b, both #RRGGBB.
+func blend(a, b string, t float64) string {
+	var x, y [3]int
+	fmt.Sscanf(a, "#%02X%02X%02X", &x[0], &x[1], &x[2])
+	fmt.Sscanf(b, "#%02X%02X%02X", &y[0], &y[1], &y[2])
+	for i := range x {
+		x[i] = int(math.Round(float64(x[i])*t + float64(y[i])*(1-t)))
+	}
+	return fmt.Sprintf("#%02X%02X%02X", x[0], x[1], x[2])
 }
 
 func luminance(hex string) float64 {

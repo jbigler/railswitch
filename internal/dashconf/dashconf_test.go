@@ -274,3 +274,32 @@ func TestWallPreset(t *testing.T) {
 		}
 	}
 }
+
+// TestWorktrees (D332): every preset but wall colours the base worktree and
+// twelve more, each its own, with text of at least 4.5:1 running and stopped.
+func TestWorktrees(t *testing.T) {
+	for _, name := range PresetNames {
+		for _, dark := range []bool{false, true} {
+			ws := (&File{Light: Mode{Base: name}, Dark: Mode{Base: name}}).Worktrees(dark)
+			if name == "wall" {
+				if len(ws) != 0 {
+					t.Errorf("wall has %d; its own are in app.css", len(ws))
+				}
+				continue
+			}
+			seen := map[string]bool{}
+			for i, w := range ws {
+				seen[w.Fill] = true
+				if got := Contrast(w.Ink, w.Fill); got < 4.5 {
+					t.Errorf("%s dark=%v w%d: %s on %s is %.1f:1", name, dark, i, w.Ink, w.Fill, got)
+				}
+				if got := Contrast(w.SoftInk, w.Soft); got < 4.5 {
+					t.Errorf("%s dark=%v w%d stopped: %s on %s is %.1f:1", name, dark, i, w.SoftInk, w.Soft, got)
+				}
+			}
+			if len(ws) != 13 || len(seen) != 13 {
+				t.Errorf("%s dark=%v: %d colours, %d different, want 13", name, dark, len(ws), len(seen))
+			}
+		}
+	}
+}

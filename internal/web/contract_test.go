@@ -106,6 +106,8 @@ var contractAbsent = map[string]string{
 	"overview .worktrees[].requests.follow_up": "omitempty: only the orchestrator's requests have one",
 	"agent-usage .rows[].removed":              "omitempty: no removed worktree",
 	"containerfile-check .used":                "containerfile write prints no used key; pack file write does",
+	"dashboard-colors .dark.worktrees[].":      "the default preset's are in app.css",
+	"dashboard-colors .light.worktrees[].":     "the default preset's are in app.css",
 	"library-ls .libraries[].pending.":         "no fetch waits for trust",
 	"new-dry-run .install.":                    "the template installs no library package",
 	"notes-ls .notes[].line":                   "notes ls has no line; notes search, read into the same rows, does",

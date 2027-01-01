@@ -2095,8 +2095,8 @@ mode's warnings to stderr.
 ```json
 {
   "light": {"base": "wall", "overrides": {"text": "#EEEEEE"},
-            "colors": {"bg": "#EAE8EF", "bg2": "#F3F1F7", "text": "#EEEEEE", "muted": "#575266", "accent": "#A30D5B", "blue": "#4A3AC9", "green": "#1D6B3C", "yellow": "#7A4D00", "sel": "#DCD9E6", "border": "#C9C5D4", "purple": "#5B3FD0", "red": "#A3131B"}},
-  "dark": {"base": "wall", "overrides": {}, "colors": {"bg": "#17161C", "…": "…"}},
+            "colors": {"bg": "#EAE8EF", "bg2": "#F3F1F7", "text": "#EEEEEE", "muted": "#575266", "accent": "#A30D5B", "blue": "#4A3AC9", "green": "#1D6B3C", "yellow": "#7A4D00", "sel": "#DCD9E6", "border": "#C9C5D4", "purple": "#5B3FD0", "red": "#A3131B"}, "worktrees": []},
+  "dark": {"base": "wall", "overrides": {}, "colors": {"bg": "#17161C", "…": "…"}, "worktrees": []},
   "warnings": {"light": ["text: contrast 1.0:1 against bg (below 4.5:1)"], "dark": []}
 }
 ```
@@ -2104,9 +2104,10 @@ mode's warnings to stderr.
 | Field | Type | Meaning |
 |---|---|---|
 | `light`, `dark` | object | One mode. |
-| `….base` | string | Its preset: `wall` (the default), `flexoki`, `paper`, `solar` or `contrast`. |
+| `….base` | string | Its preset: `wall` (the default), `flexoki`, `catppuccin`, `gruvbox`, `tokyonight`, `github`, `paper`, `solar` or `contrast`. |
 | `….overrides` | object | Token → `#RRGGBB` (upper case) for each editable token changed from the preset; `{}` when none is. |
 | `….colors` | object | All twelve tokens → `#RRGGBB`: the preset with the overrides applied. Editable: `bg`, `bg2`, `text`, `muted`, `accent`, `blue`, `green`, `yellow`; fixed by the preset: `sel`, `border`, `purple`, `red`. |
+| `….worktrees` | array of objects | The preset's worktree colours (D332), the base worktree's first, then twelve: `fill` with `ink` on it while the worktree runs, `soft` with `soft_ink` while it is stopped, each `#RRGGBB`. `[]` for `wall`, whose own are in the dashboard's stylesheet. |
 | `warnings.light`, `warnings.dark` | array of strings | For each editable token but `bg` and `bg2` whose contrast against `bg` is below 4.5:1 (WCAG), in that order: `<token>: contrast <ratio>:1 against bg (below 4.5:1)`. `[]` when none. |
 
 ### `dashboard.toml`

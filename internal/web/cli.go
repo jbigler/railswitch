@@ -278,6 +278,12 @@ type colorsMode struct {
 	Base      string            `json:"base"`
 	Overrides map[string]string `json:"overrides"`
 	Colors    map[string]string `json:"colors"`
+	Worktrees []struct {
+		Fill    string `json:"fill"`
+		Ink     string `json:"ink"`
+		Soft    string `json:"soft"`
+		SoftInk string `json:"soft_ink"`
+	} `json:"worktrees"` // the base's first; empty: app.css's own (D332)
 }
 
 type colorsDoc struct {

@@ -195,9 +195,9 @@ func dayText(d string) string {
 
 // The project chart (D187, design A): per day the new tokens and output
 // of each worktree, stacked; the usageColours worktrees with the most in
-// the range get their own colour (D310), the rest one "others" segment; a removed
-// worktree keeps a muted segment of its own, never linked.
-const usageColours = 6
+// the range get their own colour (D310), the rest one "others" segment, and
+// the removed ones another, never linked (D333).
+const usageColours = wtColours
 
 type usageView struct {
 	Days        int
@@ -272,44 +272,39 @@ func newUsage(doc *usageDoc, days int, ranges []rangeLink, link func(slug string
 	type series struct {
 		label, class, url, slug string
 		perDay                  []int64
-		names                   []*wt // others: its worktrees
+		names                   []*wt // others, removed: its worktrees
 	}
 	var ss []series
 	v := &usageView{Days: len(win), Total: tokenText(total), Ranges: ranges, W: chartW, H: chartH,
 		First: dayText(win[0]), Last: dayText(win[len(win)-1])}
-	for i, w := range live {
-		if i < usageColours {
-			c := "u-other" // not in the overview yet
-			if own := colours[w.name]; own != "" {
-				c = "u-wt " + own
-			}
-			ss = append(ss, series{label: w.name, class: c, url: link(w.name), slug: w.name, perDay: w.perDay})
-			v.Legend = append(v.Legend, legendItem{Name: w.name, Total: tokenText(w.total), Class: c})
-			continue
+	for _, w := range live[:min(len(live), usageColours)] {
+		c := "u-other" // not in the overview yet
+		if own := colours[w.name]; own != "" {
+			c = "u-wt " + own
 		}
-		if i == usageColours {
-			ss = append(ss, series{label: "others", class: "u-other", perDay: make([]int64, len(win))})
-		}
-		o := &ss[len(ss)-1]
-		o.names = append(o.names, w)
-		for d, n := range w.perDay {
-			o.perDay[d] += n
-		}
+		ss = append(ss, series{label: w.name, class: c, url: link(w.name), slug: w.name, perDay: w.perDay})
+		v.Legend = append(v.Legend, legendItem{Name: w.name, Total: tokenText(w.total), Class: c})
 	}
-	if len(live) > usageColours {
-		o := ss[len(ss)-1]
+	// fold draws ws as one muted segment; its tooltips name them.
+	fold := func(ws []*wt, label, class string) {
+		if len(ws) == 0 {
+			return
+		}
+		s := series{label: label, class: class, perDay: make([]int64, len(win)), names: ws}
 		var sum int64
 		var names []string
-		for _, w := range o.names {
+		for _, w := range ws {
+			for d, n := range w.perDay {
+				s.perDay[d] += n
+			}
 			sum += w.total
 			names = append(names, w.name+" "+tokenText(w.total))
 		}
-		v.Legend = append(v.Legend, legendItem{Name: fmt.Sprintf("%d others", len(o.names)), Total: tokenText(sum), Class: "u-other", Title: strings.Join(names, ", "), Muted: true})
+		ss = append(ss, s)
+		v.Legend = append(v.Legend, legendItem{Name: fmt.Sprintf("%d %s", len(ws), label), Total: tokenText(sum), Class: class, Title: strings.Join(names, ", "), Muted: true})
 	}
-	for _, w := range removed {
-		ss = append(ss, series{label: w.name, class: "u-removed", perDay: w.perDay})
-		v.Legend = append(v.Legend, legendItem{Name: w.name, Total: tokenText(w.total), Class: "u-removed", Muted: true})
-	}
+	fold(live[min(len(live), usageColours):], "others", "u-other")
+	fold(removed, "removed", "u-removed")
 	var top int64
 	for d := range win {
 		var sum int64
@@ -336,7 +331,7 @@ func newUsage(doc *usageDoc, days int, ranges []rangeLink, link func(slug string
 						parts = append(parts, w.name+" "+tokenText(w.perDay[d]))
 					}
 				}
-				title = fmt.Sprintf("%s · others: %s", dayText(day), strings.Join(parts, ", "))
+				title = fmt.Sprintf("%s · %s: %s", dayText(day), s.label, strings.Join(parts, ", "))
 			}
 			v.Segs = append(v.Segs, segView{X: x, Y: y, W: bw, H: h, Class: s.class, Title: title, URL: s.url, Slug: s.slug})
 		}

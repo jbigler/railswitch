@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -77,11 +78,11 @@ func TestUsageViews(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Agent usage · 14 days: ",
-		// b links to its page, in its row's colour (D310); w5 to w7, past the first six, are others.
+		// b links to its page, in its row's colour (D310); Every worktree here has one (D333).
 		`<a href="/p/ftest/b" data-usage-wt="b"><rect class="u-wt w3"`, `<span class="swatch u-wt w3"`, `<span class="swatch u-wt w0"`,
-		`class="u-other"`, `title="w5 61k, w6 51k, w7 41k"`, "3 others", "Oct 22 · others: w5 61k",
+		`<span class="mono name">w7</span>`,
 		// the removed one is muted, never linked
-		`<rect class="u-removed"`, `<li class="muted"><span class="swatch u-removed" aria-hidden="true"></span><span class="mono name">gone (removed 2026-10-25)</span>`,
+		`<rect class="u-removed"`, `<li class="muted" title="gone (removed 2026-10-25) 232k"><span class="swatch u-removed" aria-hidden="true"></span><span class="mono name">1 removed</span>`, "removed: gone (removed 2026-10-25) 232k",
 		`href="/p/ftest/b?days=7" data-days="7"`, `data-days="14" class="on" aria-current="true"`,
 		"Oct 14", "Oct 27",
 	} {
@@ -241,5 +242,33 @@ func TestUsagePoll(t *testing.T) {
 	f.s.pollUsage(ctx)
 	if n := f.cli.count(usageCmd); n != 3 {
 		t.Errorf("usage reads after Refresh PRs = %d, want 3", n)
+	}
+}
+
+// D333: twelve worktrees have a colour; those past them share one segment,
+// and the removed ones another.
+func TestUsageFolds(t *testing.T) {
+	doc := &usageDoc{Today: "2026-10-27", Daily: []usageDay{{Day: "2026-10-27"}}}
+	row := func(wt string, n int64, removed bool) {
+		doc.Rows = append(doc.Rows, usageRow{Day: "2026-10-27", Worktree: wt, Output: n, Removed: removed})
+	}
+	colours := map[string]string{}
+	for i := 1; i <= 14; i++ {
+		name := fmt.Sprintf("w%02d", i)
+		colours[name] = wtColour(worktree{ID: i})
+		row(name, int64(2000-i*100), false)
+	}
+	row("x", 300, true)
+	row("y", 200, true)
+	v := newUsage(doc, 14, nil, func(string) string { return "" }, colours)
+	var got []string
+	for _, l := range v.Legend[10:] {
+		got = append(got, l.Name+" "+l.Class)
+	}
+	if want := []string{"w11 u-wt w12", "w12 u-wt w1", "2 others u-other", "2 removed u-removed"}; !slices.Equal(got, want) {
+		t.Errorf("legend ends %q, want %q", got, want)
+	}
+	if l := v.Legend[len(v.Legend)-1]; !strings.HasPrefix(l.Title, "x ") || !strings.Contains(l.Title, ", y ") {
+		t.Errorf("removed names %q", l.Title)
 	}
 }

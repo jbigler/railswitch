@@ -10,7 +10,8 @@
 :root{--card:color-mix(in srgb,var(--bg2) 40%,#fff);--line:color-mix(in srgb,var(--text) 50%,var(--bg));--bar:var(--text);--bar-ink:var(--bg)}
 @media (prefers-color-scheme: dark){:root{--card:var(--bg2);--bar:color-mix(in srgb,var(--bg) 55%,#000);--bar-ink:var(--text)}}
 /* The worktrees' colours (D310; wtColour): --w while it runs, --w-soft
-   stopped, each with its text. Not the theme's: they tell worktrees apart. */
+   stopped, each with its text. These are wall's; theme.css has the other
+   presets' (D332). */
 .w0{--w:#4a4657;--w-ink:#fff;--w-soft:#dcd9e6;--w-soft-ink:#3a3646}
 .w1{--w:#cf1475;--w-ink:#fff;--w-soft:#fbdcec;--w-soft-ink:#8c0a4c}
 .w2{--w:#5b4be1;--w-ink:#fff;--w-soft:#e2defc;--w-soft-ink:#3a2cb0}
@@ -717,9 +718,9 @@ body[data-fold] .wall>.pane{border-radius:0 14px 14px 14px;padding-bottom:14px}
 .d-acts .split>.menu>.ln{width:44px;border-radius:0 26px 26px 0;border-left:1px solid color-mix(in srgb,var(--on-ink) 30%,var(--on))}
 .d-acts>.menu>.ln{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
 .d-acts>.menu>.ln:hover{background:color-mix(in srgb,var(--w-ink) 18%,var(--w))}
-.d-head{--on:#fff;--on-ink:var(--w)}
-.w3 .d-head{--on:#23212b;--on-ink:#fff}
-@media (prefers-color-scheme: dark){.d-head{--on:color-mix(in srgb,var(--w) 22%,#0b0a0e);--on-ink:var(--w-soft-ink)}}
+.w3{--w-on:#23212b;--w-on-ink:#fff}
+.d-head{--on:var(--w-on,var(--w-ink));--on-ink:var(--w-on-ink,var(--w))}
+@media (prefers-color-scheme: dark){.d-head{--on:var(--w-on,color-mix(in srgb,var(--w) 22%,#0b0a0e));--on-ink:var(--w-on-ink,var(--w-soft-ink))}}
 /* Stopped, as pale as its row. */
 [data-stopped] .d-head{--w:var(--w-soft);--w-ink:var(--w-soft-ink);--on:var(--w-soft-ink);--on-ink:var(--w-soft)}
 .d-head :focus-visible{outline-color:var(--w-ink)}

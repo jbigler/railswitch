@@ -214,7 +214,7 @@ checkboxes wrap under its command together, and an add row wraps.
     worktree is stopped. There are twelve, so a thirteenth worktree can
     share one.
     The colour only helps you find a worktree again: its state is always
-    in words. The Colours setting doesn't change them.
+    in words. Its shade comes from the preset (D332; Colours).
   - **Columns:** the name over the branch (cut short, the full name as
     its tooltip; `≡ 15/22` in a gh stack); its state (`Running`,
     `2/3 running`, `Failed`, `Stopped`), what its agent does or waits on,
@@ -237,12 +237,11 @@ checkboxes wrap under its command together, and an add row wraps.
 - **Agent usage** (under the list, D162, D187): "Agent usage · <N>
   days: <total>" and a **7 / 14 / 30** switch, then one bar per day
   stacked by worktree. It counts new tokens (input and cache writes) and
-  output; cache reads, cheap rereads, are left out. The 6 worktrees
+  output; cache reads, cheap rereads, are left out. The 12 worktrees
   with the most in the range have their own colour, the list's (D310; the
   solid one, stopped or not), the rest share one light grey
-  "others" segment whose tooltip lists them. A removed worktree keeps a
-  segment of its own, muted, never linked, named `<name> (removed
-  <day>)`. Each other segment links to its worktree's Agent tab; every
+  "others" segment, and the removed ones a paler "removed" one, never
+  linked (D333). The tooltips of both list their worktrees. Each other segment links to its worktree's Agent tab; every
   segment's tooltip (SVG `<title>`) is its day, worktree and tokens.
   Under the bars, the first and last day, then a legend: colour, name,
   total. It is `agent usage --all --days 30 --json`, read on its own
@@ -1732,7 +1731,11 @@ above an open dialog too.
 The page follows the system's light or dark setting. Each mode has a
 preset and up to eight changed colours.
 
-- Presets: `wall` (the default, D312), `flexoki`, `paper`, `solar`, `contrast`.
+- Presets: `wall` (the default, D312), `flexoki`, `catppuccin` (Latte and
+  Mocha), `gruvbox`, `tokyonight` (Day and Night), `github`, `paper`, `solar`,
+  `contrast`. Each has a light and a dark side; the two modes can use
+  different ones. A theme's own colour is darkened or lightened where it
+  would be too faint as text.
   In each the cards stand apart from the ground they lie on, and every
   text colour is at least 4.5:1 on both (D319).
 - `bg` is the page's ground and `bg2` the parts set into a card; the cards
@@ -1763,7 +1766,10 @@ preset and up to eight changed colours.
 - The page loads them as `GET /theme.css` (CSS custom properties for both
   modes; the content policy forbids inline styles).
 
-The worktrees' own colours are not among them (D310; Layout, Worktrees).
+Each preset also has the worktrees' colours (D332; Layout, Worktrees):
+twelve and one for the base worktree, in the theme's own palette. A worktree
+keeps its place, and so about its hue, when the preset changes. They can't be
+edited one by one.
 
 State colours: worktree up/partial/stopped/failed are green/yellow/muted/red;
 PR draft/ready/merged/closed muted/green/purple/red; review

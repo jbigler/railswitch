@@ -1334,7 +1334,7 @@ var colorTokens = []string{"bg", "bg2", "text", "muted", "accent", "blue", "gree
 // colorTokensAll are every token of a mode (the CSS variables).
 var colorTokensAll = append(slices.Clone(colorTokens), "sel", "border", "purple", "red")
 
-var colorPresets = []string{"wall", "flexoki", "paper", "solar", "contrast"}
+var colorPresets = []string{"wall", "flexoki", "catppuccin", "gruvbox", "tokyonight", "github", "paper", "solar", "contrast"}
 
 type colorsView struct{ Modes []colorsModeView }
 

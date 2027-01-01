@@ -113,9 +113,10 @@ func waitDashboard(ctx context.Context, tok string) machine.Probe {
 
 // colorsMode is one mode of `dashboard colors --json` (docs/json.md).
 type colorsMode struct {
-	Base      string            `json:"base"`
-	Overrides map[string]string `json:"overrides"`
-	Colors    map[string]string `json:"colors"`
+	Base      string                    `json:"base"`
+	Overrides map[string]string         `json:"overrides"`
+	Colors    map[string]string         `json:"colors"`
+	Worktrees []dashconf.WorktreeColour `json:"worktrees"`
 }
 
 type colorsReport struct {
@@ -149,8 +150,8 @@ func dashboardColors(e *env, args []string) int {
 		return e.fail(err)
 	}
 	r := colorsReport{
-		Light: colorsMode{Base: f.Light.Base, Overrides: f.Light.Overrides, Colors: f.Colors(false)},
-		Dark:  colorsMode{Base: f.Dark.Base, Overrides: f.Dark.Overrides, Colors: f.Colors(true)},
+		Light: colorsMode{Base: f.Light.Base, Overrides: f.Light.Overrides, Colors: f.Colors(false), Worktrees: f.Worktrees(false)},
+		Dark:  colorsMode{Base: f.Dark.Base, Overrides: f.Dark.Overrides, Colors: f.Colors(true), Worktrees: f.Worktrees(true)},
 	}
 	r.Warnings.Light = append([]string{}, dashconf.Warnings(r.Light.Colors)...)
 	r.Warnings.Dark = append([]string{}, dashconf.Warnings(r.Dark.Colors)...)

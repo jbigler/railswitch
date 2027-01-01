@@ -669,8 +669,20 @@ func (s *Server) theme(w http.ResponseWriter, r *http.Request) {
 		}
 		return b.String()
 	}
+	// The preset's worktree colours, over app.css's (D332).
+	worktrees := func(m colorsMode) string {
+		var b strings.Builder
+		for i, c := range m.Worktrees {
+			if i > wtColours || !hexColor.MatchString(c.Fill) || !hexColor.MatchString(c.Ink) || !hexColor.MatchString(c.Soft) || !hexColor.MatchString(c.SoftInk) {
+				continue
+			}
+			fmt.Fprintf(&b, ".w%d{--w:%s;--w-ink:%s;--w-soft:%s;--w-soft-ink:%s;--w-on:initial;--w-on-ink:initial}", i, c.Fill, c.Ink, c.Soft, c.SoftInk)
+		}
+		return b.String()
+	}
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	fmt.Fprintf(w, ":root{%s}\n@media (prefers-color-scheme: dark){:root{%s}}\n", vars(d.Light), vars(d.Dark))
+	fmt.Fprintf(w, ":root{%s}\n@media (prefers-color-scheme: light){%s}\n@media (prefers-color-scheme: dark){:root{%s}%s}\n",
+		vars(d.Light), worktrees(d.Light), vars(d.Dark), worktrees(d.Dark))
 }
 
 // Actions.

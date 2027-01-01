@@ -236,7 +236,7 @@ const ftestOwnChanges = `{"agent":"claude","shared":false,"used":true,"pending":
 const ftestTasks = `[{"name":"console","command":"bin/rails console","source":"pack"},{"name":"test","command":"bin/rails test","source":"project"}]`
 
 const colorsJSON = `{"light":{"base":"flexoki","overrides":{},"colors":{"bg":"#FFFCF0","bg2":"#F2F0E5","text":"#100F0F","muted":"#6F6E69","accent":"#BC5215","blue":"#205EA6","green":"#536907","yellow":"#8E6B01","sel":"#E6E4D9","border":"#CECDC3","purple":"#5E409D","red":"#AF3029"}},
- "dark":{"base":"flexoki","overrides":{},"colors":{"bg":"#100F0F","bg2":"#1C1B1A","text":"#CECDC3","muted":"#878580","accent":"#DA702C","blue":"#4385BE","green":"#879A39","yellow":"#D0A215","sel":"#282726","border":"#403E3C","purple":"#8B7EC8","red":"#D14D41"}},
+ "dark":{"base":"flexoki","overrides":{},"colors":{"bg":"#100F0F","bg2":"#1C1B1A","text":"#CECDC3","muted":"#878580","accent":"#DA702C","blue":"#4385BE","green":"#879A39","yellow":"#D0A215","sel":"#282726","border":"#403E3C","purple":"#8B7EC8","red":"#D14D41"},"worktrees":[{"fill":"#6F6E69","ink":"#FFFFFF","soft":"#302F2D","soft_ink":"#CECDC3"},{"fill":"red;}","ink":"#FFFFFF","soft":"#302F2D","soft_ink":"#CECDC3"}]},
  "warnings":{"light":[],"dark":[]}}`
 
 const wtLS = `[{"slug":"main","id":1,"branch":"main","dir":"/ws/ftest/main","dirty":false,"share":null},{"slug":"b","id":2,"branch":"jb/b","dir":"/ws/ftest/b","dirty":true,"share":null}]`

@@ -294,8 +294,8 @@ func TestPages(t *testing.T) {
 		{"/p/ftest/main/agent-default", 200, []string{">Save 1 change for this project</button>", `href="/p/ftest/main/agent-default?shared=claude"`, `action="/p/ftest/main/agent-default/rm"`, ">Replace with the saved config…</button>"}},
 		{"/p/ftest/main/agent-default?shared=claude", 200, []string{"Compared with the config for all projects, which this project doesn't use", `<input type="hidden" name="shared" value="1">`, ">Save 1 change for all projects</button>", `<a href="/p/ftest/main/agent-default" data-agentcfg>`}},
 		{"/p/ftest/b/agent-default-unsaved", 200, []string{"2"}},
-		{"/colors", 200, []string{`value="#BC5215"`, "paper", "solar", "contrast"}},
-		{"/theme.css", 200, []string{"--accent:#BC5215", "prefers-color-scheme: dark", "--accent:#DA702C"}},
+		{"/colors", 200, []string{`value="#BC5215"`, "catppuccin", "gruvbox", "tokyonight", "github", "paper", "solar", "contrast"}},
+		{"/theme.css", 200, []string{"--accent:#BC5215", "prefers-color-scheme: dark", "--accent:#DA702C", ".w0{--w:#6F6E69;--w-ink:#FFFFFF;--w-soft:#302F2D;--w-soft-ink:#CECDC3;"}},
 		{"/static/app.js", 200, []string{"EventSource"}},
 		{"/static/app.css", 200, []string{"--accent"}},
 	} {

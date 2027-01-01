@@ -36,7 +36,7 @@
 {{end}}</tbody></table>
 {{with .Agent}}{{if .Message}}<div class="msg">{{.Message}}</div>{{end}}{{end}}
 {{if and .AgentTerms (not .RunningAgent)}}<p class="note ag-note">An agent starts in this worktree's container when its terminal opens.</p>
-{{end}}<div class="ag-end">{{if .AgentTerms}}<span id="req-key" data-key="{{.Requests.Key}}"><span class="muted">Requests:</span> <a class="quiet-link" href="#requests" data-goto-tab="requests">{{.Requests.Line}}</a></span> {{end}}<a class="quiet-link" href="{{.AgentDefaultURL}}" data-dialog="agentdefault">Worktree agent config…</a><span class="yellow" data-unsaved="{{.AgentDefaultURL}}-unsaved"></span></div>
+{{end}}<div class="ag-end">{{if .AgentTerms}}<span id="req-key" data-key="{{.Requests.Key}}"><span class="muted">Requests:</span> <a class="quiet-link" href="#requests" data-goto-tab="requests">{{.Requests.Line}}</a></span> {{end}}<span><span class="muted">Agent config:</span> <a class="quiet-link" href="#settings" data-goto-tab="settings" data-unsaved="{{.AgentDefaultURL}}-unsaved">see Settings</a></span></div>
 </section>
 {{with .Tests}}<section class="dcard" data-panel="tests"{{if eq .Text "never"}} data-never{{end}}><h2 class="lbl">Tests</h2>
 <div class="t-res"><span class="{{.Class}}">{{.Glyph}} {{.Text}}</span>{{if .Stale}} <span class="stale">stale</span>{{end}}</div>

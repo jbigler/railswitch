@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
@@ -817,5 +818,16 @@ func TestRowActions(t *testing.T) {
 	contains(t, "stopped", html, ` off"`, `action="/p/ftest/feat-login/act/up" data-post><button class="ln" title="Start feat-login"><svg`, "○ Stopped</div>")
 	if strings.Contains(html, "i-open") || strings.Contains(html, "act/stop") {
 		t.Errorf("a stopped worktree's row opens its app or stops it:\n%s", html)
+	}
+}
+
+// An agent that never ran in a worktree is no error there: the section says so.
+func TestAgentConfigNeverRan(t *testing.T) {
+	r := newAgentDefaultRow("/u", agentRow{Name: "claude"}, configChanges{}, errors.New("railswitch: agent claude has no home in b yet: run it there first (railswitch agent claude)"))
+	if !r.NeverRan {
+		t.Error("an agent without a home isn't said to have never run")
+	}
+	if r := newAgentDefaultRow("/u", agentRow{Name: "claude"}, configChanges{}, errors.New("railswitch: x")); r.NeverRan {
+		t.Error("another error reads as an agent that never ran")
 	}
 }

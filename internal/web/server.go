@@ -135,7 +135,7 @@ func New(c Config) *Server {
 	m.HandleFunc("GET /p/{prefix}/{slug}/stats", s.stats)
 	m.HandleFunc("GET /p/{prefix}/{slug}/pr", s.prPage)
 	m.HandleFunc("POST /p/{prefix}/{slug}/pr/{action}", s.prAction)
-	m.HandleFunc("GET /p/{prefix}/{slug}/agent-default", s.agentDefaultDialog)
+	m.HandleFunc("GET /p/{prefix}/{slug}/agent-default", s.agentDefaultPanel)
 	m.HandleFunc("GET /p/{prefix}/{slug}/agent-default-unsaved", s.agentDefaultUnsaved)
 	m.HandleFunc("GET /p/{prefix}/{slug}/whiteboard", s.boardEdit)
 	m.HandleFunc("GET /p/{prefix}/{slug}/whiteboard-panel", s.boardPanelPage)
@@ -556,9 +556,11 @@ func (s *Server) agentConfigs(w http.ResponseWriter, r *http.Request, shared str
 	return v, true
 }
 
-func (s *Server) agentDefaultDialog(w http.ResponseWriter, r *http.Request) {
+// agentDefaultPanel is the agent config on the worktree's Settings tab (D331).
+func (s *Server) agentDefaultPanel(w http.ResponseWriter, r *http.Request) {
 	if v, ok := s.agentConfigs(w, r, r.URL.Query().Get("shared")); ok {
-		s.html(w, http.StatusOK, "agentdefault", v)
+		w.Header().Set("Cache-Control", "no-store")
+		s.html(w, http.StatusOK, "agent-config", v)
 	}
 }
 
@@ -611,6 +613,7 @@ func (s *Server) agentDefault(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	argv := []string{s.c.Exe, "-C", p.Workspace, "-w", wt.Slug, "agent", "default", verb, name}
+	all, label := r.PostFormValue("all") != "", "" // label: what the toast and Jobs say
 	switch verb {
 	case "promote":
 		ticked, ok := tickedItems(w, r)
@@ -621,16 +624,20 @@ func (s *Server) agentDefault(w http.ResponseWriter, r *http.Request) {
 		if r.PostFormValue("shared") != "" {
 			argv = append(argv, "--shared")
 		}
+		if label = "save " + name + "'s config"; all {
+			argv, label = append(argv, "--all"), label+" and update the other worktrees"
+		}
 	case "apply":
-		if r.PostFormValue("all") != "" {
-			argv = append(argv, "--all")
+		if label = "replace " + name + "'s config at its next start"; all {
+			argv, label = append(argv, "--all"), label+", in every worktree"
 		}
 	case "rm":
+		label = "use the config for all projects for " + name
 	default:
 		http.Error(w, "unknown action", http.StatusNotFound)
 		return
 	}
-	s.start(w, r, jobs.Spec{Project: p.Prefix, Slug: wt.Slug, Label: "agent default " + verb + " " + name, Dir: p.Workspace, Argv: argv}, nil, worktreePath(p, wt.Slug))
+	s.start(w, r, jobs.Spec{Project: p.Prefix, Slug: wt.Slug, Label: label, Dir: p.Workspace, Argv: argv}, nil, worktreePath(p, wt.Slug))
 }
 
 func (s *Server) colorsDialog(w http.ResponseWriter, r *http.Request) {

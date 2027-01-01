@@ -298,9 +298,34 @@ async function loadPanel() {
   if (panelShown !== want) return; // another is shown by now
   if ($(".req-panel", box)?.dataset.slug === slug && panelBusy(box)) return;
   box.innerHTML = html;
-  if (tab === "settings") startStaged();
+  if (tab === "settings") {
+    startStaged();
+    loadAgentConfig();
+  }
   focusAnswer();
 }
+
+// loadAgentConfig reads the agent config into the Settings tab, after the
+// rest: comparing takes longer (D331). url: another list than the one shown.
+async function loadAgentConfig(url) {
+  const box = $("#agentcfg");
+  if (!box) return;
+  if (url) box.dataset.url = url;
+  const want = box.dataset.url;
+  const r = await fetch(want, { credentials: "same-origin" }).catch(() => null);
+  const text = r ? await r.text() : "the dashboard didn't answer";
+  if (!box.isConnected || box.dataset.url !== want) return; // another is shown by now
+  if (r?.ok) box.innerHTML = text;
+  else $("p", box).textContent = "The agent config did not load: " + text.trim();
+}
+document.addEventListener("change", (e) => {
+  const f = e.target.closest("#agentcfg .cfg-form");
+  if (!f) return;
+  const n = $$("input[name=item]:checked", f).length;
+  const b = $("button[data-save]", f);
+  b.disabled = n === 0;
+  b.textContent = "Save " + n + (n === 1 ? " change" : " changes") + b.dataset.save;
+});
 
 // goWait shows where slug waits for the user: its Requests tab, with the
 // answer box focused, or its Agent tab (D317).
@@ -536,6 +561,12 @@ document.addEventListener("click", (e) => {
     location.href = d.ttyGo;
     return;
   }
+  const cfg = t.closest("a[data-agentcfg]");
+  if (cfg) {
+    e.preventDefault();
+    loadAgentConfig(cfg.href);
+    return;
+  }
   const dlgLink = t.closest("a[data-dialog]");
   if (dlgLink) {
     e.preventDefault();
@@ -618,8 +649,8 @@ async function post(f, data, url = f.action) {
   if (r.ok) {
     const j = await r.json().catch(() => ({}));
     // A job the Database or Requests tab started rereads it when it ends (#222).
-    // The agent config dialog does too, while it is open.
-    if (j.id) followJob(j, f.hasAttribute("data-show-job"), f.closest("#dbpanel, #reqpanel, #newrequest") ? loadPanel : f.closest("#agentdefault") ? configSaved : null);
+    // The agent config does too, while it shows.
+    if (j.id) followJob(j, f.hasAttribute("data-show-job"), f.closest("#dbpanel, #reqpanel, #newrequest") ? loadPanel : f.closest("#agentdefault, #agentcfg") ? configSaved : null);
     else toast(j.label ? "Started: " + j.label : "Done", false);
     if (f.closest("#reqpanel")) f.reset(); // sent: nothing to lose any more (panelBusy)
     if (f.hasAttribute("data-close")) {
@@ -632,16 +663,18 @@ async function post(f, data, url = f.action) {
   }
 }
 
-// configSaved reads the agent config dialog and the card's count again,
+// configSaved reads the agent config shown and the count again,
 // after a job that saved or took a config.
 function configSaved() {
   const d = $("#agentdefault");
-  if (d.open) loadDialog("agentdefault", $(".agentdefault", d).dataset.url);
+  if (d?.open) loadDialog("agentdefault", $(".agentdefault", d).dataset.url);
+  loadAgentConfig();
   unsaved.at = 0;
   showUnsaved();
 }
 
-// showUnsaved says on the Agent card how many config changes aren't saved.
+// showUnsaved says on the Agent card and the Settings tab, or the
+// Orchestrator page, how many config changes aren't saved.
 // Reading them takes a moment, so a redraw of the same worktree's card shows
 // the last count for a minute.
 const unsaved = { url: "", at: 0, n: "0" };
@@ -649,7 +682,14 @@ async function showUnsaved() {
   const el = $("[data-unsaved]");
   if (!el) return;
   const url = el.dataset.unsaved;
-  const show = (el) => (el.textContent = unsaved.n === "0" ? "" : unsaved.n + " unsaved config change" + (unsaved.n === "1" ? "" : "s"));
+  const show = (el) => {
+    const none = unsaved.n === "0";
+    const tab = $("#detail [data-tab=settings]");
+    if (!tab) return (el.textContent = none ? "" : unsaved.n + " unsaved config change" + (unsaved.n === "1" ? "" : "s"));
+    el.textContent = none ? "see Settings" : unsaved.n + " unsaved change" + (unsaved.n === "1" ? "" : "s");
+    if (none) delete tab.dataset.n;
+    else tab.dataset.n = "· " + unsaved.n + " unsaved";
+  };
   if (unsaved.url === url) {
     show(el);
     if (Date.now() - unsaved.at < 60000) return;

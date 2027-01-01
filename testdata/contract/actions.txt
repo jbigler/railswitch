@@ -4,6 +4,7 @@
 ["-C","/ws/ftest","-w","b","agent","default","apply","claude","--all"]
 ["-C","/ws/ftest","-w","b","agent","default","apply","claude"]
 ["-C","/ws/ftest","-w","b","agent","default","promote","claude","--hash=sha256:h","--item=.claude/skills/x","--item=--all","--shared"]
+["-C","/ws/ftest","-w","b","agent","default","promote","claude","--hash=sha256:h","--item=a","--all"]
 ["-C","/ws/ftest","-w","b","agent","default","promote","claude","--hash=sha256:h","--item=a"]
 ["-C","/ws/ftest","-w","b","agent","default","rm","claude"]
 ["-C","/ws/ftest","-w","b","agent","request","add","--follow-up"]

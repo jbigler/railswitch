@@ -23,10 +23,11 @@ import (
 const wtUsage = `usage: railswitch wt add [--name <name>] [--up] <branch|PR number|new branch>
        railswitch wt add --issue <number> [--name <name>] [--up | --agent [--prompt]]
        railswitch wt add --agent --prompt [--name <name>] <branch|PR number|new branch>  (the prompt on stdin)
+       railswitch wt rename [--up] <path|branch|name> <new name>
        railswitch wt rm [--force] <path|branch|name>
        railswitch wt ls`
 
-// railswitch wt add|rm|ls: the project's worktrees.
+// railswitch wt add|rename|rm|ls: the project's worktrees.
 func cmdWt(ctx context.Context, e *env, args []string) int {
 	if len(args) == 0 {
 		return e.usageErr("%s", wtUsage)
@@ -34,6 +35,8 @@ func cmdWt(ctx context.Context, e *env, args []string) int {
 	switch args[0] {
 	case "add":
 		return wtAdd(ctx, e, args[1:])
+	case "rename":
+		return wtRename(ctx, e, args[1:])
 	case "rm":
 		return wtRm(ctx, e, args[1:])
 	case "ls":
@@ -204,6 +207,50 @@ func wtAdd(ctx context.Context, e *env, args []string) int {
 		return 0
 	}
 	e.slug = slug // up in the new worktree, wherever -C points
+	l, slug, code := e.lifecycle(ctx, "up")
+	if code != 0 {
+		return code
+	}
+	if err := l.Up(ctx, slug); err != nil {
+		return e.fail(err)
+	}
+	return 0
+}
+
+// railswitch wt rename [--up] <target> <new name>: rename a worktree and all
+// that is named after it (D336); with --up, then start it.
+func wtRename(ctx context.Context, e *env, args []string) int {
+	fs := e.flags("wt rename")
+	up := fs.Bool("up", false, "start the worktree under its new name")
+	pos, code, ok := parseMixed(fs, args)
+	if !ok {
+		return code
+	}
+	if len(pos) != 2 {
+		return e.usageErr("%s", wtUsage)
+	}
+	m, err := e.manager(ctx)
+	if err != nil {
+		return e.fail(err)
+	}
+	m.Render = func(ctx context.Context) error { // project.toml changed since m was made
+		w, err := workspace.Load(ctx, m.WS, "")
+		if err != nil {
+			return err
+		}
+		_, err = e.render(ctx, w, false)
+		return err
+	}
+	from, to, err := m.Rename(ctx, pos[0], pos[1])
+	if err != nil {
+		return e.fail(err)
+	}
+	fmt.Fprintf(e.stdout, "renamed worktree %s to %s\n", from, to)
+	if !*up {
+		fmt.Fprintf(e.stdout, "it is stopped: railswitch -w %s up starts it\n", to)
+		return 0
+	}
+	e.dir, e.slug = m.WS, to // e.dir may be in the old checkout
 	l, slug, code := e.lifecycle(ctx, "up")
 	if code != 0 {
 		return code

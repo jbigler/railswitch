@@ -337,6 +337,24 @@ func (r *Registry) RemoveWorktree(prefix, slug string) error {
 	return nil
 }
 
+// RenameWorktree renames the exact (prefix, from) entry; its ID stays. An
+// absent entry is an error wrapping fs.ErrNotExist, a taken name one
+// wrapping ErrSlugTaken.
+func (r *Registry) RenameWorktree(prefix, from, to string) error {
+	at := func(slug string) int {
+		return slices.IndexFunc(r.Worktrees, func(w WorktreeEntry) bool { return w.Prefix == prefix && w.Slug == slug })
+	}
+	i := at(from)
+	if i < 0 {
+		return fmt.Errorf("worktree %s/%s: %w", prefix, from, fs.ErrNotExist)
+	}
+	if at(to) >= 0 {
+		return fmt.Errorf("%s/%s: %w", prefix, to, ErrSlugTaken)
+	}
+	r.Worktrees[i].Slug = to
+	return nil
+}
+
 // Project returns the entry for prefix.
 func (r *Registry) Project(prefix string) (ProjectEntry, bool) {
 	i := slices.IndexFunc(r.Projects, func(p ProjectEntry) bool { return p.Prefix == prefix })

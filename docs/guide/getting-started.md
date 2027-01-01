@@ -149,6 +149,7 @@ railswitch db snapshot ls             # its snapshots, newest first, with their 
 railswitch panic                      # something is wrong: cut every container off the network and pause it
 railswitch db snapshot restore before-migrate  # reset its data to one (asks first); db snapshot rm <name> deletes one
 railswitch down                       # stops it AND deletes its volumes (asks first)
+railswitch wt rename feature-x search # folder, containers, data, settings and address; the branch keeps its name
 railswitch wt rm feature-x            # --force: even with uncommitted changes (lost)
 ```
 

@@ -231,6 +231,28 @@ func (p Podman) VolumeImport(ctx context.Context, name, tarball string) error {
 	return err
 }
 
+// VolumeCopy creates volume dst with src's files. It copies them in podman's
+// user namespace: `volume export` and `import` lose the owner and mode of
+// the volume's own folder, which a database server checks.
+func (p Podman) VolumeCopy(ctx context.Context, src, dst string) error {
+	if err := p.VolumeCreate(ctx, dst); err != nil {
+		return err
+	}
+	from, err := p.VolumePath(ctx, src)
+	if err != nil {
+		return err
+	}
+	to, err := p.VolumePath(ctx, dst)
+	if err != nil {
+		return err
+	}
+	if from == "" || to == "" {
+		return fmt.Errorf("podman names no folder for volume %s or %s", src, dst)
+	}
+	_, err = p.run(ctx, ImportTimeout, "unshare", "cp", "-a", "--reflink=auto", "--", from+"/.", to+"/")
+	return err
+}
+
 // RemoveContainer runs `podman rm -f --ignore <name>`.
 func (p Podman) RemoveContainer(ctx context.Context, name string) error {
 	_, err := p.run(ctx, 0, "rm", "-f", "--ignore", name)

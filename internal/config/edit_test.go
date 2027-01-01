@@ -956,3 +956,32 @@ func TestSetServiceStart(t *testing.T) {
 		}
 	}
 }
+
+func TestRenameWorktreeText(t *testing.T) {
+	const head = "schema = 1\n\n[project]\nname = \"demo\"\nprefix = \"demo\"\nrepo = \"x\"\nbase_branch = \"master\"\n\n[stack]\npack = \"rails@1\"\napp = \"rails\"\n\n[image]\nbase = \"containerfiles/Containerfile.base\"\n\n"
+	rename := func(in string) (string, error) {
+		got, err := RenameWorktreeText("project.toml", head+in, "a", "b-2")
+		return strings.TrimPrefix(got, head), err
+	}
+	for name, c := range map[string]struct{ in, want string }{
+		"tables": {
+			"[worktrees.a.env] # why\nA = \"a\"\n\n[ worktrees . \"a\" . services.web.env ]\nB = \"1\"\n\n[worktrees.ab.env]\nC = \"1\"\n",
+			"[worktrees.b-2.env] # why\nA = \"a\"\n\n[worktrees.b-2.services.web.env]\nB = \"1\"\n\n[worktrees.ab.env]\nC = \"1\"\n",
+		},
+		"dotted keys": {"[worktrees]\na.env.A = \"1\"\nc.env.A = \"1\"\n", "[worktrees]\nb-2.env.A = \"1\"\nc.env.A = \"1\"\n"},
+		"none":        {"[worktrees.c.env]\na = \"1\"\n", "[worktrees.c.env]\na = \"1\"\n"},
+	} {
+		got, err := rename(c.in)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %v\n%s\nwant\n%s", name, err, got, c.want)
+		}
+	}
+	for name, in := range map[string]string{
+		"both":   "[worktrees.a.env]\nA = \"1\"\n[worktrees.b-2.env]\nA = \"1\"\n",
+		"inline": "worktrees = { a = { env = { A = \"1\" } } }\n",
+	} {
+		if got, err := rename(in); err == nil {
+			t.Errorf("%s: no error, got\n%s", name, got)
+		}
+	}
+}

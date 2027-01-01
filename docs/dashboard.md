@@ -1584,6 +1584,10 @@ Every action is a job (below).
   Confirming → `railswitch -w <slug> down --yes` (the dialog is the
   confirmation). The next start begins with empty data, seeded from
   `db-dumps/`, and runs `[hooks] create` again.
+- **rename…** (D336; not offered for the base worktree): a dialog asks for
+  the new name → `wt rename <slug> <name>`, with `--up` when the worktree is
+  not stopped, so it starts again. The page moves to the new address when the
+  job ends.
 - **remove…** (not offered for the base worktree; it reads "PR merged:
   remove…" once the worktree's PR is merged): the dialog reads `railswitch --json wt ls` for the dirty flag
   and lists what goes: the checkout, its containers and volumes, its nvim

@@ -893,7 +893,7 @@ type detailView struct {
 	NvimUpdateURL                     string       // railswitch nvim update --restart (D245); "": no config_repo, or nvim isn't running
 	RunningAgent                      *agentTerm   // the agent running in this worktree (one at most, D62); nil: none
 	StopConfirm                       string       // what stopping the worktree asks first; "" nothing
-	RemoveURL, TasksURL               string       // RemoveURL "" for the base worktree
+	RemoveURL, RenameURL, TasksURL    string       // RemoveURL and RenameURL "" for the base worktree
 	DownURL                           string
 	PRPageURL                         string        // the worktree's PR page (D152)
 	AgentDefaultURL                   string        // the worktree agent config dialog (D284)
@@ -1198,7 +1198,7 @@ func newDetail(prefix string, r row, repo string) detailView {
 	}
 	v.DownURL = path + "/down"
 	if !wt.Base {
-		v.RemoveURL = path + "/remove"
+		v.RemoveURL, v.RenameURL = path+"/remove", path+"/rename"
 		v.Merged = r.PR != nil && r.PR.State == "merged"
 	}
 	return v
@@ -1258,6 +1258,12 @@ func newJobs(snaps []jobs.Snapshot, rows []row, slug string) jobsView {
 // Dialog fragments.
 
 type downView struct{ Slug, URL, SnapshotsURL string }
+
+type renameView struct {
+	Slug, Prefix, URL string
+	Running           bool // it starts again under its new name
+	MaxLen            int
+}
 
 type removeView struct {
 	Slug, Dir, URL string

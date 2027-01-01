@@ -657,7 +657,9 @@ async function post(f, data, url = f.action) {
     const j = await r.json().catch(() => ({}));
     // A job the Database or Requests tab started rereads it when it ends (#222).
     // The agent config does too, while it shows.
-    if (j.id) followJob(j, f.hasAttribute("data-show-job"), f.closest("#dbpanel, #reqpanel, #newrequest") ? loadPanel : f.closest("#agentdefault, #agentcfg") ? configSaved : null);
+    // A renamed worktree's page has a new address.
+    const renamed = f.dataset.renamed && f.dataset.renamed + data.get("name");
+    if (j.id) followJob(j, f.hasAttribute("data-show-job"), renamed ? (ok) => ok && location.assign(renamed) : f.closest("#dbpanel, #reqpanel, #newrequest") ? loadPanel : f.closest("#agentdefault, #agentcfg") ? configSaved : null);
     else toast(j.label ? "Started: " + j.label : "Done", false);
     if (f.closest("#reqpanel")) f.reset(); // sent: nothing to lose any more (panelBusy)
     if (f.hasAttribute("data-close")) {
@@ -724,7 +726,7 @@ function followJob(j, show, then) {
     const last = document.querySelector("#job-" + CSS.escape(j.id) + " .out")?.textContent.trim().split("\n").at(-1) || "";
     const why = state !== "ok" && last.startsWith("railswitch: ") ? ". " + last.slice("railswitch: ".length) : "";
     toast(j.label + ": " + state + why, state !== "ok");
-    if (then) then();
+    if (then) then(state === "ok");
     if (show) document.getElementById("job-" + j.id)?.scrollIntoView({ block: "start" });
   });
   showJob();

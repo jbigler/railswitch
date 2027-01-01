@@ -1013,3 +1013,171 @@ func TestRemoveAttachmentsWork(t *testing.T) {
 		t.Errorf("wt rm removed another worktree's: %v", err)
 	}
 }
+
+// renameSetup is a worktree feat with a file in each kind of folder a
+// rename moves, settings, usage and a database volume.
+func renameSetup(t *testing.T) (*tenv, machine.WorktreeEntry) {
+	t.Helper()
+	e := setup(t)
+	w := e.add(t, "feat", "")
+	e.add(t, "other", "")
+	writeFile(t, filepath.Join(w.Dir, "new.txt"), "wip\n") // uncommitted work comes along
+	for _, d := range []string{"snapshots", "agent-home", "notes-inbox", "requests"} {
+		writeFile(t, filepath.Join(e.ws, ".railswitch", d, "feat", "f"), d)
+	}
+	writeFile(t, filepath.Join(e.ws, "project.toml"), renameTOML)
+	if err := agentusage.Record(agentusage.Path(e.m.Data, prefix), []agentusage.Sample{{Worktree: "feat", Agent: "claude", TS: time.Now().Unix(), Usage: agentstatus.Usage{Session: "s1", Input: 5}}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	missing := fmt.Errorf("podman: %w (exit 1)", sys.ErrExit)
+	e.f.On([]string{"podman", "volume", "exists"}, sys.Result{ExitCode: 1}, missing)
+	e.f.On([]string{"podman", "volume", "exists", "demo-feat-db-data"}, sys.Result{}, nil)
+	for _, v := range []string{"demo-feat-db-data", "demo-topic-db-data"} {
+		e.f.On([]string{"podman", "volume", "inspect", "--format", "{{.Mountpoint}}", v}, sys.Result{Stdout: []byte("/vol/" + v + "\n")}, nil)
+	}
+	i := slices.IndexFunc(e.registered(t), func(r machine.WorktreeEntry) bool { return r.Slug == "feat" })
+	return e, e.registered(t)[i]
+}
+
+const renameTOML = "schema = 1\n\n[project]\nname = \"demo\"\nprefix = \"demo\"\nrepo = \"x\"\nbase_branch = \"master\"\n\n[stack]\npack = \"rails@1\"\napp = \"rails\"\n\n[image]\nbase = \"containerfiles/Containerfile.base\"\n\n[worktrees.feat.env] # mine\nA = \"1\"\n"
+
+func TestRename(t *testing.T) {
+	e, before := renameSetup(t)
+	n := len(e.f.Calls)
+	from, to, err := e.m.Rename(context.Background(), "feat", "Topic")
+	if err != nil || from != "feat" || to != "topic" {
+		t.Fatalf("Rename = %q, %q, %v", from, to, err)
+	}
+	if got := e.slugs(t); !slices.Equal(got, []string{"master", "topic", "other"}) {
+		t.Errorf("registry = %v", got)
+	}
+	if got := e.registered(t)[1]; got.ID != before.ID {
+		t.Errorf("ID = %d; want %d, whose ports it has", got.ID, before.ID)
+	}
+	dir := filepath.Join(e.ws, "worktrees", "topic")
+	if !exists(filepath.Join(dir, "new.txt")) || exists(filepath.Join(e.ws, "worktrees", "feat")) {
+		t.Error("the checkout did not move with its uncommitted work")
+	}
+	if b := strings.TrimSpace(git(t, dir, "branch", "--show-current")); b != "feat" {
+		t.Errorf("branch = %q; want feat", b)
+	}
+	for _, d := range []string{"snapshots", "agent-home", "notes-inbox", "requests"} {
+		if !exists(filepath.Join(e.ws, ".railswitch", d, "topic", "f")) || exists(filepath.Join(e.ws, ".railswitch", d, "feat")) {
+			t.Errorf("%s did not move", d)
+		}
+	}
+	if data, _ := os.ReadFile(filepath.Join(e.ws, "project.toml")); string(data) != strings.Replace(renameTOML, "feat", "topic", 1) {
+		t.Errorf("project.toml:\n%s", data)
+	}
+	rep, err := agentusage.Read(agentusage.Path(e.m.Data, prefix), 1, "topic", time.Now())
+	if err != nil || len(rep.Rows) == 0 {
+		t.Errorf("usage of topic = %+v, %v", rep, err)
+	}
+	// The data is copied before the old volume goes, which is last of all.
+	calls := e.f.Calls[n:]
+	at := func(want ...string) int {
+		i := slices.IndexFunc(calls, func(c []string) bool { return slices.Equal(c, want) })
+		if i < 0 {
+			t.Errorf("no call %q", want)
+		}
+		return i
+	}
+	stop := at("systemctl", "--user", "stop", "demo-feat-db.service")
+	cp := at("podman", "unshare", "cp", "-a", "--reflink=auto", "--", "/vol/demo-feat-db-data/.", "/vol/demo-topic-db-data/")
+	rm := at("podman", "volume", "rm", "-f", "demo-feat-db-data")
+	if stop > cp || rm != len(calls)-1 {
+		t.Errorf("stop at %d, copy at %d, old volume removed at %d of %d", stop, cp, rm, len(calls))
+	}
+}
+
+// TestRenameRollsBack: whatever fails, the worktree is whole under its old
+// name and its volume was never removed.
+func TestRenameRollsBack(t *testing.T) {
+	boom := errors.New("boom")
+	for name, breakIt := range map[string]func(e *tenv){
+		"copy": func(e *tenv) { e.f.On([]string{"podman", "unshare", "cp"}, sys.Result{}, boom) },
+		"render": func(e *tenv) {
+			render, failed := e.m.Render, false
+			e.m.Render = func(ctx context.Context) error {
+				if !failed {
+					failed = true
+					return boom
+				}
+				return render(ctx)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e, before := renameSetup(t)
+			breakIt(e)
+			n := len(e.f.Calls)
+			if _, _, err := e.m.Rename(context.Background(), "feat", "topic"); !errors.Is(err, boom) || strings.Contains(err.Error(), "putting feat back") {
+				t.Fatalf("Rename = %v; want boom, and all put back", err)
+			}
+			if got := e.registered(t); got[1].Slug != "feat" || got[1].ID != before.ID {
+				t.Errorf("registry = %+v", got)
+			}
+			if !exists(filepath.Join(e.ws, "worktrees", "feat", "new.txt")) || exists(filepath.Join(e.ws, "worktrees", "topic")) {
+				t.Error("the checkout is not back")
+			}
+			git(t, filepath.Join(e.ws, "worktrees", "feat"), "status")
+			for _, d := range []string{"snapshots", "agent-home", "notes-inbox", "requests"} {
+				if !exists(filepath.Join(e.ws, ".railswitch", d, "feat", "f")) {
+					t.Errorf("%s is not back", d)
+				}
+			}
+			if data, _ := os.ReadFile(filepath.Join(e.ws, "project.toml")); string(data) != renameTOML {
+				t.Errorf("project.toml:\n%s", data)
+			}
+			calls := e.f.Calls[n:]
+			if slices.ContainsFunc(calls, func(c []string) bool {
+				return slices.Equal(c, []string{"podman", "volume", "rm", "-f", "demo-feat-db-data"})
+			}) {
+				t.Error("the old volume was removed")
+			}
+			if !slices.ContainsFunc(calls, func(c []string) bool {
+				return slices.Equal(c, []string{"podman", "volume", "rm", "-f", "demo-topic-db-data"})
+			}) {
+				t.Error("the copy was left")
+			}
+		})
+	}
+}
+
+// TestRenameRefused: nothing stops or moves when the name can't be had.
+func TestRenameRefused(t *testing.T) {
+	for name, c := range map[string]struct {
+		target, to, want string
+		prep             func(e *tenv)
+	}{
+		"base":       {"master", "x", "base worktree", nil},
+		"same":       {"feat", "feat", "already", nil},
+		"taken":      {"feat", "other", "taken", nil},
+		"reserved":   {"feat", "settings", "reserved", nil},
+		"empty":      {"feat", "--", "no letters", nil},
+		"kept home":  {"feat", "topic", "earlier worktree", func(e *tenv) { writeFile(t, filepath.Join(e.ws, ".railswitch", "agent-home", "topic", "login"), "x") }},
+		"old volume": {"feat", "topic", "demo-topic-db-data exists", func(e *tenv) { e.f.On([]string{"podman", "volume", "exists", "demo-topic-db-data"}, sys.Result{}, nil) }},
+		"settings": {"feat", "topic", "[worktrees.topic]", func(e *tenv) {
+			writeFile(t, filepath.Join(e.ws, "project.toml"), renameTOML+"[worktrees.topic.env]\nB = \"2\"\n")
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e, _ := renameSetup(t)
+			if c.prep != nil {
+				c.prep(e)
+			}
+			n := len(e.f.Calls)
+			if _, _, err := e.m.Rename(context.Background(), c.target, c.to); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("Rename = %v; want %q", err, c.want)
+			}
+			for _, call := range e.f.Calls[n:] {
+				if call[0] == "systemctl" || call[0] == "unshare" || slices.Contains(call, "rm") || slices.Contains(call, "move") {
+					t.Errorf("call after refusal: %q", call)
+				}
+			}
+			if !exists(filepath.Join(e.ws, "worktrees", "feat", "new.txt")) {
+				t.Error("feat was touched")
+			}
+		})
+	}
+}

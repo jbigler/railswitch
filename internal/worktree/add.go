@@ -343,15 +343,11 @@ func (m *Manager) slugFor(branch, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	isTaken := func(slug string) bool {
-		_, err := os.Lstat(naming.WorktreeDir(m.WS, slug))
-		return slices.ContainsFunc(entries, func(e machine.WorktreeEntry) bool { return e.Slug == slug }) || !errors.Is(err, fs.ErrNotExist)
-	}
 	def, err := naming.Sanitize(branch)
 	if err != nil {
 		return "", fmt.Errorf("branch %q: %w", branch, err)
 	}
-	if isTaken(def) || naming.ReservedSlug(def) { // a reserved word: the hashed slug, as for a taken one
+	if m.taken(def, entries) || naming.ReservedSlug(def) { // a reserved word: the hashed slug, as for a taken one
 		sum := sha256.Sum256([]byte(branch))
 		def = strings.TrimRight(def[:min(len(def), naming.SlugMaxLen-5)], "-") + "-" + hex.EncodeToString(sum[:2])
 	}
@@ -369,13 +365,24 @@ func (m *Manager) slugFor(branch, name string) (string, error) {
 			return "", fmt.Errorf("worktree name %q: %w", name, err)
 		}
 	}
-	if isTaken(slug) {
-		return "", fmt.Errorf("worktree name %s is taken: it is registered or %s exists", slug, naming.WorktreeDir(m.WS, slug))
+	return slug, m.checkName(slug, entries)
+}
+
+// taken reports whether slug is one of entries or its checkout's path exists.
+func (m *Manager) taken(slug string, entries []machine.WorktreeEntry) bool {
+	_, err := os.Lstat(naming.WorktreeDir(m.WS, slug))
+	return slices.ContainsFunc(entries, func(e machine.WorktreeEntry) bool { return e.Slug == slug }) || !errors.Is(err, fs.ErrNotExist)
+}
+
+// checkName refuses a worktree name that is taken or reserved.
+func (m *Manager) checkName(slug string, entries []machine.WorktreeEntry) error {
+	if m.taken(slug, entries) {
+		return fmt.Errorf("worktree name %s is taken: it is registered or %s exists", slug, naming.WorktreeDir(m.WS, slug))
 	}
 	if naming.ReservedSlug(slug) {
-		return "", fmt.Errorf("worktree name %s is reserved: the dashboard has a page of that name; pick another with --name", slug)
+		return fmt.Errorf("worktree name %s is reserved: the dashboard has a page of that name; pick another", slug)
 	}
-	return slug, nil
+	return nil
 }
 
 // startPoint is where a new branch starts: origin/<base branch>, else the

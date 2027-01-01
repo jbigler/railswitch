@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -156,6 +157,43 @@ func TestWtAddRm(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(ws, "feat-x")); err == nil {
 		t.Error("wt rm left the checkout")
+	}
+}
+
+// TestWtRename: the units, settings and checkout have the new name, and run
+// from inside the old checkout it still works (D336).
+func TestWtRename(t *testing.T) {
+	ws, dirs := gitWS(t)
+	f := fakeHost()
+	f.Passthrough = []string{"git"}
+	f.On([]string{"podman", "volume", "exists"}, sys.Result{ExitCode: 1}, fmt.Errorf("podman: %w (exit 1)", sys.ErrExit))
+	if code, out, errs := runWith(t, f, "-C", ws, "wt", "add", "feat-x"); code != 0 {
+		t.Fatalf("wt add: exit %d\n%s%s", code, out, errs)
+	}
+	toml := filepath.Join(ws, "project.toml")
+	data, err := os.ReadFile(toml)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(toml, append(data, "\n[worktrees.feat-x.env]\nONLY_HERE = \"1\"\n"...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errs := runWith(t, f, "-C", filepath.Join(ws, "worktrees", "feat-x"), "wt", "rename", "feat-x", "topic")
+	if code != 0 || !strings.Contains(out, "renamed worktree feat-x to topic") {
+		t.Fatalf("wt rename: exit %d\n%s%s", code, out, errs)
+	}
+	if _, err := os.Stat(filepath.Join(dirs.Quadlet, "filial-topic-rails.container")); err != nil {
+		t.Errorf("no unit of the new name: %v", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dirs.Quadlet, "filial-feat-x-*")); len(left) > 0 {
+		t.Errorf("units of the old name: %v", left)
+	}
+	env, err := os.ReadFile(filepath.Join(ws, ".railswitch", "env", "topic", "rails.env"))
+	if err != nil || !strings.Contains(string(env), "ONLY_HERE=") {
+		t.Errorf("its own settings are not in its env: %v\n%s", err, env)
+	}
+	if code, out, _ := runWith(t, f, "-C", ws, "wt", "ls"); code != 0 || !strings.Contains(out, "topic") || strings.Contains(out, "worktrees/feat-x") {
+		t.Errorf("wt ls: exit %d\n%s", code, out)
 	}
 }
 

@@ -102,7 +102,7 @@ func jsonPost(target, body string) *http.Request {
 func noCSPViolation(t *testing.T, what, body string) {
 	t.Helper()
 	if strings.Contains(body, " style=") || strings.Contains(body, "<style") || strings.Contains(body, "onclick") ||
-		strings.Count(body, "<script") != strings.Count(body, `<script src="/static/app.js" type="module"></script>`)+strings.Count(body, `<script src="/static/stats.js" defer></script>`)+strings.Count(body, `<script src="/static/board.js" type="module"></script>`)+strings.Count(body, `<script src="/static/fonts.js"></script>`) {
+		strings.Count(body, "<script") != strings.Count(body, `<script src="/static/app.js" type="module"></script>`)+strings.Count(body, `<script src="/static/stats.js" defer></script>`)+strings.Count(body, `<script src="/static/board.js" type="module"></script>`)+strings.Count(body, `<script src="/static/fonts.js"></script>`)+strings.Count(body, `<script src="/static/tab.js"></script>`) {
 		t.Errorf("%s: inline style or script (CSP)", what)
 	}
 }

@@ -43,6 +43,7 @@ Strip, Banner and Projects. */}}
 <html lang="en">
 {{template "head" .}}
 <body data-prefix="{{.Prefix}}" data-sel="{{.Sel}}" data-sort="{{.Sort}}" data-days="{{.Days}}" data-preview="/p/{{.Prefix}}/settings/preview" data-pane="{{.Pane}}">
+<script src="/static/tab.js"></script>
 <a class="skip" href="#detail" data-skip>Skip to the worktree</a>
 {{template "top" .}}
 <main class="wall wt">
@@ -57,6 +58,7 @@ Strip, Banner and Projects. */}}
 <a class="back" href="{{.ListURL}}">← worktrees</a>
 {{with .Secrets}}{{template "secrets-needed" .}}{{end}}
 {{template "detail" .Detail}}
+<script src="/static/tab.js"></script>
 {{template "jobs" .Jobs}}
 <section id="board" class="board-tab" aria-label="Whiteboard"></section>
 <section id="dbpanel" aria-label="Database"></section>

@@ -113,6 +113,8 @@ function swap(id, html) {
     const job = o.closest(".job");
     if (job) scroll[job.id] = o.scrollTop + o.clientHeight >= o.scrollHeight - 4 ? null : o.scrollTop;
   });
+  // So does what they typed and did not send.
+  const typed = $$("input[data-keep]", el).map((i) => [i.dataset.keep, i.value]);
   const across = el.scrollLeft; // the list as tabs
   const at = document.activeElement;
   const focused = el.contains(at) ? controlKey(at) : "";
@@ -121,6 +123,10 @@ function swap(id, html) {
   $$("details[data-keep]", next).forEach((d) => {
     if (d.dataset.keep in kept) d.open = kept[d.dataset.keep];
   });
+  for (const [key, value] of typed) {
+    const i = $(`input[data-keep="${CSS.escape(key)}"]`, next);
+    if (i) i.value = value;
+  }
   $$(".out", next).forEach((o) => {
     const job = o.closest(".job");
     const top = job ? scroll[job.id] : null;
@@ -2845,7 +2851,9 @@ async function postCard(f, by) {
     showTab(hashTab);
     history.replaceState(null, "", location.pathname + location.search);
   } else showTab();
-  restoreTerms();
+  // The terminal on the tab you come back to takes the focus, unless you put
+  // it somewhere meanwhile.
+  restoreTerms().then(() => document.activeElement === body && focusShownTerm());
   $("#wt-filter")?.addEventListener("input", filterList);
   connect();
 })();

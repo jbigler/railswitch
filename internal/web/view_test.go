@@ -810,9 +810,25 @@ func TestRowActions(t *testing.T) {
 	contains(t, "running", html, `title="Open feat-login's app"><svg class="i i-open"`, "● Running</div>", `data-term="/p/ftest/tty/feat-login/shell"`, `class="ln main" data-key="g" data-term="/p/ftest/tty/feat-login/agent?agent=bot"`, "</svg>Reply</button>",
 		`action="/p/ftest/feat-login/act/restart"`, `action="/p/ftest/feat-login/act/stop"`, `href="/p/ftest/feat-login/down" data-dialog="down"`)
 	html, _ = render("row", newRow("ftest", fixtureRow("stopped", false, nil), "", parseSort("name")))
-	contains(t, "stopped", html, ` off"`, `action="/p/ftest/feat-login/act/up" data-post><button class="ln" title="Start feat-login"><svg`, "○ Stopped</div>")
+	contains(t, "stopped", html, ` off"`, `action="/p/ftest/feat-login/act/up" data-post><button class="ln sq" title="Start feat-login" aria-label="Start feat-login"><svg`, "○ Stopped</div>")
 	if strings.Contains(html, "i-open") || strings.Contains(html, "act/stop") {
 		t.Errorf("a stopped worktree's row opens its app or stops it:\n%s", html)
+	}
+	// Stop is a button, not in the menu, and asks only while the agent works.
+	for state, asks := range map[string]bool{"working": true, "idle": false} {
+		r := fixtureRow("up", false, nil)
+		r.WT.Agent = &agent{Name: "bot", Running: true, State: state}
+		row, _ := render("row", newRow("ftest", r, "", parseSort("name")))
+		detail, _ := render("detail", newDetail("ftest", r, ""))
+		for name, html := range map[string]string{"row": row, "detail": detail} {
+			before, menu, _ := strings.Cut(html, `data-keep="more`)
+			if !strings.Contains(before, "act/stop") || strings.Contains(menu, "act/stop") {
+				t.Errorf("%s, %s: Stop is not a button before the menu", name, state)
+			}
+			if got := strings.Contains(before, `data-confirm="Stop feat-login? Its agent is working`); got != asks {
+				t.Errorf("%s, %s: asks = %v; want %v", name, state, got, asks)
+			}
+		}
 	}
 }
 

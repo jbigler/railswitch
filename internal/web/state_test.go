@@ -755,7 +755,7 @@ func TestHeaderRepoLink(t *testing.T) {
 }
 
 // TestStoppedButtons (#255): while a worktree's stack is stopped, Open
-// app gives way to Start and Test is disabled, and so are the Database tab's take,
+// app gives way to Start and Run tests is disabled, and so are the Database tab's take,
 // restore and Use, which need its database running; start, the
 // terminals and delete stay.
 func TestStoppedButtons(t *testing.T) {
@@ -774,8 +774,8 @@ func TestStoppedButtons(t *testing.T) {
 			` data-stopped>`: stopped,
 			`<form method="post" action="/p/ftest/b/act/up" data-post><button class="ln"><svg`:                                             stopped,
 			`<a class="ln" href="http://b.ftest.localhost/" target="_blank" rel="noopener" title="The app (a)" aria-keyshortcuts="a"><svg`: !stopped,
-			`<button class="ln" disabled title="Start the worktree first: the tests need its services"><svg`:                               stopped,
-			`<button class="ln" title="Run the tests (t)" aria-keyshortcuts="t"><svg`:                                                      !stopped,
+			`<button class="ln main" disabled><svg`:                                        stopped,
+			`<button class="ln main" title="Run the tests (t)" aria-keyshortcuts="t"><svg`: !stopped,
 		} {
 			if strings.Contains(d.HTML, want) != on {
 				t.Errorf("%s: detail has %q = %v, want %v", stack, want, !on, on)

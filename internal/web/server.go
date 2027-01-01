@@ -715,8 +715,8 @@ func (s *Server) theme(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			fmt.Fprintf(&b, ".w%d{--w:%s;--w-ink:%s;--w-soft:%s;--w-soft-ink:%s", i, c.Fill, c.Ink, c.Soft, c.SoftInk)
-			if c.Ink != "#FFFFFF" { // a pale color: its head's buttons are dark
-				fmt.Fprintf(&b, ";--w-on:%s;--w-on-ink:#FFFFFF", c.Ink)
+			if dashconf.Contrast(c.Ink, "#FFFFFF") >= 4.5 { // dark text, so a pale color: its head's buttons are dark
+				fmt.Fprintf(&b, ";--w-on:%s;--w-on-ink:%s", c.Ink, dashconf.Ink(c.Ink, m.Colors))
 			}
 			b.WriteString("}")
 			if i == 3 { // the yellow one: what needs you, wherever it shows

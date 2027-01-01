@@ -1097,6 +1097,52 @@ func parseTable(data string, table []string) (*doc, error) {
 	return d, nil
 }
 
+// RenameWorktreeText is data, the text of the project.toml at path, with
+// the [worktrees.<from>] settings under the name to; a file without any is
+// returned as it is. Settings of both names are refused.
+func RenameWorktreeText(path, data, from, to string) (string, error) {
+	return editText(path, data, noCheck, func(p *Project, d *doc) (string, error) {
+		if _, ok := p.Worktrees[from]; !ok {
+			return data, nil
+		}
+		if _, ok := p.Worktrees[to]; ok {
+			return "", fmt.Errorf("%s has [worktrees.%s] already, from an earlier worktree of that name: remove it, or pick another name", path, to)
+		}
+		out := data
+		for _, s := range slices.Backward(d.stmts) {
+			if !s.header && len(s.path) == 1 && s.path[0] == "worktrees" {
+				return "", &BlockedError{d.line(s.start), "worktrees is an inline table: write it as [worktrees.<name>] tables"}
+			}
+			if len(s.path) < 2 || s.path[0] != "worktrees" || s.path[1] != from {
+				continue
+			}
+			at, parts := skipBlank(data, s.start), s.key
+			if s.header {
+				at, parts = at+1, s.path
+			}
+			n := 1 - (len(s.path) - len(parts)) // from's place in the key as written
+			if n < 0 {
+				continue // a key in from's own table
+			}
+			_, end, err := parseKey(data, at)
+			if err != nil {
+				return "", err
+			}
+			key := make([]string, len(parts))
+			for i, k := range parts {
+				key[i] = keyTOML(k)
+			}
+			key[n] = keyTOML(to)
+			text := strings.Join(key, ".")
+			if !s.header {
+				text += " "
+			}
+			out = out[:at] + text + out[end:]
+		}
+		return out, nil
+	})
+}
+
 // SetServiceStart sets [services.<id>] start (D248): "on-demand" writes
 // it, "up" (the default) removes it. Whether id is a tool is render's
 // check, as for a hand edit.

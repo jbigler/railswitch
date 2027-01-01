@@ -185,6 +185,7 @@ var synopses = map[string]string{
 	"up":                          "up",
 	"wt add":                      "wt add [--name <name>] [--up | --agent --prompt] <branch|PR number|new branch>  (or --issue <n> for the target)",
 	"wt ls":                       "wt ls",
+	"wt rename":                   "wt rename [--up] <path|branch|name> <new name>",
 	"wt rm":                       "wt rm [--force] <path|branch|name>",
 }
 

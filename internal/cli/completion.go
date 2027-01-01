@@ -146,6 +146,7 @@ var completionFlags = map[string][]string{
 	"template import":          {"--accept="},
 	"template export":          {"--description=", "--name=", "--to=", "--version="},
 	"wt add":                   {"--agent", "--issue=", "--name=", "--prompt", "--up"},
+	"wt rename":                {"--up"},
 	"wt rm":                    {"--force"},
 }
 
@@ -156,6 +157,7 @@ type completer func(ctx context.Context, dir string) []string
 // completionArgs is what a command path's first argument completes to.
 var completionArgs = map[string]completer{
 	"completion":          func(context.Context, string) []string { return slices.Collect(maps.Keys(completionFiles)) },
+	"wt rename":           slugCandidates,
 	"wt rm":               slugCandidates,
 	"share":               slugCandidates,
 	"unshare":             slugCandidates,

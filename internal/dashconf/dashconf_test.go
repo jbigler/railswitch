@@ -278,6 +278,23 @@ func TestWallPreset(t *testing.T) {
 	}
 }
 
+// TestInk: the text on a worktree's color is the theme's own where that reads
+// at 4.5:1, and no further from it than that needs.
+func TestInk(t *testing.T) {
+	f := &File{Light: Mode{Base: "flexoki"}, Dark: Mode{Base: "flexoki"}}
+	for _, c := range []struct{ fill, want string }{
+		{"#5E409D", f.Colors(false)["bg2"]},  // dark: the theme's paper
+		{"#D0A215", f.Colors(false)["text"]}, // pale: its black
+	} {
+		if got := Ink(c.fill, f.Colors(false)); got != c.want {
+			t.Errorf("Ink(%s) = %s; want %s", c.fill, got, c.want)
+		}
+	}
+	if got := Ink("#767676", f.Colors(false)); got == f.Colors(false)["bg2"] || Contrast(got, "#767676") < 4.5 {
+		t.Errorf("Ink on a middle gray = %s, %.1f:1", got, Contrast(got, "#767676"))
+	}
+}
+
 // TestWorktrees (D332): every preset colors the base worktree and twelve
 // more with text of at least 4.5:1, running and stopped. The computed ones
 // also differ from each other and from the state colors; wall's are older.

@@ -4,6 +4,7 @@
 package dashconf
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -354,13 +355,32 @@ func (f *File) Worktrees(dark bool) []WorktreeColor {
 			out = append(out, WorktreeColor{p[0], p[1], p[2], p[3]})
 			continue
 		}
-		w := WorktreeColor{Fill: fill, Ink: readable(fill), Soft: blend(fill, c["bg2"], 0.34), SoftInk: fill}
+		w := WorktreeColor{Fill: fill, Ink: Ink(fill, c), Soft: blend(fill, c["bg2"], 0.34), SoftInk: fill}
+		if m.Base == "contrast" {
+			w.Ink = readable(fill) // as strong as it gets
+		}
 		for t := 9; t >= 0 && Contrast(w.SoftInk, w.Soft) < 4.5; t-- {
 			w.SoftInk = blend(fill, readable(w.Soft), float64(t)/10)
 		}
 		out = append(out, w)
 	}
 	return out
+}
+
+// Ink is the text on fill in the theme's own colors c: its lightest one where
+// white would be readable, else its darkest, and nearer to white or black
+// only as far as 4.5:1 needs.
+func Ink(fill string, c map[string]string) string {
+	end := readable(fill)
+	own := slices.MinFunc([]string{c["bg"], c["bg2"], c["text"]}, func(a, b string) int {
+		return cmp.Compare(Contrast(a, end), Contrast(b, end))
+	})
+	for t := 10; t > 0; t-- {
+		if s := blend(own, end, float64(t)/10); Contrast(s, fill) >= 4.5 {
+			return s
+		}
+	}
+	return end
 }
 
 // readable is white, or black where white is below 4.5:1 on hex: one of the

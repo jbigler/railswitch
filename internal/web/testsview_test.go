@@ -44,7 +44,7 @@ func TestTestsColumn(t *testing.T) {
 				t.Errorf("%s: row has %q:\n%s", c.name, w, rowHTML)
 			}
 		}
-		if !strings.Contains(detail, `>Tests<`) || !strings.Contains(detail, `<form method="post" action="/p/ftest/feat-login/task" data-post><input type="hidden" name="task" value="test"><button class="ln" title="Run the tests (t)" aria-keyshortcuts="t">`) {
+		if !strings.Contains(detail, `>Tests<`) || strings.Count(detail, `action="/p/ftest/feat-login/task"`) != 1 || !strings.Contains(detail, `<input name="args" class="mono" autocomplete="off" spellcheck="false" data-keep="t-args-feat-login">`) || !strings.Contains(detail, `<button class="ln main" title="Run the tests (t)" aria-keyshortcuts="t">`) {
 			t.Errorf("%s: detail lacks the Tests line and its button:\n%s", c.name, detail)
 		}
 	}

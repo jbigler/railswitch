@@ -278,6 +278,9 @@ export function openTerminal(el, url, opts = {}) {
   return {
     close() { leave(true); },
     detach() { leave(false); },
-    focus() { term?.focus(); },
+    focus() {
+      opts.quiet = false; // not open yet: it takes the focus then
+      term?.focus();
+    },
   };
 }

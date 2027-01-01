@@ -230,9 +230,10 @@ checkboxes wrap under its command together, and an add row wraps.
     since that run; its exit code, time and commit are the tooltip; `—`
     alone when the project has no `test` task); and the tokens its agent
     used in the range of the usage chart below.
-  - **Buttons:** **App** (with a menu of the worktree's other links), or
-    **Start** while it is stopped; **Shell**; **Agent**, filled and
-    **Reply** while it waits on you; and **⋯**: Run tests, Restart, Stop,
+  - **Buttons:** **App** (with a menu of the worktree's other links; not
+    while it is stopped); **Shell**; **Agent**, filled and
+    **Reply** while it waits on you; a **stop** icon, or a start one in
+    its place while it is stopped (stop asks first when its agent is working); and **⋯**: Run tests, Restart,
     the PR page, `Down…` and `Remove…`. Shell and Agent show the worktree
     and open its terminal there. When it is a request that needs you, Reply
     opens the Requests tab with the answer box focused instead (D317).
@@ -281,15 +282,15 @@ checkboxes wrap under its command together, and an add row wraps.
     apply", the PR line (`PR #2141 ready · checks ✓ · approved
     (7/+120/−34)`, a link to the PR; the counts GitHub's for the PR as
     pushed, left out when all are 0), and the tests (`✓ tests passed 1h
-    ago`). Beside it the actions (D309): **App** (the first app link), or
-    **Start** while the worktree is stopped; **Restart** only while it
+    ago`). Beside it the actions (D309): **App** (the first app link; not
+    while the worktree is stopped); **Restart** only while it
     says "restart to apply"; **Shell**, whose menu has nvim, **Run a
     task…** (the `:` palette), **Update nvim config** and **Open a desktop
-    window**; **Agent**, or **Reply** while it waits on you; **Test**
-    (`railswitch task test` as a job; only with a `test` task); and **⋯**:
-    Restart, Stop, `Down…` and `Remove…` (see Actions). While the worktree
-    is stopped Test is greyed, with "Start the worktree first" as its
-    tooltip (#255); the terminals stay (the agent, nvim and a shell start
+    window**; **Agent**, or **Reply** while it waits on you; **Stop**, which
+    asks first when its agent is working, or **Start** in its place while the
+    worktree is stopped (a partial or failed one has both); and **⋯**:
+    Restart, `Down…` and `Remove…` (see Actions). While the worktree is
+    stopped the terminals stay (the agent, nvim and a shell start
     what they need). Under them, **Also open**: the project's and the
     packages' links and **Review app** (Links, below).
   - **Tabs:** Overview, Agent, Tests
@@ -298,8 +299,12 @@ checkboxes wrap under its command together, and an add row wraps.
     its own, full width.
     The Tests card is on the Overview only from 1600 px, once a run
     exists (D317).
+    Its tab runs them: **Run tests** is `railswitch task test` as a job, with
+    what the field holds as its arguments (a file, options), and the output of
+    those runs is under it. Only a run without arguments is recorded (D158).
+    While the worktree is stopped it is greyed, and says to start it (#255).
     Each worktree remembers its own tab while the browser tab is open
-    (`sessionStorage`; a reload or a project switch keeps it, closing the
+    (`sessionStorage`, read before the page is drawn; a reload or a project switch keeps it, closing the
     browser tab forgets it). A worktree not yet shown opens on Overview,
     as does one whose tab it lacks. A live update keeps it.
   - **Services** (Overview only; full width), headed with the running
@@ -1432,7 +1437,8 @@ the agent takes the ESC Enter as a new line.
 
 A click on a tab takes the focus to the terminal it shows (#243), and so
 does a click on a worktree in the list, once its page shows (#251): with
-the Agent tab open, the agent's terminal. ↑↓ in the list leaves the
+the Agent tab open, the agent's terminal. So does coming back to the page
+(from Notes, say, or by a reload) on a tab that shows one. ↑↓ in the list leaves the
 focus in the list.
 
 The browser keeps `Ctrl-W`, `Ctrl-T`, `Ctrl-N` and `Ctrl-Tab` for itself.

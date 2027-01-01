@@ -892,6 +892,7 @@ type detailView struct {
 	AgentUpdateURL                    string       // POST agent=<name>: railswitch agent update <name> (D138)
 	NvimUpdateURL                     string       // railswitch nvim update --restart (D245); "": no config_repo, or nvim isn't running
 	RunningAgent                      *agentTerm   // the agent running in this worktree (one at most, D62); nil: none
+	StopConfirm                       string       // what stopping the worktree asks first; "" nothing
 	RemoveURL, TasksURL               string       // RemoveURL "" for the base worktree
 	DownURL                           string
 	PRPageURL                         string        // the worktree's PR page (D152)
@@ -1153,6 +1154,9 @@ func newDetail(prefix string, r row, repo string) detailView {
 	for _, act := range acts {
 		v.Actions = append(v.Actions, actionView{Label: worktreeActions[act].label, URL: path + "/act/" + act})
 	}
+	if wt.kind() == "working" {
+		v.StopConfirm = "Stop " + wt.Slug + "? Its agent is working: its session ends; what it changed in the worktree stays."
+	}
 	v.TermWindowURL = path + "/act/term"
 	v.AgentStopURL = path + "/agent-stop"
 	v.AgentSetupURL = path + "/agent-setup"
@@ -1215,6 +1219,7 @@ type jobView struct {
 	Dropped                                     bool
 	Conflict                                    bool // refused: the file changed since it was read
 	Process                                     bool // processes a recording: the Requests tab reloads when it ends
+	Test                                        bool // runs the test task: the Tests tab shows it too
 	Lines                                       []string
 }
 
@@ -1239,7 +1244,7 @@ func newJobs(snaps []jobs.Snapshot, rows []row, slug string) jobsView {
 			ID: "job-" + j.ID, Label: j.Spec.Label, State: string(j.State), Class: jobClasses[j.State],
 			Started: j.Started.Local().Format("15:04:05"), Exit: j.Exit,
 			Running: j.State == jobs.StateRunning, CancelURL: "/jobs/" + j.ID + "/cancel",
-			Dropped: j.Dropped, Lines: j.Lines, Process: strings.HasPrefix(j.Spec.Label, processLabel("")),
+			Dropped: j.Dropped, Lines: j.Lines, Process: strings.HasPrefix(j.Spec.Label, processLabel("")), Test: j.Spec.Label == "task test",
 			Conflict: j.State == jobs.StateFailed && slices.ContainsFunc(j.Lines, func(l string) bool { return conflictRe.MatchString(l) }),
 		}
 		if n := len(j.Lines); n > viewLines {

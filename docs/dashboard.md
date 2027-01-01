@@ -1757,6 +1757,8 @@ a preset ("Theme" in the dialog) and the colors changed from it.
 - The worktrees' colors (D332; Layout, Worktrees) are shades of the eight
   hues: twelve, and one for the base worktree. Each place keeps its hue in
   every preset, so a worktree does too. Changing a hue changes its worktrees.
+  The text on them is the theme's own lightest or darkest color, moved toward
+  white or black only as far as 4.5:1 needs.
 - The dialog shows the current mode: the presets, each drawn in its worktree
   colors, and a field per token. What you pick shows on the page at once
   (`GET /theme.css?mode=…&base=…&<token>=…`) and is kept on **Save theme**;

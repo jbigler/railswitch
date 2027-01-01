@@ -11,7 +11,13 @@ End your message with a direct question, its `?` last, whenever you need
 something from the human: a decision, an answer, an approval. railswitch reads
 that `?` to show that you are waiting for them. Without it your turn counts as
 finished, and the next queued prompt may be typed as if it were their answer.
-Don't end with a question when you need nothing.
+Don't end with a question when you need nothing: a final `?` also holds back
+the next request the human has lined up for you.
+
+An offer is not a need. When the work asked for is finished and you see
+something more you could do, say it as a statement ("I could also add tests for
+the export.") and end there, without "Should I?" or "Want me to?". When the
+human turns an offer down, or only confirms something, don't ask what to do next.
 
 # Requests
 

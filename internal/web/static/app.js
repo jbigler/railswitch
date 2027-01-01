@@ -1,6 +1,6 @@
 // RailSwitch dashboard. The server renders every fragment; this script
 // only swaps them in from the event stream, and drives keys, dialogs,
-// notifications, the palette filter and the colour preview. A module
+// notifications, the palette filter and the color preview. A module
 // (strict); its page-free logic is logic.js, tested by `node --test`.
 import { fuzzy, target, hookLines, addTaskEdits, taskWay, pageQuery, termShown, termFront, termCloses, termFont, termFontKey, termID, settingsTab, noteFileName, cardPlan, controlKey, tidyQuestion } from "./logic.js";
 
@@ -511,7 +511,8 @@ document.addEventListener("click", (e) => {
   if (sw) return switchAgent(sw);
   const opener = t.closest("[data-open]");
   if (opener) return openDialog(opener.dataset.open);
-  if (t.closest("[data-colors]")) return openColors();
+  if (t.closest("button[data-colors]")) return openColors();
+  if (t.closest("[data-colors-reset]")) return presetColors(t.closest("form"));
   if (t.closest("[data-notify]")) {
     Notification.requestPermission().then(() => afterSwap("header"));
     return;
@@ -618,7 +619,7 @@ async function loadDialog(id, url) {
 
 document.addEventListener("submit", (e) => {
   const f = e.target;
-  if (f.classList.contains("colors-form") || f.classList.contains("colors-reset")) {
+  if (f.classList.contains("colors-form")) {
     e.preventDefault();
     postColors(f, new URLSearchParams(new FormData(f)));
     return;
@@ -1148,40 +1149,65 @@ function paletteKey(e) {
   }
 }
 
-// Colours: the editor shows the current mode; a colour change previews
-// at once; a preset change is saved at once (its colours come from it).
+// Appearance (D334): the dialog shows the current mode. What it picks shows
+// on the page at once, as /theme.css draws it, and is kept on Save.
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
 
 async function openColors() {
   const d = await loadDialog("colors", "/colors");
   if (!d) return;
-  showMode(d);
-  try {
-    $("#term-font", d).value = localStorage.getItem(termFontKey) || "";
-  } catch {
-    // storage off: the box stays empty
-  }
+  openFonts(d);
+  startColors(d);
 }
 
-// The Colours dialog's terminal font (#167): this browser's, by name.
+function openFonts(d) {
+  $$("[data-font]", d).forEach((i) => {
+    try {
+      i.value = localStorage.getItem(fontKey(i)) || "";
+    } catch {
+      // storage off: the box stays empty
+    }
+  });
+}
+
+// fontKey is where this browser keeps a font (#167): the terminals' by
+// termFontKey, the page's and the code's by fonts.js.
+function fontKey(i) {
+  return i.dataset.font === "term" ? termFontKey : "railswitch." + i.dataset.font + ".font";
+}
+
 document.addEventListener("change", (e) => {
-  if (e.target.id !== "term-font") return;
-  const name = termFont(e.target.value);
-  if (e.target.value.trim() && !name) return toast("A font name has letters, digits, spaces, - and _ only.", true);
+  const i = e.target;
+  if (!i.matches("[data-font]")) return;
+  const name = termFont(i.value);
+  if (i.value.trim() && !name) return toast("A font name has letters, digits, spaces, - and _ only.", true);
   try {
-    if (name) localStorage.setItem(termFontKey, name);
-    else localStorage.removeItem(termFontKey);
+    if (name) localStorage.setItem(fontKey(i), name);
+    else localStorage.removeItem(fontKey(i));
   } catch {
     return toast("This browser keeps no settings: the font was not saved.", true);
   }
-  toast(name ? "Terminals opened from now on use " + name + "." : "Terminals opened from now on use the usual fonts.", false);
+  useFonts();
+  if (i.dataset.font === "term") toast("Terminals opened from now on use " + (name || "the usual fonts") + ".", false);
 });
 
-function showMode(d) {
+function startColors(d) {
   const mode = dark.matches ? "dark" : "light";
-  $$(".colors-mode", d).forEach((m) => (m.hidden = m.dataset.mode !== mode));
+  $$(".colors-form", d).forEach((f) => {
+    f.hidden = f.dataset.mode !== mode;
+    f.dataset.base = new FormData(f).get("base") || "";
+    colorChanges(f);
+    if (!f.hidden) $("[name=base]:checked", f)?.focus();
+  });
 }
+
+dark.addEventListener("change", () => {
+  const d = $("#colors");
+  if (!d || !d.open) return;
+  clearPreview();
+  startColors(d);
+});
 
 // A select that picks what its page shows (Images' worktree) loads it.
 document.addEventListener("change", (e) => {
@@ -1205,47 +1231,92 @@ document.addEventListener("change", (e) => {
   }
 });
 
-document.addEventListener("change", (e) => {
-  if (!e.target.matches(".colors-form select.preset")) return;
-  const f = e.target.form;
-  postColors(f, new URLSearchParams({ mode: f.elements.mode.value, base: e.target.value }));
-});
-
-async function postColors(f, data) {
-  const r = await fetch(f.action, { method: "POST", body: data, credentials: "same-origin" });
-  const text = await r.text();
-  if (!r.ok) return toast(text.trim(), true);
-  const d = $("#colors");
-  d.innerHTML = text;
-  showMode(d);
-  clearPreview();
-  const link = $("#theme");
-  link.href = "/theme.css?t=" + Date.now();
-  toast("Colours saved", false);
+// A worktree pointed at in the usage chart or its legend stands out in both.
+for (const ev of ["pointerover", "focusin", "pointerout", "focusout"]) {
+  document.addEventListener(ev, (e) => {
+    const a = e.target.closest?.("#usage [data-usage-wt]");
+    if (!a) return;
+    const on = ev === "pointerover" || ev === "focusin";
+    $("#usage").classList.toggle("hl", on);
+    $$("#usage [data-usage-wt]").forEach((x) => x.classList.toggle("on", on && x.dataset.usageWt === a.dataset.usageWt));
+  });
 }
 
-// previewColors shows form f's colours at once, with contrast warnings.
-// (It was a second preview(), which the settings one silently replaced
-// while app.js was a classic script: a module refuses the duplicate.)
-function previewColors(f) {
-  const mine = f.dataset.mode === (dark.matches ? "dark" : "light");
-  const vals = {};
+// Another theme: its colors fill the fields; changed ones go, so it asks.
+document.addEventListener("change", (e) => {
+  if (!e.target.matches(".colors-form [name=base]")) return;
+  const f = e.target.form;
+  const was = $(`[name=base][value="${f.dataset.base}"]`, f);
+  const changed = was ? colorChanges(f, was) : [];
+  const name = e.target.parentElement.textContent.trim();
+  if (changed.length && !confirm(`${name} replaces the colors you changed: ${changed.join(", ")}. Go on?`)) {
+    was.checked = true;
+    return;
+  }
+  f.dataset.base = e.target.value;
+  presetColors(f);
+});
+
+// presetColors sets form f's fields to its theme's own colors.
+function presetColors(f) {
+  const own = JSON.parse($("[name=base]:checked", f).dataset.colors);
+  $$("input[type=color]", f).forEach((i) => (i.value = own[i.name]));
+  previewColors(f);
+}
+
+// colorChanges marks and names form f's colors that differ from theme's (its
+// own when not given), and warns of text that is hard to read.
+function colorChanges(f, theme = $("[name=base]:checked", f)) {
+  const own = theme ? JSON.parse(theme.dataset.colors) : {};
+  const at = {};
+  const changed = [];
   $$("input[type=color]", f).forEach((i) => {
-    vals[i.dataset.token] = i.value;
-    if (mine) document.documentElement.style.setProperty("--" + i.dataset.token, i.value);
+    at[i.name] = i;
+    const differs = !!own[i.name] && own[i.name].toLowerCase() !== i.value.toLowerCase();
+    i.parentElement.querySelector("span").hidden = !differs;
+    if (differs) changed.push(i.dataset.name);
   });
   const warn = [];
-  for (const tok of ["text", "muted", "accent", "blue", "green", "yellow"]) {
-    const c = contrast(vals[tok], vals.bg);
-    if (c < 4.5) warn.push(`${tok}: contrast ${c.toFixed(1)}:1 against bg (below 4.5:1)`);
+  for (const [tok, i] of Object.entries(at)) {
+    if (tok === "bg" || tok === "bg2") continue;
+    const c = contrast(i.value, at.bg.value);
+    if (c < 4.5) warn.push(`${i.dataset.name} is hard to read on the page: ${c.toFixed(1)}:1, and 4.5:1 is readable. You can still save it.`);
   }
   $(".cwarn", f).textContent = warn.join("\n");
+  $("[data-colors-reset]", f).disabled = !changed.length;
+  return changed;
+}
+
+async function postColors(f, data) {
+  let r, text;
+  try {
+    r = await fetch(f.action, { method: "POST", body: data, credentials: "same-origin" });
+    text = await r.text();
+  } catch {
+    return toast("The dashboard doesn't answer: the theme was not saved.", true);
+  }
+  if (!r.ok) return toast("The theme was not saved: " + text.trim(), true);
+  const d = $("#colors");
+  d.innerHTML = text;
+  openFonts(d);
+  startColors(d);
+  clearPreview();
+  toast("Theme saved", false);
+}
+
+// previewColors draws the page in form f's colors, not saved yet.
+let previewTimer = 0;
+function previewColors(f) {
+  colorChanges(f);
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => {
+    $("#theme").href = "/theme.css?" + new URLSearchParams(new FormData(f));
+  }, 80);
 }
 
 function clearPreview() {
-  for (const tok of ["bg", "bg2", "text", "muted", "accent", "blue", "green", "yellow"]) {
-    document.documentElement.style.removeProperty("--" + tok);
-  }
+  clearTimeout(previewTimer);
+  $("#theme").href = "/theme.css?t=" + Date.now();
 }
 
 document.addEventListener("close", (e) => {

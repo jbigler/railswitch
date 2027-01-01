@@ -233,7 +233,6 @@ func TestColors(t *testing.T) {
 		{"/colors", form("mode", "light", "base", "paper", "accent", "red"), 422, ""},
 		{"/colors", form("mode", "light", "base", "nope"), 422, ""},
 		{"/colors", form("mode", "sepia", "base", "paper"), 422, ""},
-		{"/colors/reset", form("mode", "dark"), 200, "dashboard colors reset --dark"},
 	} {
 		before := len(f.cli.Calls())
 		w := f.do(req("POST", c.path, c.form))
@@ -254,7 +253,7 @@ func TestColors(t *testing.T) {
 	}
 	time.Sleep(10 * time.Millisecond)
 	if got := f.run.Argvs(); len(got) != 0 {
-		t.Errorf("colours ran jobs: %q", got)
+		t.Errorf("colors ran jobs: %q", got)
 	}
 }
 
@@ -294,8 +293,11 @@ func TestPages(t *testing.T) {
 		{"/p/ftest/main/agent-default", 200, []string{">Save 1 change for this project</button>", `href="/p/ftest/main/agent-default?shared=claude"`, `action="/p/ftest/main/agent-default/rm"`, ">Replace with the saved config…</button>"}},
 		{"/p/ftest/main/agent-default?shared=claude", 200, []string{"Compared with the config for all projects, which this project doesn't use", `<input type="hidden" name="shared" value="1">`, ">Save 1 change for all projects</button>", `<a href="/p/ftest/main/agent-default" data-agentcfg>`}},
 		{"/p/ftest/b/agent-default-unsaved", 200, []string{"2"}},
-		{"/colors", 200, []string{`value="#BC5215"`, "paper", "solar", "contrast"}},
-		{"/theme.css", 200, []string{"--accent:#BC5215", "prefers-color-scheme: dark", "--accent:#DA702C"}},
+		{"/colors", 200, []string{`value="#BC5215"`, "Catppuccin", "Gruvbox", "Kanagawa", "Rosé Pine", "Tokyo Night", "Solarized", `value="flexoki" data-colors="{&#34;accent&#34;`, `name="magenta"`, `data-font="page"`}},
+		{"/theme.css?mode=dark&base=gruvbox&cyan=%23123456", 200, []string{"--bg:#1D2021;", "--cyan:#123456;", ".w4{--w:#123456;--w-ink:#FFFFFF;", "--accent:#BC5215"}},
+		{"/theme.css?mode=dark&base=nope", 422, []string{"unknown preset"}},
+		{"/theme.css?mode=dark&base=solar&red=x%3B%7D", 422, []string{"not #RRGGBB"}},
+		{"/theme.css", 200, []string{"--accent:#BC5215", "prefers-color-scheme: dark", "--accent:#DA702C", ".w0{--w:#6F6E69;--w-ink:#FFFFFF;--w-soft:#302F2D;--w-soft-ink:#CECDC3}"}},
 		{"/static/app.js", 200, []string{"EventSource"}},
 		{"/static/app.css", 200, []string{"--accent"}},
 	} {

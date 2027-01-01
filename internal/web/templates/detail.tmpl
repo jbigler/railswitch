@@ -1,4 +1,4 @@
-{{define "detail"}}<section id="detail" class="detail{{with .Colour}} {{.}}{{end}}" data-slug="{{.Slug}}" data-tasks="{{.TasksURL}}"{{if .Stopped}} data-stopped{{end}}>
+{{define "detail"}}<section id="detail" class="detail{{with .Color}} {{.}}{{end}}" data-slug="{{.Slug}}" data-tasks="{{.TasksURL}}"{{if .Stopped}} data-stopped{{end}}>
 {{if .Empty}}<p class="note">No worktree selected.</p>
 {{else}}<div class="d-head">
 <div class="d-title"><h1>{{.Slug}}</h1>

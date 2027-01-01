@@ -1,4 +1,4 @@
-{{/* The worktrees (D309, D313): a row each, in three groups; its colour is
+{{/* The worktrees (D309, D313): a row each, in three groups; its color is
 the worktree's (D310). In a wide window they stand beside the worktree shown;
 in a narrower one below it, without its own row. Folded, the same rows are
 tabs over it (app.css, body[data-fold], D311). */}}
@@ -14,7 +14,7 @@ tabs over it (app.css, body[data-fold], D311). */}}
 {{if not .Rows}}<p class="note">No worktrees.</p>{{end}}
 </div>{{end}}
 
-{{define "row"}}<tr id="{{.ID}}" class="{{.Colour}}{{if .D.Stopped}} off{{end}}{{if .Sel}} sel{{end}}" data-slug="{{.Slug}}" data-filter="{{.Slug}} {{.Branch}}">
+{{define "row"}}<tr id="{{.ID}}" class="{{.Color}}{{if .D.Stopped}} off{{end}}{{if .Sel}} sel{{end}}" data-slug="{{.Slug}}" data-filter="{{.Slug}} {{.Branch}}">
 <td class="wt-cell" title="worktree {{.StateText}}"><span class="wt-dot" aria-hidden="true"></span>{{if .Need}}<span class="wt-need" title="{{.AgentTitle}}">{{icon "need"}}</span>{{end}}<a href="{{.URL}}" data-row>{{.Slug}}</a>{{if .Base}} <span class="wt-base">(base)</span>{{end}}
 <div class="br mono"><span class="trunc" title="{{.Branch}}">{{.Branch}}</span>{{with .Stacked}} <span class="stacked" title="position in its gh stack">≡ {{.}}</span>{{end}}</div></td>
 <td class="ag"><div class="wt-st {{.StateClass}}">{{.StateGlyph}} {{cap .StateText}}</div>{{if .Need}}<div class="need" title="{{.AgentTitle}}">{{icon "need"}}{{cap .AgentText}}</div>{{else if .AgentTitle}}<div class="{{.AgentClass}} sub" title="{{.AgentTitle}}">Agent {{.AgentText}}</div>{{else if not .D.Stopped}}<div class="muted">No agent running</div>{{end}}{{if .Stale}}<div class="stale">restart to apply</div>{{end}}</td>
@@ -34,12 +34,13 @@ actions, the ones that delete last and red. .: a detailView. */}}
 
 {{/* The project's agent usage per day, stacked by worktree (D162, D187):
 SVG attributes and classes only, the CSP allows no inline style. A
-worktree's segment links to its Agent tab; a removed one's is muted and
+worktree's segment and legend name link to its Agent tab, the name by
+keyboard too; a removed one's is muted and
 unlinked. */}}
 {{define "usage"}}<div id="usage" class="usage">{{with .}}<div class="usage-hd"><span class="lbl">Agent usage · {{.Days}} days: <b class="usage-sum">{{.Total}}</b></span>{{template "usage-range" .Ranges}}</div>
-<svg class="usage-chart" viewBox="0 0 {{.W}} {{.H}}" preserveAspectRatio="none" role="img" aria-label="New tokens and output per day for {{.Days}} days, by worktree">{{range .Segs}}{{if .URL}}<a href="{{.URL}}" data-usage-wt="{{.Slug}}">{{end}}<rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"><title>{{.Title}}</title></rect>{{if .URL}}</a>{{end}}{{end}}</svg>
+<svg class="usage-chart" viewBox="0 0 {{.W}} {{.H}}" preserveAspectRatio="none" role="img" aria-label="New tokens and output per day for {{.Days}} days, by worktree">{{range .Segs}}{{if .URL}}<a href="{{.URL}}" data-usage-wt="{{.Slug}}" tabindex="-1">{{end}}<rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"><title>{{.Title}}</title></rect>{{if .URL}}</a>{{end}}{{end}}</svg>
 <div class="usage-days" aria-hidden="true"><span>{{.First}}</span><span>{{.Last}}</span></div>
-<ul class="usage-legend">{{range .Legend}}<li{{if .Muted}} class="muted"{{end}}{{with .Title}} title="{{.}}"{{end}}><span class="swatch {{.Class}}" aria-hidden="true"></span><span class="mono name">{{.Name}}</span><span>{{.Total}}</span></li>{{end}}</ul>{{end}}</div>{{end}}
+<ul class="usage-legend">{{range .Legend}}<li{{if .Muted}} class="muted"{{end}}{{with .Title}} title="{{.}}"{{end}}><span class="swatch {{.Class}}" aria-hidden="true"></span>{{if .URL}}<a class="mono name" href="{{.URL}}" data-usage-wt="{{.Name}}" title="{{.Name}}">{{.Name}}</a>{{else}}<span class="mono name">{{.Name}}</span>{{end}}<span class="tot">{{.Total}}</span></li>{{end}}</ul>{{end}}</div>{{end}}
 
 {{/* The usage views' day range (D187): the page keeps it in ?days= and
 the browser remembers it. */}}

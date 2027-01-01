@@ -1,0 +1,24 @@
+{{/* The Appearance dialog (D334): the theme shows on the page behind it as
+you pick, and is kept on Save; the fonts are this browser's own. */}}
+{{define "colors"}}<div class="colors">
+<h2 id="appearance-h">Appearance</h2>
+{{range .Modes}}<form method="post" action="/colors" class="colors-form" data-mode="{{.Mode}}">
+<input type="hidden" name="mode" value="{{.Mode}}">
+<fieldset class="presets"><legend>Theme for {{.Mode}} mode</legend>
+<p class="note">Your browser is in {{.Mode}} mode now; the other mode has a theme of its own. The page shows what you pick, and Save keeps it.</p>
+{{range .Presets}}<label class="preset"><input type="radio" name="base" value="{{.Key}}" data-colors="{{.Colors}}"{{if .On}} checked{{end}}> <span>{{.Name}}</span><svg viewBox="0 0 126 16" aria-hidden="true"><rect width="126" height="16" rx="3" fill="{{.Ground}}"/>{{range .Fills}}<rect x="{{.X}}" y="3" width="8" height="10" fill="{{.Color}}"/>{{end}}</svg></label>
+{{end}}</fieldset>
+<fieldset class="fields"><legend>Colors</legend>
+<p class="note">The eight from Red to Magenta also color the worktrees.</p>
+{{range .Fields}}<label class="field"><input type="color" name="{{.Token}}" value="{{.Value}}" data-name="{{.Name}}"> {{.Name}}<span class="muted" hidden>changed</span></label>{{end}}</fieldset>
+<div class="cwarn yellow" role="status"></div>
+<div class="btns"><button type="button" class="ln" data-colors-reset>Undo my color changes</button><button class="ln main">Save theme</button></div>
+</form>
+{{end}}<fieldset class="fonts"><legend>Fonts</legend>
+<p class="note">Names of fonts installed on this computer. They are kept in this browser as you enter them; an empty box is the usual font.</p>
+<label>Page <input type="text" data-font="page" maxlength="60" placeholder="Rubik" autocomplete="off" spellcheck="false"></label>
+<label>Code <input type="text" data-font="code" maxlength="60" placeholder="JetBrains Mono" autocomplete="off" spellcheck="false"></label>
+<label>Terminal <input type="text" data-font="term" maxlength="60" placeholder="Maple Mono, then JetBrains Mono" autocomplete="off" spellcheck="false"></label>
+</fieldset>
+<div class="btns"><button type="button" class="ln" data-cancel>Close</button></div>
+</div>{{end}}

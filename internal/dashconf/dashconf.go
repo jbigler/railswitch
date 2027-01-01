@@ -1,5 +1,5 @@
 // Package dashconf holds the dashboard's settings in
-// <config>/dashboard.toml (D39): its colours, a preset per light and dark
+// <config>/dashboard.toml (D39): its colors, a preset per light and dark
 // mode plus the tokens changed from it, and the Virtual Office's set (D153).
 package dashconf
 
@@ -24,18 +24,18 @@ import (
 // SchemaVersion is the dashboard.toml schema this railswitch writes and reads.
 const SchemaVersion = 1
 
-// Tokens are the editable colour tokens, in editor order.
-var Tokens = []string{"bg", "bg2", "text", "muted", "accent", "blue", "green", "yellow"}
+// Tokens are the editable color tokens, in editor order.
+var Tokens = []string{"bg", "bg2", "text", "muted", "accent", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "magenta"}
 
 // Fixed are the tokens each preset sets and the user can't change.
-var Fixed = []string{"sel", "border", "purple", "red"}
+var Fixed = []string{"sel", "border"}
 
 // PresetNames are the presets, in editor order.
-var PresetNames = []string{"wall", "flexoki", "paper", "solar", "contrast"}
+var PresetNames = []string{"wall", "flexoki", "catppuccin", "gruvbox", "kanagawa", "rosepine", "tokyonight", "github", "paper", "solar", "contrast"}
 
 const defaultBase = "wall"
 
-// Mode is one mode's colours: a preset and the tokens changed from it.
+// Mode is one mode's colors: a preset and the tokens changed from it.
 type Mode struct {
 	Base      string            `toml:"base" json:"base"`
 	Overrides map[string]string `toml:"-" json:"overrides"` // token → #RRGGBB; flattened into the mode table in the file
@@ -235,6 +235,9 @@ func (m *Mode) set(dark bool, base string, overrides map[string]string) error {
 		if _, ok := presets[base]; !ok {
 			errs = append(errs, fmt.Errorf("unknown preset %q (presets: %s)", base, strings.Join(PresetNames, ", ")))
 		} else {
+			if m.Base != base {
+				m.Overrides = nil // they were changes to the other preset (D332)
+			}
 			m.Base = base
 		}
 	}
@@ -288,7 +291,7 @@ func validHex(s string) bool {
 // Reset drops one mode's overrides and keeps its preset.
 func (f *File) Reset(dark bool) { f.mode(dark).Overrides = map[string]string{} }
 
-// Colors is one mode's preset with its overrides applied: all 12 tokens.
+// Colors is one mode's preset with its overrides applied: all 15 tokens.
 func (f *File) Colors(dark bool) map[string]string {
 	m := f.mode(dark)
 	base := m.Base
@@ -311,6 +314,75 @@ func (f *File) Colors(dark bool) map[string]string {
 	return c
 }
 
+// WorktreeColor is one worktree color: Fill with Ink on it while the
+// worktree runs, Soft with SoftInk while it is stopped.
+type WorktreeColor struct {
+	Fill    string `json:"fill"`
+	Ink     string `json:"ink"`
+	Soft    string `json:"soft"`
+	SoftInk string `json:"soft_ink"`
+}
+
+// worktreeHues is the hue each place after the base worktree's is a shade
+// of, in every preset, so a worktree keeps its hue when the preset changes
+// (D332). "+" marks a hue's second, darker shade.
+var worktreeHues = []string{"magenta", "purple+", "yellow", "cyan", "orange", "blue", "green", "purple", "orange+", "blue+", "yellow+", "red"}
+
+// Worktrees are one mode's worktree colors, the base worktree's first. A hue
+// the user changed changes its worktrees too.
+func (f *File) Worktrees(dark bool) []WorktreeColor {
+	m, i := f.mode(dark), 0
+	if dark {
+		i = 1
+	}
+	fills, ok := worktreeFills[m.Base]
+	if !ok {
+		fills = worktreeFills[defaultBase]
+	}
+	c := f.Colors(dark)
+	var out []WorktreeColor
+	for n, fill := range strings.Fields(fills[i]) {
+		if n > 0 {
+			hue, second := strings.CutSuffix(worktreeHues[n-1], "+")
+			if own, ok := m.Overrides[hue]; ok {
+				if fill = own; second {
+					fill = blend(own, "#000000", 0.65)
+				}
+			}
+		}
+		if p := strings.Split(fill, "/"); len(p) == 4 {
+			out = append(out, WorktreeColor{p[0], p[1], p[2], p[3]})
+			continue
+		}
+		w := WorktreeColor{Fill: fill, Ink: readable(fill), Soft: blend(fill, c["bg2"], 0.34), SoftInk: fill}
+		for t := 9; t >= 0 && Contrast(w.SoftInk, w.Soft) < 4.5; t-- {
+			w.SoftInk = blend(fill, readable(w.Soft), float64(t)/10)
+		}
+		out = append(out, w)
+	}
+	return out
+}
+
+// readable is white, or black where white is below 4.5:1 on hex: one of the
+// two always reaches it.
+func readable(hex string) string {
+	if Contrast("#FFFFFF", hex) < 4.5 {
+		return "#000000"
+	}
+	return "#FFFFFF"
+}
+
+// blend is a at share t with b, both #RRGGBB.
+func blend(a, b string, t float64) string {
+	var x, y [3]int
+	fmt.Sscanf(a, "#%02X%02X%02X", &x[0], &x[1], &x[2])
+	fmt.Sscanf(b, "#%02X%02X%02X", &y[0], &y[1], &y[2])
+	for i := range x {
+		x[i] = int(math.Round(float64(x[i])*t + float64(y[i])*(1-t)))
+	}
+	return fmt.Sprintf("#%02X%02X%02X", x[0], x[1], x[2])
+}
+
 func luminance(hex string) float64 {
 	n, err := strconv.ParseUint(strings.TrimPrefix(hex, "#"), 16, 32)
 	if err != nil || len(hex) != 7 {
@@ -326,7 +398,7 @@ func luminance(hex string) float64 {
 	return 0.2126*ch(n>>16&0xFF) + 0.7152*ch(n>>8&0xFF) + 0.0722*ch(n&0xFF)
 }
 
-// Contrast is the WCAG contrast ratio of two #RRGGBB colours (1 to 21).
+// Contrast is the WCAG contrast ratio of two #RRGGBB colors (1 to 21).
 func Contrast(a, b string) float64 {
 	la, lb := luminance(a), luminance(b)
 	if la < lb {

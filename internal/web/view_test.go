@@ -2,12 +2,13 @@ package web
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/jbigler/railswitch/internal/dashconf"
 	"github.com/jbigler/railswitch/internal/jobs"
 )
 
@@ -71,7 +72,7 @@ func TestSort(t *testing.T) {
 }
 
 // TestLabels: agent and PR wording, and the CSS class of each state per
-// the spec's colour table.
+// the spec's color table.
 func TestLabels(t *testing.T) {
 	for _, c := range []struct {
 		a           *agent
@@ -132,6 +133,7 @@ func TestLabels(t *testing.T) {
 
 func fixtureRow(stack string, base bool, p *pr) row {
 	return row{
+		Color: "w1",
 		WT: worktree{
 			Slug: "feat-login", Branch: "jb/feat-login", Base: base, State: stack,
 			Services: []service{{Service: "web", Role: "app", State: "active/running"}},
@@ -275,7 +277,7 @@ func TestJobsOfRemovedWorktree(t *testing.T) {
 	}
 }
 
-// TestServiceLook: each systemd state reads as one plain word, coloured
+// TestServiceLook: each systemd state reads as one plain word, colored
 // like its glyph.
 func TestServiceLook(t *testing.T) {
 	for state, want := range map[string][3]string{
@@ -298,7 +300,7 @@ func TestServiceLook(t *testing.T) {
 }
 
 // TestStackedView: PR numbers link through the project's PR URL (any
-// row's), a queued PR is coloured, and a hostile branch name is text.
+// row's), a queued PR is colored, and a hostile branch name is text.
 func TestStackedView(t *testing.T) {
 	rows := []row{{WT: worktree{Slug: "main"}}, {WT: worktree{Slug: "b"}, PR: &pr{URL: "https://github.com/o/r/pull/7"}}}
 	repo := projectPRRepo(rows)
@@ -769,38 +771,31 @@ func TestDetailStackStop(t *testing.T) {
 	}
 }
 
-// TestWorktreeColours (D310): the base is w0; a worktree's class comes from
-// its ID and app.css has it, in both modes, with text readable on it.
-func TestWorktreeColours(t *testing.T) {
-	if c := wtColour(worktree{ID: 4, Base: true}); c != "w0" {
-		t.Errorf("base: %s", c)
+// TestWorktreeColors (D310, D335): the base is w0, a worktree has its ID's
+// color, and one whose color is taken borrows a free one while there is one.
+func TestWorktreeColors(t *testing.T) {
+	wts := []worktree{{Slug: "base", ID: 1, Base: true}, {Slug: "late", ID: 16}, {Slug: "b", ID: 4}, {Slug: "c", ID: 5}}
+	got := wtColorsOf(wts)
+	if want := map[string]string{"base": "w0", "b": "w5", "c": "w6", "late": "w7"}; !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
-	seen := map[string]bool{}
-	for id := 1; id <= wtColours; id++ {
-		seen[wtColour(worktree{ID: id})] = true
+	// A new one doesn't move those that have their own color.
+	got = wtColorsOf(append(wts, worktree{Slug: "new", ID: 6}))
+	if got["b"] != "w5" || got["c"] != "w6" || got["new"] != "w7" || got["late"] != "w8" {
+		t.Errorf("with a new one: %v", got)
 	}
-	if len(seen) != wtColours || seen["w0"] {
-		t.Errorf("%d worktrees in a row get %v", wtColours, seen)
+	// Twelve differ however their IDs fall; the next ones share.
+	wts = nil
+	for i := range 14 {
+		wts = append(wts, worktree{Slug: fmt.Sprint(i), ID: 2 + 6*i})
 	}
-	css, err := staticFiles.ReadFile("static/app.css")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := regexp.MustCompile(`(?m)^\.(w\d+)\{--w:(#\w+);--w-ink:(#\w+);--w-soft:(#\w+);--w-soft-ink:(#\w+)\}$`).FindAllSubmatch(css, -1)
-	if len(rules) != 2*(wtColours+1) {
-		t.Fatalf("%d colour rules in app.css, want %d", len(rules), 2*(wtColours+1))
-	}
-	long := func(c []byte) string { // #fff as #ffffff
-		if len(c) != 4 {
-			return string(c)
+	for n, want := range map[int]int{12: 12, 14: 12} {
+		seen := map[string]bool{}
+		for _, c := range wtColorsOf(wts[:n]) {
+			seen[c] = true
 		}
-		return string([]byte{'#', c[1], c[1], c[2], c[2], c[3], c[3]})
-	}
-	for _, r := range rules {
-		for _, p := range [][2][]byte{{r[2], r[3]}, {r[4], r[5]}} {
-			if got := dashconf.Contrast(long(p[0]), long(p[1])); got < 4.5 {
-				t.Errorf("%s: %s on %s is %.1f:1, below 4.5:1", r[1], p[1], p[0], got)
-			}
+		if len(seen) != want || seen["w0"] {
+			t.Errorf("%d worktrees have %d colors %v, want %d", n, len(seen), seen, want)
 		}
 	}
 }

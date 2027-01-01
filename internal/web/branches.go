@@ -71,7 +71,7 @@ type branchView struct {
 	Deletable                  bool   // not the base, not checked out (the CLI judges again)
 	Pullable                   bool   // behind its upstream and not ahead
 	AgentRunning               bool   // its worktree's agent runs: a pull changes files under it
-	PRClass                    string // the PR state's colour
+	PRClass                    string // the PR state's color
 }
 
 func branchesURL(prefix string) string { return "/p/" + prefix + "/branches" }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jbigler/railswitch/internal/dashconf"
 	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/safefile"
 )
@@ -275,18 +276,15 @@ type wtRow struct {
 }
 
 type colorsMode struct {
-	Base      string            `json:"base"`
-	Overrides map[string]string `json:"overrides"`
-	Colors    map[string]string `json:"colors"`
+	Base      string                   `json:"base"`
+	Overrides map[string]string        `json:"overrides"`
+	Colors    map[string]string        `json:"colors"`
+	Worktrees []dashconf.WorktreeColor `json:"worktrees"` // the base's first (D332)
 }
 
 type colorsDoc struct {
-	Light    colorsMode `json:"light"`
-	Dark     colorsMode `json:"dark"`
-	Warnings struct {
-		Light []string `json:"light"`
-		Dark  []string `json:"dark"`
-	} `json:"warnings"`
+	Light colorsMode `json:"light"`
+	Dark  colorsMode `json:"dark"`
 }
 
 // projectShow is `project show`: what the settings page edits. File is

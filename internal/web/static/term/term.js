@@ -13,7 +13,7 @@ const sendMax = 16 << 10; // the server reads at most 64 KiB per frame
 // installed wins.
 const FONT = '"Maple Mono NF", "Maple Mono NF CN", "Maple Mono", "JetBrainsMono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", ui-monospace, Menlo, monospace';
 const FONT_SIZE = 14;
-// fontFamily puts the font this browser chose in Colours (#167) first: a
+// fontFamily puts the font this browser chose in Colors (#167) first: a
 // font is the browser's machine's, so it is not in dashboard.toml.
 function fontFamily() {
   let own = '';
@@ -48,7 +48,7 @@ function load() {
   return loaded;
 }
 
-// cssTheme is the dashboard's colours (theme.css), where the page has them.
+// cssTheme is the dashboard's colors (theme.css), where the page has them.
 function cssTheme(el) {
   const cs = getComputedStyle(el);
   const v = (n) => cs.getPropertyValue(n).trim() || undefined;
@@ -88,7 +88,7 @@ const clipboard = {
 };
 
 // openTerminal fills el with a terminal connected to url (a path).
-// opts.theme overrides colours; opts.quiet leaves the focus where it is;
+// opts.theme overrides colors; opts.quiet leaves the focus where it is;
 // opts.onExit(code, typed) is told the program ended and whether a key
 // was pressed in the terminal, and answers true when it took the panel
 // away (no "[exited]" then).
@@ -164,7 +164,7 @@ export function openTerminal(el, url, opts = {}) {
   const enc = new TextEncoder();
   // replaying: the server is sending what the terminal printed before this
   // page showed it (D205). The program asked the terminal questions in
-  // there (its size, its colours); xterm.js would answer them a second
+  // there (its size, its colors); xterm.js would answer them a second
   // time, and the program would read the answers as typing.
   let replaying = true;
   const sendBytes = (b) => {

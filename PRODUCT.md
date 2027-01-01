@@ -24,10 +24,10 @@ A local page at `http://railswitch.localhost:7700/`, kept open beside an editor,
 - Pages: Worktrees, Orchestrator, Branches, Images, Tidy, Library, Settings, Notes, Virtual Office, Machine. `docs/dashboard.md` describes each.
 - Server-rendered Go templates, one stylesheet and plain ES modules. No npm.
 - The Content-Security-Policy allows no inline script or style. The page loads nothing from other hosts.
-- The user sets the colours (`railswitch dashboard colors`), in light and dark; `/theme.css` carries them as CSS variables.
+- The user sets the colors (`railswitch dashboard colors`), in light and dark; `/theme.css` carries them as CSS variables.
 - At 800 px or less the page shows one column.
 - Terms: `GLOSSARY.md`.
-- Leave as they are unless the owner says otherwise (confirmed 2026-12-24): the climbing wall look (D309 to D318 in `docs/roadmap.md`), which later work refines and doesn't replace; a worktree's colour, which comes from the worktree and is the same everywhere, the usage chart included; the Virtual Office's 3D view and sets.
+- Leave as they are unless the owner says otherwise (confirmed 2026-12-24): the climbing wall look (D309 to D318 in `docs/roadmap.md`), which later work refines and doesn't replace; a worktree's color, which comes from the worktree and is the same everywhere, the usage chart included; the Virtual Office's 3D view and sets.
 - The keys (`docs/dashboard.md`, Keys) may change; the owner didn't ask to keep them fixed.
 
 ## Brand Commitments

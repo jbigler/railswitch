@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -15,7 +16,7 @@ import (
 )
 
 // TestLive serves the dashboard on test fixtures for a look in a browser:
-// `make live` (RS_LIVE=1; RS_LIVE_ADDR, default 127.0.0.1:7799). It runs
+// `make live` (RS_LIVE=1; RS_LIVE_ADDR, default 127.0.0.1:7799; RS_PRESET, default wall). It runs
 // until stopped. Every request is given the guard's Host, cookie and
 // Origin, so a plain browser on 127.0.0.1 gets through. The pages:
 // /p/ftest/settings (Firewall: a log row, an enforce row with "Allow
@@ -61,11 +62,13 @@ func TestLive(t *testing.T) {
 		liveWT("checkout-tax", 5, "up", agentJSON("working", "busy", false))+liveWT("gift-cards", 6, "up", "null")+liveWT("inventory-sync-retries", 7, "partial", agentJSON("idle", "", false))+
 		liveWT("order-exports", 8, "up", agentJSON("done", "Done", false))+liveWT("seo-slugs", 9, "stopped", "null")+liveWT("rails-8-1", 10, "stopped", "null")+
 		liveWT("admin-audit-log", 11, "stopped", "null")+liveWT("faster-images", 12, "stopped", "null")+liveWT("webhooks", 13, "stopped", "null")+liveWT("coupon-stacking", 14, "stopped", "null"), 1))
-	colours, err := json.Marshal(map[string]any{"light": map[string]any{"base": "wall", "colors": (&dashconf.File{}).Colors(false)}, "dark": map[string]any{"base": "wall", "colors": (&dashconf.File{}).Colors(true)}})
+	preset := cmp.Or(os.Getenv("RS_PRESET"), "wall")
+	df := &dashconf.File{Light: dashconf.Mode{Base: preset}, Dark: dashconf.Mode{Base: preset}}
+	colors, err := json.Marshal(map[string]any{"light": map[string]any{"base": preset, "colors": df.Colors(false), "worktrees": df.Worktrees(false)}, "dark": map[string]any{"base": preset, "colors": df.Colors(true), "worktrees": df.Worktrees(true)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.cli.set("--json dashboard colors", string(colours))
+	f.cli.set("--json dashboard colors", string(colors))
 	// Terminals: every kind runs this script, which prints what it was asked
 	// to run and echoes what is typed. Never a shell: this server lets
 	// every request in.

@@ -167,7 +167,7 @@ checkboxes wrap under its command together, and an add row wraps.
   GitHub, #253), the **Help** menu (`Docs`, `Report issue`) and the
   **Machine** menu: `Settings` (the Machine page), `Checks`, `Logs`
   (Dozzle at `http://logs.localhost/`), `Notifications` until the browser
-  permission is decided, and `Colours` (dashboard colours). A menu closes
+  permission is decided, and `Appearance` (theme, colors and fonts). A menu closes
   on a click outside it, on one of its items or with Esc. The tab title is
   `(N) RailSwitch`, N counting agents in permission, question or
   waiting-for-reply across all projects.
@@ -208,13 +208,15 @@ checkboxes wrap under its command together, and an add row wraps.
     **Failed**, **Running** (up or partial) and **Stopped**, each sorted by the column
     picked. A row that changes group resends the list. A running
     worktree's name has a filled dot, a stopped one's a ring.
-  - **Colour** (D310): each worktree has one, from its ID, so it keeps it
-    for life; the base worktree's is grey. It is the ground of the row's
+  - **Color** (D310): each worktree has one, from its ID; the base
+    worktree's is grey. Of two whose IDs pick the same one, the lower ID has it
+    and the other borrows the next free one (D335), which can change when a
+    worktree is added or removed. It is the ground of the row's
     name and of the open worktree's head, and a pale tint while the
-    worktree is stopped. There are twelve, so a thirteenth worktree can
-    share one.
-    The colour only helps you find a worktree again: its state is always
-    in words. The Colours setting doesn't change them.
+    worktree is stopped. There are twelve, so only a thirteenth
+    worktree shares one.
+    The color only helps you find a worktree again: its state is always
+    in words. Its shade comes from the preset (D332; Appearance).
   - **Columns:** the name over the branch (cut short, the full name as
     its tooltip; `≡ 15/22` in a gh stack); its state (`Running`,
     `2/3 running`, `Failed`, `Stopped`), what its agent does or waits on,
@@ -237,14 +239,15 @@ checkboxes wrap under its command together, and an add row wraps.
 - **Agent usage** (under the list, D162, D187): "Agent usage · <N>
   days: <total>" and a **7 / 14 / 30** switch, then one bar per day
   stacked by worktree. It counts new tokens (input and cache writes) and
-  output; cache reads, cheap rereads, are left out. The 6 worktrees
-  with the most in the range have their own colour, the list's (D310; the
+  output; cache reads, cheap rereads, are left out. The 12 worktrees
+  with the most in the range have their own color, the list's (D310; the
   solid one, stopped or not), the rest share one light grey
-  "others" segment whose tooltip lists them. A removed worktree keeps a
-  segment of its own, muted, never linked, named `<name> (removed
-  <day>)`. Each other segment links to its worktree's Agent tab; every
+  "others" segment, and the removed ones a paler "removed" one, never
+  linked (D333). The tooltips of both list their worktrees. A legend name
+  links to its worktree's Agent tab, and pointing at it or focusing it makes
+  its segments stand out. Each other segment links to its worktree's Agent tab; every
   segment's tooltip (SVG `<title>`) is its day, worktree and tokens.
-  Under the bars, the first and last day, then a legend: colour, name,
+  Under the bars, the first and last day, then a legend: color, name,
   total. It is `agent usage --all --days 30 --json`, read on its own
   (D225: every 30 s with a page open, and on Refresh PRs; not behind
   the PR poll's GitHub queries), each range cut from
@@ -269,7 +272,7 @@ checkboxes wrap under its command together, and an add row wraps.
   says where its output is; the card goes when it ends ok. `up` refuses an unset
   secret, so a new project with such secrets opens with this card.
 - **Detail** (the selected worktree, D170): a head, tabs and cards.
-  - **Head,** in the worktree's colour: the name, then `⎇ branch` (left
+  - **Head,** in the worktree's color: the name, then `⎇ branch` (left
     out when the branch is the worktree's name) with the branch's
     committed changes counted with the local git, `(3/+200/−54)`: files,
     lines added, removed, against the branch under it in its stack or the
@@ -303,7 +306,7 @@ checkboxes wrap under its command together, and an add row wraps.
     count (`2/9`: running of all): one aligned row per service: a glyph, the
     name and a plain state word, `running`, `starting`, `stopping`,
     `reloading`, `busy`, `failed`, `stopped`, `on demand` or `unknown`,
-    in the glyph's colour; the systemd state is the row's tooltip. Its
+    in the glyph's color; the systemd state is the row's tooltip. Its
     actions are small icons that always show (D309), each with a tooltip
     and an accessible name: Start (▶ here), Stop (■), Restart (↻) and Logs
     (≣). **All logs**, by the heading, opens Dozzle. A tool (the browser, mail, nvim), the app, a
@@ -851,7 +854,7 @@ project's. Like Tidy, the page shows at once and fetches the table
   out anywhere); the name with `base`, `≡ stack #N` when it is in a gh
   stack and `unmerged`; the worktree it is checked out in (a link),
   "elsewhere" for a git worktree railswitch doesn't manage; its PR (a
-  link, coloured by state); its upstream (`↑ahead ↓behind`, `up to
+  link, colored by state); its upstream (`↑ahead ↓behind`, `up to
   date`, `gone`, or `—` for none); how old its tip is; why it could go
   (upstream gone, PR merged or closed, merged into the base branch).
 - Each row's `⋯`: **Pull** when it is behind and not ahead, after a
@@ -1334,7 +1337,7 @@ shows the one opened before it.
 
 While a terminal shows, the worktrees fold into a row of tabs above it
 (D311; not from 1600 px, where the list stays beside it unless you hid
-it, D313), each in its colour with its name and a mark when it needs you; a
+it, D313), each in its color with its name and a mark when it needs you; a
 click shows that worktree; more tabs than fit scroll sideways. The filter and the usage
 chart hide, so the terminal gets the window. The head keeps its size, so the
 tabs under it don't move (D329); only on a phone does it shrink to one line. **Show the
@@ -1359,7 +1362,7 @@ worktree page, or from **N of 8 open** in the header.
 
 While a page is sent what a terminal printed before, it sends the program
 nothing: the program's earlier questions to the terminal (its size, its
-colours) are in that output, and a second answer would arrive as typing.
+colors) are in that output, and a second answer would arrive as typing.
 
 An agent's terminal (from the Agent card or button) shows the Agent
 tab first and shows only there. There the worktree's agent terminal
@@ -1383,7 +1386,7 @@ desktop, not in the page.
 
 Each panel is a terminal like any other: keys arrive as you type (slash
 suggestions, menus, arrows, Esc), the program follows the panel's size,
-and the dashboard's colours apply. An nvim panel runs `railswitch nvim` with
+and the dashboard's colors apply. An nvim panel runs `railswitch nvim` with
 `NVIM_BACKGROUND` set to `light` or `dark` by its background, for the
 `nvim-attach` hook ([nvim.md](nvim.md#hooks)). The font is the first installed of Maple
 Mono (its Nerd Font builds first, so icons and prompt glyphs draw) and
@@ -1643,7 +1646,7 @@ Every action is a job (below).
   variables from `systemctl --user show-environment`, plus `NO_COLOR=1`,
   which keeps its log plain. A job that opens a terminal window (terminal,
   nvim, agent, a task in a window) gets no `NO_COLOR`: the window's
-  programs inherit it, and lazygit there drew no colour.
+  programs inherit it, and lazygit there drew no color.
   Its stdin is `/dev/null`, except for the settings jobs: their edit
   list, secret value or project.toml text is written to the child's stdin
   and kept nowhere else (not the job's label, log, page or events).
@@ -1727,29 +1730,41 @@ above an open dialog too.
   A request for a prefix the project list lacks reads `project ls` again
   only when the list is 5 s old or older; until then it is a 404.
 
-## Colours
+## Appearance
 
-The page follows the system's light or dark setting. Each mode has a
-preset and up to eight changed colours.
+`Appearance` (the header's Machine menu, D334) has the theme, its colors and
+the fonts. The page follows the system's light or dark setting. Each mode has
+a preset ("Theme" in the dialog) and the colors changed from it.
 
-- Presets: `wall` (the default, D312), `flexoki`, `paper`, `solar`, `contrast`.
+- Presets: `wall` (the default, D312), `flexoki`, `catppuccin` (Latte and
+  Mocha), `gruvbox`, `kanagawa` (Lotus and Wave), `rosepine` (Dawn and Main),
+  `tokyonight` (Day and Night), `github`, `paper`, `solar`, `contrast`. Each
+  has a light and a dark side; the two modes can use different ones. A theme's
+  own color is darkened or lightened where it would be too faint as text.
   In each the cards stand apart from the ground they lie on, and every
-  text colour is at least 4.5:1 on both (D319).
+  text color is at least 4.5:1 on both (D319).
 - `bg` is the page's ground and `bg2` the parts set into a card; the cards
   are a paler `bg2` in light and `bg2` itself in dark.
-- Editable tokens: `bg`, `bg2`, `text`, `muted`, `accent`, `blue`,
-  `green`, `yellow`. `sel`, `border`, `purple` and `red` are fixed by the
-  preset.
-- `Colours` (the header's Machine menu) opens the editor for the current mode: preset, eight colour fields,
-  a live preview, and a warning for any text colour below 4.5:1 against
-  the background (saving is still allowed). "Reset to preset" drops the
-  mode's changed colours and keeps its preset.
-- **Terminal font** (the same dialog, D217): the name of a font installed
-  on the computer the browser runs on (letters, digits, spaces, `-` and
-  `_`). It goes before the usual fonts (Maple Mono, then JetBrains Mono,
-  then the system's monospace) in terminals opened from then on; an empty
-  box goes back to them. It is kept in the browser (`localStorage`), not
-  in `dashboard.toml`: another browser or computer has its own.
+- Editable tokens: `bg`, `bg2`, `text`, `muted`, `accent` and eight hues:
+  `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `magenta`.
+  `sel` and `border` are fixed by the preset.
+- The worktrees' colors (D332; Layout, Worktrees) are shades of the eight
+  hues: twelve, and one for the base worktree. Each place keeps its hue in
+  every preset, so a worktree does too. Changing a hue changes its worktrees.
+- The dialog shows the current mode: the presets, each drawn in its worktree
+  colors, and a field per token. What you pick shows on the page at once
+  (`GET /theme.css?mode=…&base=…&<token>=…`) and is kept on **Save theme**;
+  closing the dialog drops it. Another preset replaces the colors you changed,
+  and asks first. Text below 4.5:1 against the background gets a warning;
+  saving is still allowed. **Undo my color changes** sets the fields back to
+  the preset's.
+- **Fonts** (D217, D334): the page's, the code's and the terminals', each the
+  name of a font installed on the computer the browser runs on (letters,
+  digits, spaces, `-` and `_`). It goes before the usual font (Rubik;
+  JetBrains Mono; Maple Mono, then JetBrains Mono, in terminals), and an empty
+  box goes back to that. Terminals use it when opened from then on. They are
+  kept in the browser (`localStorage`) as you enter them, not in
+  `dashboard.toml`: another browser or computer has its own.
 - The editor runs the CLI, which you can use directly:
 
   ```sh
@@ -1763,9 +1778,7 @@ preset and up to eight changed colours.
 - The page loads them as `GET /theme.css` (CSS custom properties for both
   modes; the content policy forbids inline styles).
 
-The worktrees' own colours are not among them (D310; Layout, Worktrees).
-
-State colours: worktree up/partial/stopped/failed are green/yellow/muted/red;
+State colors: worktree up/partial/stopped/failed are green/yellow/muted/red;
 PR draft/ready/merged/closed muted/green/purple/red; review
 pending/approved/changes requested yellow/blue/red; checks
 pass/pending/fail green/yellow/red; agents waiting on you use the accent,
@@ -1904,7 +1917,7 @@ any open page.
   sliding open as you walk up (pets and androids stay in the corridor and
   the café nook). Each area hangs a neon sign over the corridor. Its hue
   (the starship's way: a hash of the worktree's name seeds the highlight
-  colour, a second neon a third of the wheel or more away, and the pet),
+  color, a second neon a third of the wheel or more away, and the pet),
   ceiling gear and some furniture come from the name, so a floor always
   looks the same and floors look different.
   - Back side: the **server room** (glass, windowless) is a data hall: a
@@ -1960,9 +1973,9 @@ any open page.
     agents' usage (D221) as a chart of bars standing on it: new tokens and
     output per day, a row per worktree for the six busiest of the range. The
     plates above it choose the last **7**, **14** or **30 days**; a bar's
-    tip gives its day and tokens. In the lobby each row has a colour and a
+    tip gives its day and tokens. In the lobby each row has a color and a
     click on a bar goes to that floor; on a floor its own row is in the
-    floor's colour and the others grey. The page gets the numbers in its
+    floor's color and the others grey. The page gets the numbers in its
     state (`usage`: `days` and, per worktree that still exists, `work` per
     day, from the `agent usage` read the 2D charts use). The **game room**
     (glass): two bartop arcades on their stands, a sofa facing them. A click
@@ -2029,11 +2042,11 @@ bloom passes as one module by `internal/web/static/office/vendor.sh`.
 
 ### Sets
 
-The office's art is a **set** (D153): one look's models plus its colours,
+The office's art is a **set** (D153): one look's models plus its colors,
 fog, lights and bloom. Two are built in: `cyberpunk`, the default, and
 `modern` (D220), its light mode: the same pieces with white walls, grey
 and graphite furniture, oak and aluminium, a daytime city outside, an
-evenly lit room, and no neon: each floor's colours are muted paint, signs
+evenly lit room, and no neon: each floor's colors are muted paint, signs
 are plain boards, the racks are silver-grey under plain cards with their
 cabling managed (finger ducts, wire baskets, closed risers), and the café
 has snack and drink machines. Others are installed on
@@ -2250,7 +2263,7 @@ docs/json.md.
 - `railswitch dashboard`: prints the login link.
 - `railswitch [--json] dashboard colors`,
   `dashboard colors set [--dark] [--base <preset>] [<token>=#rrggbb…]`,
-  `dashboard colors reset [--dark]`: the colours, above.
+  `dashboard colors reset [--dark]`: the colors, above.
 - `railswitch dashboard serve`: the dashboard itself (the unit's
   `ExecStart`); not for running by hand.
 

@@ -7,6 +7,7 @@ Strip, Banner and Projects. */}}
 <link rel="preload" href="/static/font/rubik-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css">
 <link rel="stylesheet" href="/theme.css" id="theme">
+<script src="/static/fonts.js"></script>
 <script src="/static/app.js" type="module"></script>
 <script src="/static/stats.js" defer></script>
 </head>{{end}}
@@ -24,7 +25,7 @@ Strip, Banner and Projects. */}}
 <p class="note">1–9 jump · Esc closes</p>
 </dialog>
 <dialog id="palette" class="dlg"></dialog>
-<dialog id="colors" class="dlg"></dialog>
+<dialog id="colors" class="dlg" aria-labelledby="appearance-h"></dialog>
 <dialog id="ttys" class="dlg"></dialog>{{end}}
 
 {{define "ttys"}}<h2>Terminals <span class="muted">{{.Running}} of {{.Max}} running</span></h2>

@@ -1087,8 +1087,9 @@ func (s *Server) rows(prefix string, k sortKey, sel string) ([]row, string) {
 	}
 	rows := make([]row, 0, len(p.ov.Worktrees))
 	found := false
+	colors := wtColorsOf(p.ov.Worktrees)
 	for _, wt := range p.ov.Worktrees {
-		rows = append(rows, row{WT: wt, PR: p.prs[wt.Slug], Stacked: p.stacks[wt.Slug], StackAvail: p.stackAvail, Now: s.c.Now(), DefaultAgent: p.ov.DefaultAgent, NvimUpdate: p.ov.NvimUpdate})
+		rows = append(rows, row{WT: wt, Color: colors[wt.Slug], PR: p.prs[wt.Slug], Stacked: p.stacks[wt.Slug], StackAvail: p.stackAvail, Now: s.c.Now(), DefaultAgent: p.ov.DefaultAgent, NvimUpdate: p.ov.NvimUpdate})
 		found = found || wt.Slug == sel
 	}
 	sortRows(rows, k)
@@ -1180,11 +1181,11 @@ func (s *Server) pageData(prefix, sel string, k sortKey, days int) pageView {
 	}
 	pv.List = newList(prefix, rows, sel, k, days, usage.tokens(days))
 	wtURL := func(slug string) string { return "/p/" + prefix + "/" + slug + pageQuery(k, days) }
-	colours := map[string]string{}
+	colors := map[string]string{}
 	for _, r := range rows {
-		colours[r.WT.Slug] = wtColour(r.WT)
+		colors[r.WT.Slug] = r.Color
 	}
-	pv.Usage = newUsage(usage, days, usageLinks("/p/"+prefix+"/"+sel, k, days), wtURL, colours)
+	pv.Usage = newUsage(usage, days, usageLinks("/p/"+prefix+"/"+sel, k, days), wtURL, colors)
 	for _, r := range rows {
 		if r.WT.Slug == sel {
 			pv.Detail = newDetail(prefix, r, projectPRRepo(rows))

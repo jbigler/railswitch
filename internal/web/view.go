@@ -2,7 +2,9 @@ package web
 
 import (
 	"bytes"
+	"cmp"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"net/url"
@@ -14,6 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/jbigler/railswitch/internal/dashconf"
 	"github.com/jbigler/railswitch/internal/jobs"
 	"github.com/jbigler/railswitch/internal/requests"
 	"github.com/jbigler/railswitch/internal/safefile"
@@ -49,6 +52,7 @@ const viewLines = 500
 // row is a worktree with its branch's PR (nil: none, or not known yet).
 type row struct {
 	WT      worktree
+	Color   string // its color's class among the project's worktrees (wtColorsOf)
 	PR      *pr
 	Stacked *ghStackRow // nil: its branch is in no gh stack (or gh stack is missing)
 	// StackAvail: gh stack is installed (the last stack read said so).
@@ -227,7 +231,7 @@ func agentGlyph(kind string) string {
 	return "○"
 }
 
-// agentClass per the spec's colour table: need is the accent, bold.
+// agentClass per the spec's color table: need is the accent, bold.
 func agentClass(kind string) string {
 	switch kind {
 	case "permission", "question", "reply", "needs", "noreport":
@@ -306,7 +310,7 @@ func serviceUp(state string) bool {
 	return word == "running" || word == "starting"
 }
 
-// serviceLook is a service state's glyph, colour class and plain word
+// serviceLook is a service state's glyph, color class and plain word
 // (the systemd state itself is the row's title).
 func serviceLook(state string) (glyph, class, word string) {
 	switch {
@@ -804,21 +808,43 @@ type rowView struct {
 	Stale                             bool       // runs an older unit: "restart to apply"
 	Tests                             *testsView // nil: no test task
 	state                             string     // the worktree's state, for listGroups
-	Colour                            string     // its colour's class (wtColour)
+	Color                             string     // its color's class (wtColorsOf)
 	Tokens                            string     // its new tokens and output in the page's range; "": none
 	D                                 detailView // what its buttons open and run
 }
 
-// wtColours is how many worktree colours app.css has beside the base's.
-const wtColours = 12
+// wtColors is how many worktree colors a preset has beside the base's.
+const wtColors = 12
 
-// wtColour is wt's colour class (D310): w0 for the base worktree, else one
-// picked by its ID, so it keeps it while it exists.
-func wtColour(wt worktree) string {
-	if wt.Base {
-		return "w0"
+// wtColorsOf is each worktree's color class by slug (D310, D335): w0 for the
+// base worktree, else the one its ID picks. Of those that pick the same one
+// the lowest ID has it, and the others borrow the next free one; with none
+// free they share.
+func wtColorsOf(wts []worktree) map[string]string {
+	out, taken := map[string]string{}, map[int]bool{}
+	var borrow []worktree
+	wts = slices.SortedFunc(slices.Values(wts), func(a, b worktree) int { return cmp.Compare(a.ID, b.ID) })
+	own := func(wt worktree) int { return max(wt.ID, 0) % wtColors }
+	for _, wt := range wts {
+		switch n := own(wt); {
+		case wt.Base:
+			out[wt.Slug] = "w0"
+		case taken[n]:
+			borrow = append(borrow, wt)
+		default:
+			taken[n] = true
+			out[wt.Slug] = fmt.Sprintf("w%d", 1+n)
+		}
 	}
-	return fmt.Sprintf("w%d", 1+max(wt.ID, 0)%wtColours)
+	for _, wt := range borrow {
+		n := own(wt)
+		for len(taken) < wtColors && taken[n] {
+			n = (n + 1) % wtColors
+		}
+		taken[n] = true
+		out[wt.Slug] = fmt.Sprintf("w%d", 1+n)
+	}
+	return out
 }
 
 func newRow(prefix string, r row, sel string, k sortKey) rowView {
@@ -829,7 +855,7 @@ func newRow(prefix string, r row, sel string, k sortKey) rowView {
 		StateGlyph: stateGlyph(r.WT.State), StateText: stateText(r.WT), StateClass: stateClass(r.WT.State),
 		AgentGlyph: agentGlyph(kind), AgentText: agentLabel(kind), AgentClass: agentClass(kind),
 		Stale: r.WT.Stale, Stacked: stackedRow(r), Tests: newTests(r.WT.Tests, r.Now),
-		state: r.WT.State, Colour: wtColour(r.WT), D: newDetail(prefix, r, ""),
+		state: r.WT.State, Color: r.Color, D: newDetail(prefix, r, ""),
 	}
 	switch {
 	case kind == "needs" || kind == "noreport":
@@ -847,7 +873,7 @@ type detailView struct {
 	Empty                             bool
 	Stopped                           bool // the worktree is stopped: no Links card, the services folded
 	Slug, Branch                      string
-	Colour                            string      // the worktree's colour class (wtColour)
+	Color                             string      // the worktree's color class (wtColorsOf)
 	Need                              string      // the agent waits on you: its label, on the Agent tab; "" when it doesn't
 	Local                             *countsView // the branch's committed changes, local git (D237)
 	PR                                *prView
@@ -1031,7 +1057,7 @@ func newDetail(prefix string, r row, repo string) detailView {
 	wt := r.WT
 	path := "/p/" + prefix + "/" + wt.Slug
 	v := detailView{
-		Slug: wt.Slug, Branch: wt.Branch, Colour: wtColour(wt), Local: localCounts(wt.Diff), PR: newPR(r.PR),
+		Slug: wt.Slug, Branch: wt.Branch, Color: r.Color, Local: localCounts(wt.Diff), PR: newPR(r.PR),
 		StateGlyph: stateGlyph(wt.State), StateText: stateText(wt), StateClass: stateClass(wt.State),
 		TasksURL: path + "/tasks", PRPageURL: path + "/pr", AgentDefaultURL: path + "/agent-default", Stale: wt.Stale,
 		Stacked: newStacked(r, repo), Tests: newTests(wt.Tests, r.Now), TaskURL: path + "/task",
@@ -1328,41 +1354,61 @@ func newOpens(d detailView) []openView {
 	return out
 }
 
-// colorTokens are the editable tokens, in the editor's order.
-var colorTokens = []string{"bg", "bg2", "text", "muted", "accent", "blue", "green", "yellow"}
+// colorPresets are the presets by their names in the Appearance dialog.
+var colorPresets = map[string]string{"wall": "Climbing wall", "flexoki": "Flexoki", "catppuccin": "Catppuccin", "gruvbox": "Gruvbox", "kanagawa": "Kanagawa",
+	"rosepine": "Rosé Pine", "tokyonight": "Tokyo Night", "github": "GitHub", "paper": "Paper", "solar": "Solarized", "contrast": "High contrast"}
 
-// colorTokensAll are every token of a mode (the CSS variables).
-var colorTokensAll = append(slices.Clone(colorTokens), "sel", "border", "purple", "red")
-
-var colorPresets = []string{"wall", "flexoki", "paper", "solar", "contrast"}
+// colorNames are the editable tokens' names there, if not the token's own.
+var colorNames = map[string]string{"bg": "Page", "bg2": "Panels", "muted": "Quiet text"}
 
 type colorsView struct{ Modes []colorsModeView }
 
 type colorsModeView struct {
-	Mode, Base string
-	Presets    []string
-	Fields     []colorField
-	Warnings   []string
+	Mode    string
+	Presets []presetView
+	Fields  []colorField
 }
 
-type colorField struct {
-	Token, Value string
-	Set          bool // changed from the preset
+// presetView is one preset to pick: its colors as JSON, for the fields, and
+// its worktree colors on its ground, drawn.
+type presetView struct {
+	Key, Name, Colors, Ground string
+	On                        bool
+	Fills                     []presetFill
 }
 
-func newColors(d colorsDoc) colorsView {
+type presetFill struct {
+	X     int
+	Color string
+}
+
+type colorField struct{ Token, Name, Value string }
+
+func newColors(d colorsDoc) (colorsView, error) {
 	var v colorsView
 	for _, m := range []struct {
 		name string
+		dark bool
 		mode colorsMode
-		warn []string
-	}{{"light", d.Light, d.Warnings.Light}, {"dark", d.Dark, d.Warnings.Dark}} {
-		mv := colorsModeView{Mode: m.name, Base: m.mode.Base, Presets: colorPresets, Warnings: m.warn}
-		for _, tok := range colorTokens {
-			_, set := m.mode.Overrides[tok]
-			mv.Fields = append(mv.Fields, colorField{Token: tok, Value: m.mode.Colors[tok], Set: set})
+	}{{"light", false, d.Light}, {"dark", true, d.Dark}} {
+		mv := colorsModeView{Mode: m.name}
+		for _, name := range dashconf.PresetNames {
+			f := &dashconf.File{Light: dashconf.Mode{Base: name}, Dark: dashconf.Mode{Base: name}}
+			c := f.Colors(m.dark)
+			b, err := json.Marshal(c)
+			if err != nil {
+				return v, err
+			}
+			pv := presetView{Key: name, Name: colorPresets[name], Colors: string(b), Ground: c["bg"], On: name == m.mode.Base}
+			for i, w := range f.Worktrees(m.dark)[1:] {
+				pv.Fills = append(pv.Fills, presetFill{X: 4 + 10*i, Color: w.Fill})
+			}
+			mv.Presets = append(mv.Presets, pv)
+		}
+		for _, tok := range dashconf.Tokens {
+			mv.Fields = append(mv.Fields, colorField{Token: tok, Name: cmp.Or(colorNames[tok], capFirst(tok)), Value: m.mode.Colors[tok]})
 		}
 		v.Modes = append(v.Modes, mv)
 	}
-	return v
+	return v, nil
 }

@@ -19,7 +19,7 @@ func dirs(t *testing.T) machine.Dirs {
 }
 
 // TestPresets (D319): in each preset the cards stand apart from the ground,
-// and every text colour reads on the ground, the insets and the cards.
+// and every text color reads on the ground, the insets and the cards.
 func TestPresets(t *testing.T) {
 	for _, name := range PresetNames {
 		for _, dark := range []bool{false, true} {
@@ -37,12 +37,15 @@ func TestPresets(t *testing.T) {
 			if got := Contrast(c["bg"], card); got < apart {
 				t.Errorf("%s dark=%v: card %s on ground %s is %.2f:1, below %.2f:1", name, dark, card, c["bg"], got, apart)
 			}
-			for _, tok := range []string{"text", "muted", "accent", "blue", "green", "yellow", "purple", "red"} {
-				for _, on := range []string{c["bg"], c["bg2"], card} {
+			for _, tok := range Tokens[2:] {
+				for _, on := range []string{c["bg"], c["bg2"], card, blend(c["green"], card, 0.09)} { // the last, a running agent's row
 					if got := Contrast(c[tok], on); got < 4.5 {
 						t.Errorf("%s dark=%v: %s %s on %s is %.1f:1, below 4.5:1", name, dark, tok, c[tok], on, got)
 					}
 				}
+			}
+			if got := Contrast(c["text"], c["sel"]); got < 4.5 {
+				t.Errorf("%s dark=%v: text on sel is %.1f:1, below 4.5:1", name, dark, got)
 			}
 		}
 	}
@@ -104,7 +107,7 @@ func TestSetRejects(t *testing.T) {
 	}{
 		{"", map[string]string{"link": "#000000"}, "link"},
 		{"", map[string]string{"bg": "#12345"}, "#12345"},
-		{"", map[string]string{"red": "#000000"}, "red"},
+		{"", map[string]string{"border": "#000000"}, "border"},
 		{"neon", nil, "neon"},
 	} {
 		f := &File{Light: Mode{Base: "flexoki"}, Dark: Mode{Base: "flexoki"}}
@@ -191,7 +194,7 @@ func TestContrast(t *testing.T) {
 	}
 }
 
-// Review focus (D153): the office set and the colours survive each other's saves.
+// Review focus (D153): the office set and the colors survive each other's saves.
 func TestOfficeSetRoundTrip(t *testing.T) {
 	d := dirs(t)
 	f, err := Load(d)
@@ -209,14 +212,14 @@ func TestOfficeSetRoundTrip(t *testing.T) {
 	if err != nil || g.OfficeSet != "cabin" || g.Dark.Base != "solar" {
 		t.Fatalf("reload: %v %+v", err, g)
 	}
-	if err := g.Set(false, "paper", nil); err != nil { // the colours editor's save
+	if err := g.Set(false, "paper", nil); err != nil { // the colors editor's save
 		t.Fatal(err)
 	}
 	if err := g.Save(d); err != nil {
 		t.Fatal(err)
 	}
 	if h, _ := Load(d); h.OfficeSet != "cabin" || h.Light.Base != "paper" {
-		t.Errorf("after a colours save: %+v", h)
+		t.Errorf("after a colors save: %+v", h)
 	}
 }
 
@@ -257,7 +260,7 @@ func TestJellyfin(t *testing.T) {
 	}
 }
 
-// TestWallPreset (D312): the default has every token, and each text colour
+// TestWallPreset (D312): the default has every token, and each text color
 // reads on both the ground and the sheet.
 func TestWallPreset(t *testing.T) {
 	for _, dark := range []bool{false, true} {
@@ -273,4 +276,76 @@ func TestWallPreset(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestWorktrees (D332): every preset colors the base worktree and twelve
+// more with text of at least 4.5:1, running and stopped. The computed ones
+// also differ from each other and from the state colors; wall's are older.
+func TestWorktrees(t *testing.T) {
+	for _, name := range PresetNames {
+		for _, dark := range []bool{false, true} {
+			f := &File{Light: Mode{Base: name}, Dark: Mode{Base: name}}
+			ws, c := f.Worktrees(dark), f.Colors(dark)
+			if len(ws) != 1+len(worktreeHues) {
+				t.Fatalf("%s dark=%v: %d colors", name, dark, len(ws))
+			}
+			for i, w := range ws {
+				if got := Contrast(w.Ink, w.Fill); got < 4.5 {
+					t.Errorf("%s dark=%v w%d: %s on %s is %.1f:1", name, dark, i, w.Ink, w.Fill, got)
+				}
+				if got := Contrast(w.SoftInk, w.Soft); got < 4.5 {
+					t.Errorf("%s dark=%v w%d stopped: %s on %s is %.1f:1", name, dark, i, w.SoftInk, w.Soft, got)
+				}
+				if name == "wall" {
+					continue
+				}
+				for j, o := range ws[:i] {
+					if d := apart(w.Fill, o.Fill); d < 0.05 {
+						t.Errorf("%s dark=%v: w%d %s and w%d %s look alike (%.3f)", name, dark, i, w.Fill, j, o.Fill, d)
+					}
+				}
+				for _, state := range []string{"red", "yellow", "green"} {
+					if d := apart(w.Fill, c[state]); i > 0 && d < 0.045 {
+						t.Errorf("%s dark=%v: w%d %s looks like the state color %s (%.3f)", name, dark, i, w.Fill, state, d)
+					}
+				}
+			}
+		}
+	}
+	f := &File{}
+	if err := f.Set(false, "solar", map[string]string{"cyan": "#123456"}); err != nil {
+		t.Fatal(err)
+	}
+	if w := f.Worktrees(false); w[4].Fill != "#123456" || w[6].Fill == "#123456" {
+		t.Errorf("a changed cyan gives w4 %s, w6 %s", w[4].Fill, w[6].Fill)
+	}
+	// Another preset drops the changes to the one before; the same one keeps them.
+	if err := f.Set(false, "solar", nil); err != nil || len(f.Light.Overrides) != 1 {
+		t.Errorf("the same preset: %v, %v", f.Light.Overrides, err)
+	}
+	if err := f.Set(false, "gruvbox", map[string]string{"red": "#102030"}); err != nil || len(f.Light.Overrides) != 1 || f.Light.Overrides["red"] == "" {
+		t.Errorf("another preset: %v, %v", f.Light.Overrides, err)
+	}
+}
+
+// apart is how far two #RRGGBB colors look from each other (OKLab).
+func apart(a, b string) float64 {
+	lab := func(hex string) [3]float64 {
+		var v [3]int
+		fmt.Sscanf(hex, "#%02X%02X%02X", &v[0], &v[1], &v[2])
+		var c [3]float64
+		for i := range v {
+			if c[i] = float64(v[i]) / 255; c[i] <= 0.04045 {
+				c[i] /= 12.92
+			} else {
+				c[i] = math.Pow((c[i]+0.055)/1.055, 2.4)
+			}
+		}
+		l := math.Cbrt(0.4122*c[0] + 0.5363*c[1] + 0.0515*c[2])
+		m := math.Cbrt(0.2119*c[0] + 0.6807*c[1] + 0.1074*c[2])
+		s := math.Cbrt(0.0883*c[0] + 0.2817*c[1] + 0.63*c[2])
+		return [3]float64{0.2105*l + 0.7936*m - 0.0041*s, 1.978*l - 2.4286*m + 0.4506*s, 0.026*l + 0.7828*m - 0.8087*s}
+	}
+	x, y := lab(a), lab(b)
+	return math.Hypot(math.Hypot(x[0]-y[0], x[1]-y[1]), x[2]-y[2])
 }
